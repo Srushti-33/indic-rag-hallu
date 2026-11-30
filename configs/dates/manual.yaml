@@ -6,7 +6,14 @@
 #                  so "ई.पू." also matches "ई. पू." and "ई॰पू॰"
 #   year_markers   a word that makes the next number a year: "सन् 1947"
 #   century_words  an ordinal before one of these is a century: "17वीं सदी", "सातवीं शताब्दी"
-#   suffixing      month/weekday names may carry a case suffix in the same word (Marathi
+#   year_followers a plain four-digit number (1000-2099) is a year only when one of these words,
+#                  punctuation or the end of the text follows it: "1857 में", "1857 का
+#                  विद्रोह", "(1067-1070)", but not "1500 लोग" or "1500 वर्ग मीटर" (Codex on
+#                  #37). The Hindi list is every word that follows such a number at least 4
+#                  times in the Hindi IndicQA passages, except eras and nouns. A month name
+#                  after the number also counts ("1947 ഒക്ടോബർ"); without a list, only that,
+#                  punctuation and the end of the text do.
+#   suffixing     month/weekday names may carry a case suffix in the same word (Marathi
 #                  "जानेवारीत", Tamil "ஆகஸ்ட்டில்"). Default true; Hindi writes postpositions
 #                  as separate words, so exact matches only (else "जून" would match "जूनियर").
 
@@ -16,4 +23,5 @@ hi:
     ce: [ई.]
   year_markers: [सन्, सन]
   century_words: [सदी, शताब्दी]
+  year_followers: [में, मे, के, को, तक, से, और, की, का]
   suffixing: false

@@ -7,7 +7,8 @@ see). A date mention has some of these fields, each with its offsets in the orig
 * ``day`` (1-31) and ``month`` (1-12): "10 मई, 1857", "24 जनवरी सन 1950", "15/08/1947",
   "1947-08-15" (numeric dates are read day-first, the Indian convention, or ISO);
 * ``year``, from context: a number after a month name or a year marker (सन् 1947), a number
-  followed by an era (300 ई.पू.), or a plain four-digit number 1000-2099 (as the injector);
+  followed by an era (300 ई.पू.), or a plain four-digit number 1000-2099 followed by a year
+  follower (1857 में), punctuation or the end of the text, but not by a noun (1500 लोग);
 * ``era`` (``bce`` / ``ce``), only when written; a year without one is compatible with either;
 * ``century``: an ordinal before a century word, "17वीं सदी", "१७ वीं सदी", "अठारहवीं सदी";
 * ``weekday`` (0 = Sunday).
@@ -69,6 +70,7 @@ class DateLexicon:
     eras: tuple[tuple[re.Pattern[str], str], ...]  # (pattern, "bce" | "ce")
     year_markers: frozenset[str] = frozenset()  # folded
     century_words: frozenset[str] = frozenset()  # folded
+    year_followers: frozenset[str] = frozenset()  # folded
     ordinal_words: dict[str, int] | None = None  # nasal-free key -> n
     ordinal_suffixes: tuple[str, ...] = ()  # nasal-free, after a spelled cardinal
     digit_suffixes: tuple[str, ...] = ()  # nasal-free, after digits
@@ -102,6 +104,7 @@ def date_lexicon(lang: str, root: str = str(DATES)) -> DateLexicon | None:
         eras=tuple(eras),
         year_markers=frozenset(fold(w) for w in manual.get("year_markers", [])),
         century_words=frozenset(fold(w) for w in manual.get("century_words", [])),
+        year_followers=frozenset(fold(w) for w in manual.get("year_followers", [])),
         ordinal_words={_nasal_free(w): n for w, n in ordinals.get("words", {}).items()},
         ordinal_suffixes=_longest_first(ordinals.get("suffixes", [])),
         digit_suffixes=_longest_first(ordinals.get("digit_suffixes", [])),
@@ -232,6 +235,23 @@ def extract_dates(text: str, lang: str) -> list[DateMention]:
     def number_starting(ti: int) -> int | None:
         return starts_at.get(toks[ti].start) if 0 <= ti < len(toks) else None
 
+    def year_context(n: NumberMention) -> bool:
+        """Does a date cue follow a plain four-digit number? Punctuation or the end of the
+        text ("1857,", "(1067-1070)"), a year follower ("1857 में", or glued "1857में") or a
+        month name (Malayalam writes "1947 ഒക്ടോബർ"); a noun does not ("1500 लोग" is a count,
+        Codex on #37)."""
+        p = n.end
+        while p < len(text) and text[p].isspace():
+            p += 1
+        if p == len(text) or not _is_word_char(text[p]):
+            return True
+        if lex is None:
+            return False
+        word = text[p : toks[token_index(p)].end]  # the next word, or the glued remainder
+        if fold(word) in lex.year_followers:
+            return True
+        return p > n.end and _lookup(word, lex.months, lex.suffixing) is not None  # 1947 ഒക്ടോബർ
+
     if lex is not None:
         units = {
             _nasal_free(w): v
@@ -295,7 +315,8 @@ def extract_dates(text: str, lang: str) -> list[DateMention]:
         first = token_index(n.start)
         marked = lex is not None and first > 0 and fold(toks[first - 1].text) in lex.year_markers
         era = _era_at(text, n.end, lex)
-        if marked or era is not None or _plain_year(n) is not None:
+        plain = _plain_year(n) is not None and year_context(n)
+        if marked or era is not None or plain:
             if v > 9999:
                 continue
             fields = [DateField("year", v, n.start, n.end)] + ([era] if era else [])

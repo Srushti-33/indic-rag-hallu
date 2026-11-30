@@ -65,10 +65,43 @@ def test_fields_and_original_offsets(text, expected):
         "300 लोग",  # a three-digit number with no era or marker is not a year
         "२००८ करोड़ रु.",  # an amount, not the year 2008
         "65 सदी के लोग",  # no ordinal suffix: not a century
+        "1500 लोग आए",  # Codex on #37: a count, not the year 1500
+        "1500 वर्ग मीटर",
+        "1500kg",  # a glued unit is not a year follower
     ],
 )
 def test_non_dates(text):
     assert fields(text) == []
+
+
+@pytest.mark.parametrize(
+    "text, years",
+    [
+        ("1857 में", [1857]),
+        ("1857 का विद्रोह", [1857]),
+        ("1857में", [1857]),  # a follower glued to the number
+        ("(1067-1070)", [1067, 1070]),  # punctuation
+        ("यह 1947।", [1947]),
+        ("वर्ष 1947", [1947]),  # end of text
+        ("1500 लोग और 1947 में", [1947]),
+    ],
+)
+def test_a_plain_four_digit_year_needs_a_date_cue_after_it(text, years):
+    assert [f["year"] for _, f in fields(text)] == years
+
+
+def test_a_count_is_not_a_temporal_mismatch():
+    """Codex on #37: 1500 vs 1400 people is a NUMERICAL change, not a TEMPORAL one."""
+    assert check_dates("1500 लोग आए", ["1400 लोग आए"], "hi").result is None
+    assert check_dates("1500 में", ["1400 में"], "hi").result == "mismatch"
+
+
+def test_without_year_followers_only_punctuation_counts():
+    """Bengali has no year_followers yet (Phase B): a plain number before a word is not a
+    year, but one before punctuation or a month name is."""
+    assert fields("১৫০০ জন", "bn") == []
+    assert fields("১৯৪৭ আগস্ট", "bn")[0] == ("১৯৪৭", {"year": 1947})
+    assert [f["year"] for _, f in fields("১৯৪৭, ১৯৫০।", "bn")] == [1947, 1950]
 
 
 def test_other_languages_use_their_cldr_names():
