@@ -8,7 +8,7 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 **Done**
 - #32–#34 merged (M1 protocol, GPU runner notebook, refusal handling); Codex findings on each fixed before merge.
-- **T46: typed NUMERICAL verifier (D-030).** `detection/typed/numeric.py` with a Hindi number lexicon built from Unicode CLDR release-49. Val diagnostic (run `20261130-101843-diagnose-typed-3bceefc8`, val-only build): flags 26/36 injected NUMERICAL and 38/46 injected TEMPORAL errors, every flag on the gold span, and 0/82 faithful answers. Two Codex fixes before merge: mixed digit/word amounts compose; the diagnostic no longer lets test questions change the val injections.
+- **T46: typed NUMERICAL verifier (D-030).** `detection/typed/numeric.py` with a Hindi number lexicon built from Unicode CLDR release-49. Val diagnostic (run `20261130-132253-diagnose-typed-3bceefc8`, val-only build): flags 26/36 injected NUMERICAL and 38/46 injected TEMPORAL errors, every flag on the gold span, and 0/82 faithful answers. Two Codex fixes before merge: mixed digit/word amounts compose; the diagnostic no longer lets test questions change the val injections.
 
 **Broke / learned**
 - 12 of the misses are values that occur elsewhere in the three passages: checking against all evidence is too lenient, so T48 compares against the best-matching window.
