@@ -79,13 +79,19 @@ class NumberMention:
     words: bool  # written (at least partly) in words
 
 
-def _digit_values(tok: Segment) -> list[tuple[int, int, Decimal]]:
-    """Numbers inside one token: one if it is a well-formed number, else each digit run."""
+def _whole_number(tok: Segment) -> Decimal | None:
+    """The value of a token that is exactly one well-formed number (any Indic digits)."""
     ascii_text = to_ascii_digits(tok.text, scope="all").text  # 1 char -> 1 char
     if _PLAIN.match(ascii_text) or _WESTERN.match(ascii_text) or _INDIAN.match(ascii_text):
-        return [(tok.start, tok.end, Decimal(ascii_text.replace(",", "")))]
+        return Decimal(ascii_text.replace(",", ""))
+    return None
+
+
+def _digit_runs(tok: Segment) -> list[tuple[int, int, Decimal]]:
+    """Digit runs inside a token that isn't a single number, e.g. "20वीं" or "1,2"."""
+    ascii_text = to_ascii_digits(tok.text, scope="all").text
     out = []
-    for m in _DIGIT_RUN.finditer(ascii_text):  # e.g. "20वीं", "1,2"
+    for m in _DIGIT_RUN.finditer(ascii_text):
         try:
             out.append((tok.start + m.start(), tok.start + m.end(), Decimal(m.group())))
         except InvalidOperation:  # pragma: no cover - the regex only yields valid decimals
@@ -93,30 +99,42 @@ def _digit_values(tok: Segment) -> list[tuple[int, int, Decimal]]:
     return out
 
 
-def _parse_words(toks: list[Segment], i: int, lex: Lexicon) -> tuple[int, Decimal] | None:
-    """Longest Indian-system number starting at token ``i``: (tokens used, value)."""
-    total, current, prev, j = 0, 0, None, i
+def _parse_amount(
+    toks: list[Segment], i: int, lex: Lexicon | None
+) -> tuple[int, Decimal, bool] | None:
+    """Longest Indian-system amount starting at token ``i``: (tokens used, value, words?).
+
+    A digit number may stand wherever a unit word can, so mixed forms compose: "3 लाख 50
+    हज़ार" = 350000, "दो लाख 50 हज़ार" = 250000, "1.5 करोड़" = 15000000 (Codex on #35).
+    """
+    total, current = Decimal(0), Decimal(0)
+    prev, words, j = None, False, i
     while j < len(toks):
-        w = fold(toks[j].text)
-        if w in lex.units:
+        digits = _whole_number(toks[j])
+        w = fold(toks[j].text) if lex else ""
+        if digits is not None or (lex and w in lex.units):
             if prev == "unit":
-                break  # "दो तीन" is two numbers (or an approximation), not 23
-            current += lex.units[w]
+                break  # "दो तीन" / "2 3" are two numbers (or an approximation), not 23
+            current += digits if digits is not None else lex.units[w]
+            words |= digits is None
             prev = "unit"
-        elif w in lex.scales and lex.scales[w] == 100:
-            current = (current or 1) * 100
-            prev = "hundred"
-        elif w in lex.scales:
-            total += (current or 1) * lex.scales[w]
-            current, prev = 0, "scale"
+        elif lex and w in lex.scales:
+            scale = lex.scales[w]
+            if scale == 100:
+                current = (current or 1) * 100
+                prev = "hundred"
+            else:
+                total += (current or 1) * scale
+                current, prev = Decimal(0), "scale"
+            words = True
         else:
             break
         j += 1
     if j == i:
         return None
-    if j == i + 1 and fold(toks[i].text) == fold("एक"):
+    if j == i + 1 and lex and fold(toks[i].text) == fold("एक"):
         return None  # bare "एक" is the article "a", not the number one
-    return j - i, Decimal(total + current)
+    return j - i, total + current, words
 
 
 def extract_numbers(text: str, lang: str) -> list[NumberMention]:
@@ -126,25 +144,15 @@ def extract_numbers(text: str, lang: str) -> list[NumberMention]:
     out: list[NumberMention] = []
     i = 0
     while i < len(toks):
-        found = _digit_values(toks[i])
-        if found:
-            *rest, (start, end, value) = found
-            for s, e, v in rest:
-                out.append(NumberMention(s, e, text[s:e], v, False))
-            j = i + 1
-            while lex and j < len(toks) and fold(toks[j].text) in lex.scales:
-                value *= lex.scales[fold(toks[j].text)]  # "3 लाख", "1.5 करोड़"
-                end, j = toks[j].end, j + 1
-            out.append(NumberMention(start, end, text[start:end], value, j > i + 1))
-            i = j
-            continue
-        parsed = _parse_words(toks, i, lex) if lex else None
+        parsed = _parse_amount(toks, i, lex)
         if parsed:
-            n, value = parsed
+            n, value, words = parsed
             start, end = toks[i].start, toks[i + n - 1].end
-            out.append(NumberMention(start, end, text[start:end], value, True))
+            out.append(NumberMention(start, end, text[start:end], value, words))
             i += n
             continue
+        for s, e, v in _digit_runs(toks[i]):
+            out.append(NumberMention(s, e, text[s:e], v, False))
         i += 1
     return out
 

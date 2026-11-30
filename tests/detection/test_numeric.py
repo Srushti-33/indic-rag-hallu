@@ -48,6 +48,26 @@ def test_spelling_variants_fold_to_the_cldr_words():
     assert fold("पन्द्रह") == fold("पंद्रह")
 
 
+@pytest.mark.parametrize(
+    "text, value",
+    [
+        ("3 लाख 50 हज़ार", 350000),
+        ("दो लाख 50 हज़ार", 250000),
+        ("3 लाख पचास हज़ार", 350000),
+        ("1 करोड़ 20 लाख", 12000000),
+        ("3 सौ 12", 312),
+    ],
+)
+def test_mixed_digit_and_word_amounts_compose(text, value):
+    """Codex on #35: "3 लाख 50 हज़ार" is one amount, 350000, not 300000 and 50000."""
+    assert values(text) == [(text, Decimal(value))]
+    assert check_numbers(text, [f"कुल {value:,} रुपये"], "hi").result == "match"
+
+
+def test_adjacent_digit_numbers_stay_separate():
+    assert values("1947 1948") == [("1947", 1947), ("1948", 1948)]
+
+
 def test_bare_ek_is_the_article_but_ek_lakh_is_a_number():
     assert values("एक व्यक्ति ने एक लाख रुपये दिए") == [("एक लाख", 100000)]
 

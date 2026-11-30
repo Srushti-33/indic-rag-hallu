@@ -2,9 +2,10 @@
 
     python scripts/diagnose_typed.py --embedder me5-small
 
-Rebuilds the pilot set exactly as run_pilot_eval.py does (same seed, split, retrieval and
-top-3 evidence), keeps the split the protocol allows (val under m1; test is refused), and
-checks each whole answer against its three evidence passages with the NUMERICAL verifier.
+Builds the synthetic pilot set the way run_pilot_eval.py does (same seed, passage split,
+retrieval and top-3 evidence) but from the requested split ONLY (val under m1; test is
+refused and never read), so no held-out question can change the val injections. Checks
+each whole answer against its three evidence passages with the NUMERICAL verifier.
 No NLI model, so it runs on CPU in about a minute. Reports, per injected error type:
 
 * flag rate: hallucinated answers with at least one number missing from the evidence;
@@ -95,19 +96,19 @@ def main(argv: list[str] | None = None) -> int:
             [x.passage_id for x in ds.passages],
             [x.text for x in ds.passages],
         )
-        questions = [
-            q
-            for q in ds.questions
-            if split.of_passage(q.gold_passage_id) in (Split.VAL, Split.TEST)
-        ]
+        # Only the requested split goes into retrieval and the pilot builder: build_pilot's
+        # seeded RNG and its alternation of error types run over every accepted question, so
+        # test questions would otherwise change the val injections (Codex on #35, D-028).
+        wanted = Split(args.split)
+        questions = [q for q in ds.questions if split.of_passage(q.gold_passage_id) is wanted]
         hits = retriever.retrieve(
             [q.question for q in questions],
             k=args.k,
             gold_passage_ids=[q.gold_passage_id for q in questions],
         )
         top = {q.qa_id: h[: args.context_passages] for q, h in zip(questions, hits, strict=True)}
-        pilot, _ = build_pilot(ds, split, top, seed=args.seed)
-        chosen = [r for r in pilot if r.split.value == args.split]
+        chosen, _ = build_pilot(ds, split, top, splits=(wanted,), seed=args.seed)
+        assert all(r.split is wanted for r in chosen)
         result = {
             "split": args.split,
             "records": len(chosen),
