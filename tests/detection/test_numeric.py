@@ -112,6 +112,11 @@ def test_an_explicit_zero_coefficient_stays_zero():
         ("तापमान −12.5°C था", [("−12.5", Decimal("-12.5"))]),
         ("ऋण 5kg", [("ऋण 5", -5)]),
         ("1990-95kg", [("1990", 1990), ("95", 95)]),  # glued on the left: not a sign
+        ("-1,000kg", [("-1,000", -1000)]),  # Codex on #36: the grouping stays together
+        ("-1,00,000रु", [("-1,00,000", -100000)]),  # Indian grouping
+        ("1,000kg", [("1,000", 1000)]),
+        ("1,2kg", [("1", 1), ("2", 2)]),  # not a grouping: separate numbers
+        ("1,0005kg", [("1", 1), ("0005", 5)]),  # a broken group is not read as 1,000
     ],
 )
 def test_signs_on_numbers_glued_to_a_unit(text, expected):
