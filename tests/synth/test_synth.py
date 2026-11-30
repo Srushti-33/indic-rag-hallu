@@ -129,3 +129,24 @@ def test_pilot_skips_questions_whose_gold_passage_was_not_retrieved():
     records, stats = build_pilot(ds, split, retrieved)
     assert stats["skipped: gold passage not retrieved"] > 0
     assert all(any(p.is_gold for p in r.retrieved) for r in records)
+
+
+def test_a_val_only_build_cannot_be_changed_by_test_questions():
+    """Codex on #35: building only the requested split keeps test out of the val injections
+    (build_pilot's RNG and type alternation run over every accepted question)."""
+    ds = _ds()
+    split = split_dataset(ds, SplitConfig(13, R))
+
+    def hits(q):
+        p = ds.passage(q.gold_passage_id)
+        return [
+            RetrievedPassage(passage_id=p.passage_id, text=p.text, score=0.9, rank=1, is_gold=True)
+        ]
+
+    val_only = {
+        q.qa_id: hits(q) for q in ds.questions if split.of_passage(q.gold_passage_id) is Split.VAL
+    }
+    with_test = {q.qa_id: hits(q) for q in ds.questions}
+    a, _ = build_pilot(ds, split, val_only, splits=(Split.VAL,))
+    b, _ = build_pilot(ds, split, with_test, splits=(Split.VAL,))
+    assert a and a == b and all(r.split is Split.VAL for r in a)
