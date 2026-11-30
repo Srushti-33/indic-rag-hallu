@@ -4,6 +4,18 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 ---
 
+## 2026-11-30
+
+**Done**
+- #32–#34 merged (M1 protocol, GPU runner notebook, refusal handling); Codex findings on each fixed before merge.
+- **T46: typed NUMERICAL verifier (D-030).** `detection/typed/numeric.py` with a Hindi number lexicon built from Unicode CLDR release-49. Val diagnostic (run `20261130-093537-diagnose-typed-3bceefc8`): flags 26/34 injected NUMERICAL and 33/48 injected TEMPORAL errors, every flag on the gold span, and 0/82 faithful answers.
+
+**Broke / learned**
+- 16 of the misses are values that occur elsewhere in the three passages: checking against all evidence is too lenient, so T48 compares against the best-matching window.
+
+**Next**
+- T47 (temporal: month names, dates), then T48 (fusion with NLI).
+
 ## 2026-11-24
 
 **Done**

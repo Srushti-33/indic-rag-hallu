@@ -404,3 +404,15 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
   - **Metrics** (`eval/refusals.py`): refusal rate, precision (refusals that were right) and recall (unavailable answers that were refused). `response_level_metrics` raises if a refusal is passed in; callers filter with `answered()`. Gold labels gain `refusal` (no spans).
 - **Evidence for the Hindi patterns:** all 5 refusals in the T36 run detected and its 5 answers not; 0 of the 176 M0 pilot test answers and 0 of the 6,294 sentences of the Hindi IndicQA corpus match.
 - **Consequences:** `run_pipeline.py` takes `--protocol` (default `m1`) and reports refusals; the spot-check sheet says REFUSAL (correct / incorrect). The demo still uses the M0 mode until it is updated.
+
+## D-030 · Typed verifiers: numeric (T46); temporal (T47) and fusion with NLI (T48) to follow (2026-11-30)
+
+- **Context:** The M0 pilot showed off-the-shelf NLI entails most answers whose number or date was changed (PROGRESS 2026-11-21). Contribution C2: verifiers that compare *values*.
+- **Decision, numeric part** (`detection/typed/numeric.py`):
+  - Values, not strings: Indic digits in any script (via `to_ascii_digits`, offsets 1:1), Western and Indian grouping, decimals, digits followed by scale words (3 लाख, 1.5 करोड़), and Hindi number words in the Indian system (दो लाख पचास हज़ार तीन सौ बारह). Every mention keeps its original offsets, so a mismatch is a token-level span (D-028).
+  - **Number words come from Unicode CLDR**, not from memory: release-49 `common/rbnf/hi.xml` (`%spellout-cardinal`: words for 0–99, scales सौ … खरब), turned into `configs/numbers/hi.yaml` by `scripts/build_number_lexicon.py`, which records the URL, SHA-256 and licence (Unicode-DFS-2016). Other languages read digits only until their lexicon is built the same way.
+  - **Spelling variants** are compared after a fold applied to lexicon and text alike: nukta removed, chandrabindu → anusvara, nasal consonant + virama → anusvara (so CLDR's पाँच / हज़ार / पन्द्रह match पांच / हजार / पंद्रह).
+  - A bare **एक** is not a number (usually the article "a"); एक लाख is. Adjacent unit words (दो तीन) are separate numbers, not 23.
+  - `check_numbers(claim, evidence)` reports claim numbers whose value appears in none of the evidence texts.
+- **Val diagnostic** (`scripts/diagnose_typed.py`, run `20261130-093537-diagnose-typed-3bceefc8`, commit e26bb36, val only per D-028): the verifier alone flags 26/34 injected NUMERICAL and 33/48 injected TEMPORAL errors, every flag on the gold span, and 0/82 faithful answers. The misses: 7 TEMPORAL errors are month-name swaps (T47); 16 changed values happen to occur elsewhere in the three passages (small numbers, other years).
+- **Consequences for T48:** matching a value anywhere in all evidence is too lenient; the fusion should compare against the evidence window that best matches the claim. Ordinals (पहला, 20वीं as an ordinal), approximate amounts (लगभग), fractions (डेढ़, ढाई) and units (km vs m) are not handled yet.
