@@ -86,6 +86,10 @@ def test_signs_are_kept_but_ranges_are_not_negative(text, expected):
         ("तीन दशमलव पाँच", "3.5"),
         ("तीन दशमलव एक चार", "3.14"),  # CLDR reads the fraction digit by digit
         ("एक दशमलव पाँच", "1.5"),  # not the bare article: it has a fraction
+        ("तीन सौ दशमलव पाँच", "300.5"),  # after a hundred
+        ("दो हज़ार दशमलव पाँच", "2000.5"),  # after a scale
+        ("तीन सौ बारह दशमलव पाँच", "312.5"),
+        ("3 लाख दशमलव 5", "300000.5"),
     ],
 )
 def test_cldr_decimal_words_compose(text, value):

@@ -146,7 +146,9 @@ def _parse_amount(
         j += 1
     if j == i:
         return None
-    if lex and lex.decimal and prev == "unit" and j + 1 < len(toks):
+    # CLDR "x.x: << दशमलव >>": the whole part is any amount, scales included, so the
+    # decimal may follow a unit or a scale: "तीन सौ दशमलव पाँच" = 300.5 (Codex on #35).
+    if lex and lex.decimal and j + 1 < len(toks):
         if fold(toks[j].text) == lex.decimal:
             fraction, k = "", j + 1
             while k < len(toks):
