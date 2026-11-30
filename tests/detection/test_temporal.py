@@ -90,6 +90,53 @@ def test_a_plain_four_digit_year_needs_a_date_cue_after_it(text, years):
     assert [f["year"] for _, f in fields(text)] == years
 
 
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        (
+            "सोमवार, 10 मई 2020 को",
+            [("सोमवार, 10 मई 2020", {"weekday": 1, "day": 10, "month": 5, "year": 2020})],
+        ),
+        (
+            "10 मई 2020 मंगलवार था",
+            [("10 मई 2020 मंगलवार", {"day": 10, "month": 5, "year": 2020, "weekday": 2})],
+        ),
+        (
+            "15/08/1947 (शुक्रवार)",
+            [("15/08/1947 (शुक्रवार", {"day": 15, "month": 8, "year": 1947, "weekday": 5})],
+        ),
+        (  # each weekday goes to the date it follows without a comma
+            "10 मई सोमवार, 11 मई मंगलवार",
+            [
+                ("10 मई सोमवार", {"day": 10, "month": 5, "weekday": 1}),
+                ("11 मई मंगलवार", {"day": 11, "month": 5, "weekday": 2}),
+            ],
+        ),
+        (  # a word or a sentence end between them: not bound
+            "सोमवार को 10 मई। मंगलवार",
+            [
+                ("सोमवार", {"weekday": 1}),
+                ("10 मई", {"day": 10, "month": 5}),
+                ("मंगलवार", {"weekday": 2}),
+            ],
+        ),
+        ("मई 2020 सोमवार", [("मई 2020", {"month": 5, "year": 2020}), ("सोमवार", {"weekday": 1})]),
+    ],
+)
+def test_a_weekday_is_bound_to_the_date_next_to_it(text, expected):
+    assert fields(text) == expected
+
+
+def test_a_weekday_must_agree_with_the_same_evidence_date():
+    """Codex on #37: the weekday and the date it names are supported together or not at all."""
+    claim = "सोमवार, 10 मई 2020 को"
+    check = check_dates(claim, ["सोमवार को बैठक हुई; 10 मई 2020 मंगलवार था"], "hi")
+    assert check.result == "mismatch"
+    (bad,) = check.mismatched
+    assert bad.fields == ("weekday",) and claim[bad.start : bad.end] == "सोमवार"
+    assert check_dates(claim, ["10 मई 2020, सोमवार को बैठक हुई"], "hi").result == "match"
+
+
 def test_a_count_is_not_a_temporal_mismatch():
     """Codex on #37: 1500 vs 1400 people is a NUMERICAL change, not a TEMPORAL one."""
     assert check_dates("1500 लोग आए", ["1400 लोग आए"], "hi").result is None

@@ -11,7 +11,9 @@ see). A date mention has some of these fields, each with its offsets in the orig
   follower (1857 में), punctuation or the end of the text, but not by a noun (1500 लोग);
 * ``era`` (``bce`` / ``ce``), only when written; a year without one is compatible with either;
 * ``century``: an ordinal before a century word, "17वीं सदी", "१७ वीं सदी", "अठारहवीं सदी";
-* ``weekday`` (0 = Sunday).
+* ``weekday`` (0 = Sunday), part of the date next to it when one is: "सोमवार, 10 मई 2020".
+  The weekday is never computed from the calendar; like every field, it must be in the
+  evidence.
 
 Month, weekday and era names and the Hindi ordinals come from Unicode CLDR
 (``configs/dates/<lang>.yaml``); the few forms CLDR lacks are in ``configs/dates/manual.yaml``.
@@ -321,7 +323,52 @@ def extract_dates(text: str, lang: str) -> list[DateMention]:
                 continue
             fields = [DateField("year", v, n.start, n.end)] + ([era] if era else [])
             out.append(_mention(text, fields))
-    return sorted(out, key=lambda m: m.start)
+    return _bind_weekdays(text, out)
+
+
+_TIGHT_GAP = re.compile(r"[\s()]*")  # "10 मई 2020 मंगलवार", "15/08/1947 (शुक्रवार)"
+_LOOSE_GAP = re.compile(r"[\s,()\-–—]*")  # "सोमवार, 10 मई 2020"
+
+
+def _bind_weekdays(text: str, mentions: list[DateMention]) -> list[DateMention]:
+    """Join a weekday to the dated day next to it, so the two must be supported together.
+
+    Checked apart, "सोमवार, 10 मई 2020" would pass against evidence that has सोमवार somewhere
+    and "10 मई 2020 मंगलवार था" (Codex on #37). Only spaces, brackets, a comma or a dash may
+    separate them, and the date must have a day and no weekday yet. A weekday between two dates
+    goes to the one it is closest bound to: a date before it with no comma first ("10 मई
+    सोमवार, 11 मई मंगलवार"), then a date after it, then a date before it across a comma.
+    """
+    ms = sorted(mentions, key=lambda m: m.start)
+
+    def free_day(m: DateMention | None) -> bool:
+        return m is not None and "day" in m.names and "weekday" not in m.names
+
+    def gap(pattern: re.Pattern[str], a: int, b: int) -> bool:
+        return a <= b and pattern.fullmatch(text, a, b) is not None
+
+    out: list[DateMention] = []
+    i = 0
+    while i < len(ms):
+        m = ms[i]
+        if m.names == {"weekday"}:
+            prev = out[-1] if out and free_day(out[-1]) else None
+            nxt = ms[i + 1] if i + 1 < len(ms) and free_day(ms[i + 1]) else None
+            if prev and gap(_TIGHT_GAP, prev.end, m.start):
+                out[-1] = _mention(text, [*prev.fields, *m.fields])
+                i += 1
+                continue
+            if nxt and gap(_LOOSE_GAP, m.end, nxt.start):
+                out.append(_mention(text, [*m.fields, *nxt.fields]))
+                i += 2
+                continue
+            if prev and gap(_LOOSE_GAP, prev.end, m.start):
+                out[-1] = _mention(text, [*prev.fields, *m.fields])
+                i += 1
+                continue
+        out.append(m)
+        i += 1
+    return out
 
 
 def _century_of(year: int) -> int:
