@@ -200,6 +200,14 @@ def extract_numbers(text: str, lang: str) -> list[NumberMention]:
                 out.append(NumberMention(start, end, text[start:end], -value, words))
                 i += n + 1
                 continue
+            runs = _digit_runs(toks[i + 1])
+            if runs and runs[0][0] == toks[i + 1].start:  # "-5kg": digits glued to a unit
+                s, e, v = runs[0]
+                start = toks[i].start
+                out.append(NumberMention(start, e, text[start:e], -v, False))
+                out.extend(NumberMention(s, e, text[s:e], v, False) for s, e, v in runs[1:])
+                i += 2
+                continue
         parsed = _parse_amount(toks, i, lex)
         if parsed:
             n, value, words = parsed
