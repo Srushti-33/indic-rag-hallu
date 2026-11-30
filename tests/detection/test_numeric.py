@@ -64,6 +64,43 @@ def test_mixed_digit_and_word_amounts_compose(text, value):
     assert check_numbers(text, [f"कुल {value:,} रुपये"], "hi").result == "match"
 
 
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("तापमान -5 डिग्री", [("-5", -5)]),
+        ("तापमान −5 डिग्री", [("−5", -5)]),  # U+2212 minus sign
+        ("(-12.5)", [("-12.5", Decimal("-12.5"))]),
+        ("ऋण पाँच", [("ऋण पाँच", -5)]),  # CLDR negative word
+        ("1990-1995 के बीच", [("1990", 1990), ("1995", 1995)]),  # a range, not -1995
+    ],
+)
+def test_signs_are_kept_but_ranges_are_not_negative(text, expected):
+    """Codex on #35: −5 must not match 5."""
+    assert values(text) == [(t, Decimal(v)) for t, v in expected]
+    assert check_numbers("तापमान -5 डिग्री", ["तापमान 5 डिग्री"], "hi").result == "mismatch"
+
+
+@pytest.mark.parametrize(
+    "text, value",
+    [
+        ("तीन दशमलव पाँच", "3.5"),
+        ("तीन दशमलव एक चार", "3.14"),  # CLDR reads the fraction digit by digit
+        ("एक दशमलव पाँच", "1.5"),  # not the bare article: it has a fraction
+    ],
+)
+def test_cldr_decimal_words_compose(text, value):
+    """Codex on #35: "तीन दशमलव पाँच" is 3.5, matching "3.5" in the evidence."""
+    assert values(text) == [(text, Decimal(value))]
+    assert check_numbers(text, [f"दर {value} प्रतिशत"], "hi").result == "match"
+
+
+def test_an_explicit_zero_coefficient_stays_zero():
+    """Codex on #35: "0 लाख" is 0, but a scale with no coefficient is one (लाख = 100000)."""
+    assert values("0 लाख") == [("0 लाख", 0)]
+    assert values("लाख लोग") == [("लाख", 100000)]
+    assert check_numbers("0 लाख", ["1 लाख"], "hi").result == "mismatch"
+
+
 def test_adjacent_digit_numbers_stay_separate():
     assert values("1947 1948") == [("1947", 1947), ("1948", 1948)]
 

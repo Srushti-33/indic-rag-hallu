@@ -54,6 +54,8 @@ def fold(word: str) -> str:
 class Lexicon:
     units: dict[str, int]  # folded word -> value
     scales: dict[str, int]
+    decimal: str | None = None  # folded CLDR decimal word, e.g. दशमलव
+    negative: str | None = None  # folded CLDR negative word, e.g. ऋण
 
 
 @lru_cache(maxsize=16)
@@ -65,7 +67,12 @@ def lexicon(lang: str, root: str = str(NUMBERS)) -> Lexicon | None:
     return Lexicon(
         units={fold(w): v for w, v in raw["units"].items()},
         scales={fold(w): v for w, v in raw["scales"].items()},
+        decimal=fold(raw["decimal"]) if raw.get("decimal") else None,
+        negative=fold(raw["negative"]) if raw.get("negative") else None,
     )
+
+
+_MINUS = {"-", "−"}  # hyphen-minus, minus sign
 
 
 @dataclass(frozen=True)
@@ -105,9 +112,13 @@ def _parse_amount(
     """Longest Indian-system amount starting at token ``i``: (tokens used, value, words?).
 
     A digit number may stand wherever a unit word can, so mixed forms compose: "3 लाख 50
-    हज़ार" = 350000, "दो लाख 50 हज़ार" = 250000, "1.5 करोड़" = 15000000 (Codex on #35).
+    हज़ार" = 350000, "दो लाख 50 हज़ार" = 250000, "1.5 करोड़" = 15000000. A scale with no
+    coefficient means one (लाख = 100000) but an explicit zero stays zero (0 लाख = 0). The
+    CLDR decimal word reads the fraction digit by digit: "तीन दशमलव एक चार" = 3.14.
+    (Codex on #35.)
     """
-    total, current = Decimal(0), Decimal(0)
+    total = Decimal(0)
+    current: Decimal | None = None  # None = no coefficient yet (not the same as zero)
     prev, words, j = None, False, i
     while j < len(toks):
         digits = _whole_number(toks[j])
@@ -115,26 +126,60 @@ def _parse_amount(
         if digits is not None or (lex and w in lex.units):
             if prev == "unit":
                 break  # "दो तीन" / "2 3" are two numbers (or an approximation), not 23
-            current += digits if digits is not None else lex.units[w]
+            v = digits if digits is not None else Decimal(lex.units[w])
+            current = v if current is None else current + v
             words |= digits is None
             prev = "unit"
         elif lex and w in lex.scales:
+            coefficient = Decimal(1) if current is None else current
             scale = lex.scales[w]
             if scale == 100:
-                current = (current or 1) * 100
+                current = coefficient * 100
                 prev = "hundred"
             else:
-                total += (current or 1) * scale
-                current, prev = Decimal(0), "scale"
+                total += coefficient * scale
+                current, prev = None, "scale"
             words = True
         else:
             break
         j += 1
     if j == i:
         return None
+    if lex and lex.decimal and prev == "unit" and j + 1 < len(toks):
+        if fold(toks[j].text) == lex.decimal:
+            fraction, k = "", j + 1
+            while k < len(toks):
+                wk = fold(toks[k].text)
+                ascii_k = to_ascii_digits(toks[k].text, scope="all").text
+                if wk in lex.units:
+                    fraction += str(lex.units[wk])
+                elif ascii_k.isdigit():
+                    fraction += ascii_k
+                else:
+                    break
+                k += 1
+            if fraction:
+                current = (current or Decimal(0)) + Decimal(f"0.{fraction}")
+                j, words = k, True
     if j == i + 1 and lex and fold(toks[i].text) == fold("एक"):
         return None  # bare "एक" is the article "a", not the number one
-    return j - i, total + current, words
+    return j - i, total + (current if current is not None else Decimal(0)), words
+
+
+def _sign_at(toks: list[Segment], i: int, text: str, lex: Lexicon | None) -> bool:
+    """Is token ``i`` a minus sign (or the CLDR negative word) for the number after it?
+
+    A hyphen counts only when it touches the number and nothing word-like touches it from
+    the left, so the range "1990-1995" stays two positive years (Codex on #35).
+    """
+    if i + 1 >= len(toks):
+        return False
+    tok, nxt = toks[i], toks[i + 1]
+    if tok.text in _MINUS:
+        touches_number = nxt.start == tok.end
+        glued_left = tok.start > 0 and text[tok.start - 1].isalnum()
+        return touches_number and not glued_left
+    return bool(lex and lex.negative and fold(tok.text) == lex.negative)
 
 
 def extract_numbers(text: str, lang: str) -> list[NumberMention]:
@@ -144,6 +189,14 @@ def extract_numbers(text: str, lang: str) -> list[NumberMention]:
     out: list[NumberMention] = []
     i = 0
     while i < len(toks):
+        if _sign_at(toks, i, text, lex):
+            parsed = _parse_amount(toks, i + 1, lex)
+            if parsed:  # "-5", "−5", "ऋण पाँच": the sign is kept and is part of the span
+                n, value, words = parsed
+                start, end = toks[i].start, toks[i + n].end
+                out.append(NumberMention(start, end, text[start:end], -value, words))
+                i += n + 1
+                continue
         parsed = _parse_amount(toks, i, lex)
         if parsed:
             n, value, words = parsed
