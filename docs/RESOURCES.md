@@ -104,6 +104,7 @@ Every model and dataset this project plans to use. **Checked against the Hugging
 | `lm-polygraph` | to check | M1 | Baseline B4 |
 | `lettucedetect` | to check | M1 | Baseline B2 runner |
 | Unicode CLDR release-49, `common/rbnf/hi.xml` (data, not a package) | Unicode-DFS-2016 | 2026-11-30 | Hindi number words for the NUMERICAL verifier (`configs/numbers/hi.yaml`, SHA-256 `0e36dbbb…` recorded there; D-030) |
+| Unicode CLDR release-49, `common/main/{hi,bn,ta,te,mr,kn,ml,gu,pa}.xml` (data, not a package) | Unicode-3.0 | 2026-11-30 | Month, weekday and era names for the TEMPORAL verifier (`configs/dates/<lang>.yaml`, SHA-256 and SPDX licence recorded there; D-030). Hindi ordinals come from `rbnf/hi.xml` (row above) |
 
 **Licence note:** Llama 3 / 3.1 (`IFM/Llama-3-Nanda-10B-Chat`, `meta-llama/…`) and Gemma 3 are free open-weight models, but their licences are not OSI open-source. Whether they're allowed under the "free and open source" rule is open question Q14 in PLAN.md.
 

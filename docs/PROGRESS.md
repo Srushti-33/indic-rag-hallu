@@ -10,11 +10,15 @@ Dated log of what was done, what broke, and what's next. Newest first.
 - #32–#34 merged (M1 protocol, GPU runner notebook, refusal handling); Codex findings on each fixed before merge.
 - **T46: typed NUMERICAL verifier (D-030).** `detection/typed/numeric.py` with a Hindi number lexicon built from Unicode CLDR release-49. Val diagnostic (run `20261130-162410-diagnose-typed-3bceefc8`, val-only build): flags 26/36 injected NUMERICAL and 38/46 injected TEMPORAL errors, every flag on the gold span, and 0/82 faithful answers. Two Codex fixes before merge: mixed digit/word amounts compose; the diagnostic no longer lets test questions change the val injections.
 
+- **T47: typed TEMPORAL verifier (D-030).** `detection/typed/temporal.py` reads dates as fields (day, month, year, era, century, weekday) and flags only the fields that disagree with the closest evidence date. Month, weekday and era names for all nine languages and the Hindi ordinals are built from Unicode CLDR release-49; `configs/dates/manual.yaml` adds ई.पू., सन्, सदी. Val diagnostic (run `20261130-165252-diagnose-typed-3bceefc8`): TEMPORAL alone flags 41/46 injected TEMPORAL errors; numeric or temporal flags 44/46 TEMPORAL and 28/36 NUMERICAL, all on the gold span, 0/82 faithful.
+- #36 opened: Codex's last #35 finding (a sign before digits glued to a unit, -5kg).
+
 **Broke / learned**
+- The M0 injector mislabels some types: 11 of its NUMERICAL injections are date changes (days, eras, centuries) and 3 of its TEMPORAL ones are amounts. Phase B should type injections by context; T48 types a mismatch by the verifier that found it.
 - 12 of the misses are values that occur elsewhere in the three passages: checking against all evidence is too lenient, so T48 compares against the best-matching window.
 
 **Next**
-- T47 (temporal: month names, dates), then T48 (fusion with NLI).
+- T48 (fusion with NLI against the best-matching evidence window, token-level spans).
 
 ## 2026-11-24
 
