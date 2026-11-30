@@ -107,7 +107,7 @@ def _digit_runs(tok: Segment) -> list[tuple[int, int, Decimal]]:
 
 
 def _parse_amount(
-    toks: list[Segment], i: int, lex: Lexicon | None
+    toks: list[Segment], i: int, lex: Lexicon | None, signed: bool = False
 ) -> tuple[int, Decimal, bool] | None:
     """Longest Indian-system amount starting at token ``i``: (tokens used, value, words?).
 
@@ -115,7 +115,8 @@ def _parse_amount(
     हज़ार" = 350000, "दो लाख 50 हज़ार" = 250000, "1.5 करोड़" = 15000000. A scale with no
     coefficient means one (लाख = 100000) but an explicit zero stays zero (0 लाख = 0). The
     CLDR decimal word reads the fraction digit by digit: "तीन दशमलव एक चार" = 3.14.
-    (Codex on #35.)
+    ``signed``: a sign comes before the amount, so a bare एक is the number ("ऋण एक" = -1),
+    not the article. (Codex on #35.)
     """
     total = Decimal(0)
     current: Decimal | None = None  # None = no coefficient yet (not the same as zero)
@@ -161,7 +162,7 @@ def _parse_amount(
             if fraction:
                 current = (current or Decimal(0)) + Decimal(f"0.{fraction}")
                 j, words = k, True
-    if j == i + 1 and lex and fold(toks[i].text) == fold("एक"):
+    if not signed and j == i + 1 and lex and fold(toks[i].text) == fold("एक"):
         return None  # bare "एक" is the article "a", not the number one
     return j - i, total + (current if current is not None else Decimal(0)), words
 
@@ -190,7 +191,7 @@ def extract_numbers(text: str, lang: str) -> list[NumberMention]:
     i = 0
     while i < len(toks):
         if _sign_at(toks, i, text, lex):
-            parsed = _parse_amount(toks, i + 1, lex)
+            parsed = _parse_amount(toks, i + 1, lex, signed=True)
             if parsed:  # "-5", "−5", "ऋण पाँच": the sign is kept and is part of the span
                 n, value, words = parsed
                 start, end = toks[i].start, toks[i + n].end

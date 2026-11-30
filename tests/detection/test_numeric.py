@@ -109,6 +109,15 @@ def test_bare_ek_is_the_article_but_ek_lakh_is_a_number():
     assert values("एक व्यक्ति ने एक लाख रुपये दिए") == [("एक लाख", 100000)]
 
 
+def test_a_sign_makes_bare_ek_a_number():
+    """Codex on #35: "ऋण एक" is -1, so it must not match 1 in the evidence."""
+    assert values("ऋण एक") == [("ऋण एक", -1)]
+    assert values("-एक") == [("-एक", -1)]
+    assert check_numbers("ऋण एक", ["1"], "hi").result == "mismatch"
+    assert check_numbers("ऋण एक", ["-1"], "hi").result == "match"
+    assert values("एक व्यक्ति") == []  # unsigned, still the article
+
+
 def test_adjacent_unit_words_are_separate_numbers():
     assert values("दो तीन दिन") == [("दो", 2), ("तीन", 3)]  # not 23
 
