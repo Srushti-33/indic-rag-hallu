@@ -1,0 +1,213 @@
+"""T47 / D-030: the typed TEMPORAL verifier compares date fields, not strings."""
+
+import importlib.util
+from pathlib import Path
+
+import pytest
+import yaml
+
+from indichallu.detection.typed.numeric import fold
+from indichallu.detection.typed.temporal import check_dates, date_lexicon, extract_dates
+
+ROOT = Path(__file__).resolve().parents[2]
+LANGS = ("hi", "bn", "ta", "te", "mr", "kn", "ml", "gu", "pa")
+
+
+def fields(text, lang="hi"):
+    return [(m.text, {f.name: f.value for f in m.fields}) for m in extract_dates(text, lang)]
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("10 मई, 1857 को", [("10 मई, 1857", {"day": 10, "month": 5, "year": 1857})]),
+        ("24 जनवरी सन 1950 को", [("24 जनवरी सन 1950", {"day": 24, "month": 1, "year": 1950})]),
+        ("१९ मई १९३५ को", [("१९ मई १९३५", {"day": 19, "month": 5, "year": 1935})]),
+        ("अक्तूबर 1935", [("अक्तूबर 1935", {"month": 10, "year": 1935})]),  # CLDR variant
+        ("सितम्बर में", [("सितम्बर", {"month": 9})]),  # folds to CLDR's सितंबर
+        ("फरवरी में", [("फरवरी", {"month": 2})]),  # folds to CLDR's फ़रवरी
+        ("सन् 1947 में", [("1947", {"year": 1947})]),
+        ("1857 का विद्रोह", [("1857", {"year": 1857})]),  # plain four-digit year
+        ("300 ई.पू. में", [("300 ई.पू.", {"year": 300, "era": "bce"})]),
+        ("३०५ ईसापूर्व", [("३०५ ईसापूर्व", {"year": 305, "era": "bce"})]),
+        ("3000 ई. पूर्व", [("3000 ई. पूर्व", {"year": 3000, "era": "bce"})]),
+        ("1804 ई॰ में", [("1804 ई॰", {"year": 1804, "era": "ce"})]),
+        ("६७५ ई. में", [("६७५ ई.", {"year": 675, "era": "ce"})]),
+        ("उन्नीस सौ सैंतालीस ईस्वी", [("उन्नीस सौ सैंतालीस ईस्वी", {"year": 1947, "era": "ce"})]),
+        ("17वीं सदी", [("17वीं सदी", {"century": 17})]),
+        ("१७ वीं सदी", [("१७ वीं सदी", {"century": 17})]),
+        ("अठारहवीं सदी", [("अठारहवीं सदी", {"century": 18})]),  # CLDR cardinal + वीं
+        ("बीसवी सदी", [("बीसवी सदी", {"century": 20})]),
+        ("पहली सदी", [("पहली सदी", {"century": 1})]),  # CLDR irregular ordinal
+        (
+            "पाँचवीं शताब्दी ई. पू.",
+            [("पाँचवीं शताब्दी ई. पू.", {"century": 5, "era": "bce"})],
+        ),
+        ("15/08/1947", [("15/08/1947", {"day": 15, "month": 8, "year": 1947})]),
+        ("1947-08-15", [("1947-08-15", {"day": 15, "month": 8, "year": 1947})]),
+        ("मंगलवार को", [("मंगलवार", {"weekday": 2})]),
+    ],
+)
+def test_fields_and_original_offsets(text, expected):
+    got = extract_dates(text, "hi")
+    assert fields(text) == expected
+    for m in got:
+        assert text[m.start : m.end] == m.text
+        for f in m.fields:
+            assert m.start <= f.start < f.end <= m.end
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "ईसाई धर्म",  # ई is not an era when it starts a word
+        "जूनियर टीम",  # Hindi month names match whole words only
+        "300 लोग",  # a three-digit number with no era or marker is not a year
+        "२००८ करोड़ रु.",  # an amount, not the year 2008
+        "65 सदी के लोग",  # no ordinal suffix: not a century
+    ],
+)
+def test_non_dates(text):
+    assert fields(text) == []
+
+
+def test_other_languages_use_their_cldr_names():
+    assert fields("১৫ আগস্ট ১৯৪৭ সালে", "bn") == [
+        ("১৫ আগস্ট ১৯৪৭", {"day": 15, "month": 8, "year": 1947})
+    ]
+    # Marathi attaches case suffixes to the word: जानेवारीत = "in January"
+    assert fields("१५ ऑगस्ट १९४७ रोजी, जानेवारीत", "mr") == [
+        ("१५ ऑगस्ट १९४७", {"day": 15, "month": 8, "year": 1947}),
+        ("जानेवारीत", {"month": 1}),
+    ]
+    assert fields("கி.மு. 300", "ta") == []  # era before the year: not read (yet)
+    assert fields("300 கி.மு.", "ta") == [("300 கி.மு.", {"year": 300, "era": "bce"})]
+
+
+def test_zero_width_joiners_do_not_change_a_match():
+    """Malayalam CLDR writes ഒക്<ZWNJ>ടോബർ (October); running text often omits the ZWNJ."""
+    zwnj = chr(0x200C)
+    raw = (ROOT / "configs" / "dates" / "ml.yaml").read_text("utf-8")
+    assert "\\u200C" in raw and zwnj not in raw  # escaped in the file (source hygiene)
+    with_zwnj = "ഒക്" + zwnj + "ടോബർ"
+    assert date_lexicon("ml").months[fold(with_zwnj)] == 10
+    for word in (with_zwnj, with_zwnj.replace(zwnj, "")):
+        assert fields(f"1947 {word}", "ml") == [("1947", {"year": 1947}), (word, {"month": 10})]
+
+
+def test_a_swapped_month_flags_only_the_month():
+    claim = "10 मई 1857 को"
+    c = check_dates(claim, ["विद्रोह 10 जून 1857 को हुआ"], "hi")
+    assert c.result == "mismatch"
+    (x,) = c.mismatched
+    assert x.fields == ("month",) and claim[x.start : x.end] == "मई"
+
+
+def test_month_and_year_must_come_from_the_same_evidence_date():
+    """Numbers alone cannot see this: 1950 and मई both occur, but not together."""
+    c = check_dates("मई 1950", ["जून 1950 में", "मई 1948 में"], "hi")
+    assert c.result == "mismatch" and c.mismatched[0].fields == ("month",)
+
+
+@pytest.mark.parametrize(
+    "claim, evidence, result",
+    [
+        ("अगस्त 1947", ["15 अगस्त 1947 को"], "match"),  # less specific claim: supported
+        ("15 अगस्त 1947", ["अगस्त 1947 में"], "mismatch"),  # the day is not in the evidence
+        ("1947", ["15/08/1947"], "match"),
+        ("20वीं सदी", ["1947 में"], "match"),  # a year supports its century
+        ("1947", ["20वीं सदी में"], "mismatch"),  # a century does not support a year
+        ("300 में", ["300 ईसा पूर्व"], None),  # three digits, no era: not a date
+        ("1500 ई.", ["1500 में"], "match"),  # an unwritten era counts as CE
+        ("1500 ई.पू.", ["1500 में"], "mismatch"),
+        ("मंगलवार को", ["सोमवार को"], "mismatch"),
+        ("राज्य सरकार", ["कुछ भी"], None),
+    ],
+)
+def test_check(claim, evidence, result):
+    assert check_dates(claim, evidence, "hi").result == result
+
+
+def test_a_flipped_era_flags_only_the_era():
+    claim = "300 ई.पू. में"
+    c = check_dates(claim, ["300 ई. में"], "hi")
+    (x,) = c.mismatched
+    assert x.fields == ("era",) and claim[x.start : x.end] == "ई.पू."
+
+
+def test_a_changed_day_is_temporal():
+    c = check_dates("11 अक्टूबर 1935 को", ["10 अक्टूबर 1935 को"], "hi")
+    assert [(m.fields, m.start, m.end) for m in c.mismatched] == [(("day",), 0, 2)]
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_lexicons_come_from_cldr_with_provenance(lang):
+    raw = yaml.safe_load((ROOT / "configs" / "dates" / f"{lang}.yaml").read_text("utf-8"))
+    main = raw["sources"][0]
+    assert raw["release"] == "release-49" and "/release-49/common/main/" in main["url"]
+    assert len(main["sha256"]) == 64 and main["licence"] == "Unicode-3.0"
+    assert sorted(raw["months"]) == list(range(1, 13)) and all(raw["months"].values())
+    assert len(raw["weekdays"]) == 7 and raw["eras"]["bce"] and raw["eras"]["ce"]
+    lex = date_lexicon(lang)
+    assert sorted(set(lex.months.values())) == list(range(1, 13))
+
+
+def test_hindi_ordinals_and_manual_forms():
+    raw = yaml.safe_load((ROOT / "configs" / "dates" / "hi.yaml").read_text("utf-8"))
+    rbnf = raw["sources"][1]
+    assert "/common/rbnf/hi.xml" in rbnf["url"] and rbnf["licence"] == "Unicode-DFS-2016"
+    assert raw["ordinals"]["words"]["पहली"] == 1 and "वी" in raw["ordinals"]["suffixes"]
+    assert raw["months"][10] == ["अक्टूबर", "अक्तूबर"]
+    manual = yaml.safe_load((ROOT / "configs" / "dates" / "manual.yaml").read_text("utf-8"))
+    assert set(manual) == {"hi"} and manual["hi"]["suffixing"] is False
+
+
+def test_languages_without_a_lexicon_still_read_numeric_dates():
+    assert date_lexicon("xx") is None
+    assert fields("15/08/1947 और 1857", "xx") == [
+        ("15/08/1947", {"day": 15, "month": 8, "year": 1947}),
+        ("1857", {"year": 1857}),
+    ]
+
+
+def test_the_builder_parses_cldr_calendar_and_ordinal_rules(tmp_path):
+    spec = importlib.util.spec_from_file_location("bdl", ROOT / "scripts" / "build_date_lexicon.py")
+    bdl = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(bdl)
+    months = "".join(f'<month type="{n}">m{n}</month>' for n in range(1, 13))
+    days = "".join(f'<day type="{d}">{d}-day</day>' for d in bdl.WEEKDAYS)
+    xml = (
+        "<!-- SPDX-License-Identifier: Unicode-3.0 -->"
+        "<ldml><dates><calendars><calendar type='gregorian'>"
+        f"<months><monthContext type='format'><monthWidth type='wide'>{months}</monthWidth>"
+        "<monthWidth type='abbreviated'><month type='1'>abbr</month></monthWidth></monthContext>"
+        "<monthContext type='stand-alone'><monthWidth type='wide'>"
+        "<month type='1'>↑↑↑</month><month type='2'>m2-alt</month></monthWidth></monthContext>"
+        f"</months><days><dayContext type='format'><dayWidth type='wide'>{days}</dayWidth>"
+        "</dayContext></days><eras><eraAbbr><era type='0'>BC</era><era type='0' alt='variant'>"
+        "BCE</era><era type='1'>AD</era></eraAbbr></eras></calendar></calendars></dates></ldml>"
+    )
+    lex = bdl.parse_calendar(xml)
+    assert lex["months"][1] == ["m1"] and lex["months"][2] == ["m2", "m2-alt"]
+    assert lex["weekdays"]["mon"] == ["mon-day"]
+    assert lex["eras"] == {"bce": ["BC", "BCE"], "ce": ["AD"]}
+    rbnf = (
+        "<!-- SPDX-License-Identifier: Unicode-DFS-2016 --><![CDATA[\n"
+        "%spellout-ordinal-feminine:\n-x: ऋण >>;\n0: शून्यवी;\n1: पहली;\n7: =%spellout-cardinal=वी;\n"
+        "]]><![CDATA[\n%digits-ordinal-feminine:\n0: =#,##,##0=$(ordinal,one{ली}other{वीँ})$;\n]]>"
+    )
+    assert bdl.parse_ordinals(rbnf) == {
+        "words": {"पहली": 1},
+        "suffixes": ["वी"],
+        "digit_suffixes": ["ली", "वीँ"],
+    }
+    (tmp_path / "m.xml").write_text(xml, "utf-8")
+    (tmp_path / "r.xml").write_text(rbnf, "utf-8")
+    out = tmp_path / "xx.yaml"
+    argv = ["--xml", str(tmp_path / "m.xml"), "--rbnf", str(tmp_path / "r.xml")]
+    assert bdl.main(argv + ["--lang", "xx", "--release", "r1", "--out", str(out)]) == 0
+    built = yaml.safe_load(out.read_text("utf-8"))
+    assert [s["licence"] for s in built["sources"]] == ["Unicode-3.0", "Unicode-DFS-2016"]
+    assert built["sources"][0]["url"].endswith("/r1/common/main/xx.xml")
+    with pytest.raises(ValueError, match="SPDX"):
+        bdl.spdx("<ldml/>")
