@@ -79,6 +79,8 @@ def test_fields_and_original_offsets(text, expected):
         "1500 से कुछ ऊपर",
         "1500 के करीब लोग",  # Codex on #37: के + approximator = "about 1500"
         "1500 के लगभग",
+        "1500 और 3000 लोग",  # Codex on #37: coordinated counts
+        "1500 और लोग आए",  # और before a word is no cue
     ],
 )
 def test_non_dates(text):
@@ -99,7 +101,12 @@ def test_non_dates(text):
         ("1857 से पहले", [1857]),  # से without a comparative: "since / before 1857"
         ("1857 से भी पहले", [1857]),
         ("1990 से 1995 तक", [1990, 1995]),
-        ("1857 के बाद", [1857]),  # के without an approximator stays a year cue
+        ("1857 के बाद", [1857]),
+        ("1947 और 1950 में", [1947, 1950]),  # the coordinated year decides
+        (
+            "1947 तथा 1950 और 1962 में",
+            [1947, 1950, 1962],
+        ),  # के without an approximator stays a year cue
     ],
 )
 def test_a_plain_four_digit_year_needs_a_date_cue(text, years):
@@ -158,6 +165,7 @@ def test_a_count_is_not_a_temporal_mismatch():
     assert check_dates("1500 लोग आए", ["1400 लोग आए"], "hi").result is None
     assert check_dates("1500 में", ["1400 में"], "hi").result == "mismatch"
     assert check_dates("1500 से अधिक लोग", ["1400 से अधिक लोग"], "hi").result is None
+    assert check_dates("1500 और 3000 लोग", ["1400 और 3000 लोग"], "hi").result is None
 
 
 def test_without_year_followers_only_months_and_brackets_count():

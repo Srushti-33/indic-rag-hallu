@@ -12,6 +12,11 @@
 #                  the Hindi IndicQA passages, except eras and nouns. A month name after the
 #                  number ("1947 ഒക്ടോബർ") and brackets around it ("(1857)", "(1067-1070)") also
 #                  count; a comma or a sentence end does not ("कुल संख्या 1500।").
+#   year_coordinators  "and": the number before one is a year only if the number after it is
+#                  ("1947 और 1950 में"), since coordinated items share a kind; "1500 और 3000
+#                  लोग" are counts, and a coordinator before a word is no cue (Codex on #37).
+#                  और follows such a number 12 times in the Hindi IndicQA passages (it was a
+#                  year follower before); तथा and एवं are the other Hindi coordinators.
 #   comparatives   followers that also build a quantity phrase, and the words after them that
 #                  make the number a count: "1500 से अधिक लोग" (than), "1500 के करीब लोग"
 #                  (about) (Codex on #37). "1857 से पहले", "1990 से 1995 तक" and "1857 के बाद"
@@ -29,7 +34,8 @@ hi:
     ce: [ई.]
   year_markers: [सन्, सन]
   century_words: [सदी, शताब्दी]
-  year_followers: [में, मे, के, को, तक, से, और, की, का]
+  year_followers: [में, मे, के, को, तक, से, की, का]
+  year_coordinators: [और, तथा, एवं]
   comparatives:
     followers:
       से: [अधिक, ज़्यादा, कम, ऊपर, कमतर, बढ़कर]   # than: "1500 से अधिक लोग"

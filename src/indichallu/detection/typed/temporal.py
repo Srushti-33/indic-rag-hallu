@@ -76,6 +76,7 @@ class DateLexicon:
     year_markers: frozenset[str] = frozenset()  # folded
     century_words: frozenset[str] = frozenset()  # folded
     year_followers: frozenset[str] = frozenset()  # folded
+    year_coordinators: frozenset[str] = frozenset()  # folded, e.g. और: the next number decides
     # folded follower -> folded words after it that make a count: से -> अधिक, के -> करीब
     comparatives: dict[str, frozenset[str]] = field(default_factory=dict)
     comparative_particles: frozenset[str] = frozenset()  # folded, e.g. भी
@@ -114,6 +115,7 @@ def date_lexicon(lang: str, root: str = str(DATES)) -> DateLexicon | None:
         year_markers=frozenset(fold(w) for w in manual.get("year_markers", [])),
         century_words=frozenset(fold(w) for w in manual.get("century_words", [])),
         year_followers=frozenset(fold(w) for w in manual.get("year_followers", [])),
+        year_coordinators=frozenset(fold(w) for w in manual.get("year_coordinators", [])),
         comparatives={
             fold(f): frozenset(fold(w) for w in words)
             for f, words in (comp.get("followers") or {}).items()
@@ -287,6 +289,11 @@ def extract_dates(text: str, lang: str) -> list[DateMention]:
         word = text[p : toks[ti].end]  # the next word, or the glued remainder
         if fold(word) in lex.year_followers:
             return not comparative_after(fold(word), ti + 1)
+        if fold(word) in lex.year_coordinators:
+            # "1947 और 1950 में": coordinated items share a kind, so the number after the
+            # coordinator decides; "1500 और 3000 लोग" are counts (Codex on #37)
+            k = number_starting(ti + 1)
+            return k is not None and _plain_year(nums[k]) is not None and year_context(nums[k])
         return p > end and _lookup(word, lex.months, lex.suffixing) is not None
 
     def comparative_after(follower: str, ti: int) -> bool:
