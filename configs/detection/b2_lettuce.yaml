@@ -1,0 +1,10 @@
+# Baseline B2 (CLAUDE.md §4.2, PLAN T57, DECISIONS D-035): LettuceDetect v2, mmBERT-base
+# encoder, run zero-shot on our records with its own decision rule (no tuning on val).
+# Used by `scripts/run_val_eval.py --b2 b2_lettuce`.
+b2:
+  model_id: KRLabsOrg/lettucedect-v2-mmbert-base
+  revision: e4b105921ef7e58340279ebd0b4d24af428ca197
+  licence: Apache-2.0          # not gated
+  max_length: 4096             # the model card's setting; only the context is truncated
+  threshold: 0.5               # argmax of the binary token classifier
+  device: auto

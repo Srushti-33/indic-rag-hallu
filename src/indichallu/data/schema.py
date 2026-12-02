@@ -234,6 +234,9 @@ class Record(_Strict):
     # None = not checked (e.g. the M0 protocol scores refusals like any answer).
     refusal: bool | None = None
     claims: list[Claim] = Field(default_factory=list)
+    # Predicted: a detector's own response-level hallucination score, for baselines whose
+    # claims carry no NLI scores (B2, T57); None = derive it from the claims.
+    response_score: Prob | None = None
     labels: Labels | None = None
 
     @model_validator(mode="after")

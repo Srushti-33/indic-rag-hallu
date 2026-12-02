@@ -74,8 +74,11 @@ def claim_score(claim: Claim) -> float:
 
 
 def response_prediction(record: Record) -> tuple[bool, float]:
-    """(predicted hallucinated?, score) for one answer, from its claims."""
+    """(predicted hallucinated?, score) for one answer, from its claims; the score is the
+    record's own ``response_score`` when a detector gives one (B2, T57)."""
     label = any(c.verdict is not Verdict.SUPPORTED for c in record.claims)
+    if record.response_score is not None:
+        return label, record.response_score
     score = max((claim_score(c) for c in record.claims), default=0.0)
     return label, score
 
