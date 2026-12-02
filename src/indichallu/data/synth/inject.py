@@ -8,19 +8,25 @@ Each injector takes a faithful sentence and returns a changed sentence plus the 
 * :func:`inject_numerical`: a non-year integer changed to a different positive value ->
   NUMERICAL.
 
+* :func:`inject_entity`: a name found by the NER model (IndicNER) swapped for another name
+  of the same label from a pool built over other passages (:func:`entity_pool`) and absent
+  from the evidence -> LOCATION for places, ENTITY for people and organisations (T49).
+
 Numbers keep their digit script: "२१" becomes e.g. "२७", never "27". Numbers written with
-separators (``1,00,000``, ``3.5``) are left alone in M0. ENTITY/LOCATION injection needs
-IndicNER (M1). Everything is driven by a seeded ``random.Random``.
+separators (``1,00,000``, ``3.5``) are left alone in M0. Everything is driven by a seeded
+``random.Random``.
 """
 
 from __future__ import annotations
 
 import random
 import re
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from indichallu.data.schema import SpanType
 from indichallu.detection.aggregate import HINDI_MONTHS
+from indichallu.detection.typed.entity import NERSpan, name_in, name_key, same_name
 from indichallu.text.numerals import indic_digit_table, to_ascii_digits
 
 PLAIN_INT = re.compile(r"(?<![\d.,])\d+(?![\d.,]*\d)")
@@ -109,3 +115,42 @@ def inject(text: str, rng: random.Random, prefer: SpanType | None = None) -> Inj
         if result is not None:
             return result
     return None
+
+
+def entity_pool(names: Iterable[NERSpan]) -> dict[str, list[str]]:
+    """Replacement names by NER label, one per :func:`name_key` (so short names that differ
+    only in their vowels, राम and रोम, both stay), in first-seen order (so a seeded choice is
+    reproducible)."""
+    pool: dict[str, list[str]] = {}
+    seen: set[tuple[str, str]] = set()
+    for n in names:
+        key = (n.label, name_key(n.text))
+        if key[1] and key not in seen:
+            seen.add(key)
+            pool.setdefault(n.label, []).append(n.text)
+    return pool
+
+
+def inject_entity(
+    text: str,
+    rng: random.Random,
+    names: Sequence[NERSpan],
+    pool: Mapping[str, Sequence[str]],
+    evidence: Sequence[str] = (),
+) -> Injection | None:
+    """Swap one name in ``text`` (``names``: NER spans on ``text``) for a pool name of the
+    same label that the ``evidence`` does not contain, so the answer is unsupported by
+    construction. None if no name has such a replacement."""
+    options = []
+    for n in names:
+        candidates = [  # not the same name by the verifier's own rule (Codex on #43)
+            c
+            for c in pool.get(n.label, ())
+            if not same_name(c, n.text) and not name_in(c, evidence)
+        ]
+        if candidates:
+            options.append((n, candidates))
+    if not options:
+        return None
+    n, candidates = rng.choice(options)
+    return _replace(text, n.start, n.end, rng.choice(candidates), n.type)
