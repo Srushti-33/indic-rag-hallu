@@ -33,14 +33,14 @@ from run_val_eval import evaluate  # noqa: E402
 
 from indichallu.data.schema import Record, read_jsonl  # noqa: E402
 from indichallu.detection.aggregate import Thresholds, decide  # noqa: E402
-from indichallu.detection.typed.fuse import VERIFIERS, check_claim  # noqa: E402
+from indichallu.detection.typed.fuse import MODEL_FREE, check_claim  # noqa: E402
 from indichallu.runs import start_run  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 SCOPES = ("window", "passage", "all")
 
 
-def rescope(record: Record, scope: str, th: Thresholds, verifiers=VERIFIERS) -> Record:
+def rescope(record: Record, scope: str, th: Thresholds, verifiers=MODEL_FREE) -> Record:
     """``record`` with every claim's typed checks redone against ``scope`` evidence and the
     verdicts re-decided at ``th`` (tuning re-decides them again). ``window`` keeps the
     stored results, which the detector computed against the best-matching window."""

@@ -24,6 +24,7 @@ from indichallu.detection.aggregate import Thresholds, decide
 from indichallu.detection.align import Aligner, HFNLIModel, NLIModel
 from indichallu.detection.decompose import TRAILING, decompose
 from indichallu.detection.refusal import inside, refusal_sentences
+from indichallu.detection.typed.entity import HFNERModel, NERModel
 from indichallu.detection.typed.fuse import check_claim
 from indichallu.text.sentseg import Segment, sentences
 
@@ -50,6 +51,16 @@ def load_detection_config(name: str = "m0") -> dict:
     return yaml.safe_load((DETECTION_CONFIGS / f"{name}.yaml").read_text(encoding="utf-8"))
 
 
+def load_ner(cfg: dict) -> HFNERModel:
+    """The NER model of the detection config's ``ner`` section (IndicNER for T49)."""
+    if "ner" not in cfg:
+        raise ValueError("the entity verifier needs a 'ner' section (model_id, revision)")
+    n = cfg["ner"]
+    return HFNERModel(
+        n["model_id"], n["revision"], device=n.get("device"), batch_size=n.get("batch_size", 16)
+    )
+
+
 def load_nli(cfg: dict) -> HFNLIModel:
     n = cfg["nli"]
     return HFNLIModel(
@@ -74,6 +85,7 @@ class Detector:
         refusals: str = "claims",
         typed: Sequence[str] = (),
         typed_scope: str = "window",
+        ner: NERModel | None = None,
     ):
         if refusals not in ("claims", "separate"):
             raise ValueError(f"refusals must be 'claims' or 'separate', got {refusals!r}")
@@ -83,6 +95,9 @@ class Detector:
         self.lang, self.thresholds, self.claim_fn = lang, thresholds, claim_fn
         self.refusals = refusals  # from the evaluation protocol (D-028, D-029)
         self.typed, self.typed_scope = tuple(typed), typed_scope  # C2 fusion (T48, D-030)
+        if "entity" in self.typed and ner is None:
+            raise ValueError("the entity verifier needs a NER model (T49)")
+        self.ner = ner
 
     @classmethod
     def from_config(
@@ -93,7 +108,11 @@ class Detector:
         claim_fn: ClaimFn = decompose,
         thresholds: Thresholds | None = None,
         refusals: str = "claims",
+        ner: NERModel | None = None,
     ) -> Detector:
+        verifiers = tuple((cfg.get("typed") or {}).get("verifiers", ()))
+        if "entity" in verifiers and ner is None:
+            ner = load_ner(cfg)
         return cls(
             nli or load_nli(cfg),
             lang,
@@ -105,6 +124,7 @@ class Detector:
             refusals,
             (cfg.get("typed") or {}).get("verifiers", ()),
             (cfg.get("typed") or {}).get("scope", "window"),
+            ner,
         )
 
     def _typed_evidence(
@@ -139,12 +159,20 @@ class Detector:
             if refusal:
                 return Record.model_validate({**record.model_dump(), "claims": [], "refusal": True})
         matrix, windows = self.aligner.score_with_windows([s.text for s in segs], record.retrieved)
+        names = [None] * len(segs)
+        if "entity" in self.typed:  # one NER call for all claims of the answer (T49)
+            names = self.ner.predict([s.text for s in segs])
         claims = []
-        for s, row, wins in zip(segs, matrix, windows, strict=True):
+        for s, row, wins, found in zip(segs, matrix, windows, names, strict=True):
             checks, spans = None, ()
             if self.typed:
                 typed = check_claim(
-                    s.text, s.start, self._typed_evidence(record, row, wins), self.lang, self.typed
+                    s.text,
+                    s.start,
+                    self._typed_evidence(record, row, wins),
+                    self.lang,
+                    self.typed,
+                    names=found,
                 )
                 checks, spans = typed.checks, typed.spans
             claims.append(decide(s.text, s.start, s.end, row, self.thresholds, checks, spans))

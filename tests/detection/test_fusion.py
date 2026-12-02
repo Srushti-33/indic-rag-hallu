@@ -105,7 +105,7 @@ def test_verifiers_can_be_chosen_and_unknown_ones_are_refused():
     assert r.checks.temporal is None
     assert {s.verifier for s in r.spans} == {"numeric"}  # every number checked, dates too
     with pytest.raises(ValueError, match="unknown typed verifiers"):
-        check_claim(claim, 0, [], "hi", verifiers=("entity",))
+        check_claim(claim, 0, [], "hi", verifiers=("bogus",))
 
 
 # --- decide: the fusion rule ------------------------------------------------------------
