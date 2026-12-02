@@ -118,3 +118,11 @@ def test_flag_everything_reference():
 def test_the_script_needs_a_config_with_typed_verifiers():
     with pytest.raises(SystemExit):
         rve.main(["--detection", "m0"])
+
+
+def test_retrieval_cutoffs_never_exceed_the_retrieval_depth():
+    """Codex on #39: --k 3 used to ask retrieval_metrics for recall@10 and abort."""
+    assert rve.report_cutoffs(10) == (1, 3, 5, 10)
+    assert rve.report_cutoffs(3) == (1, 3)
+    assert rve.report_cutoffs(7) == (1, 3, 5, 7)
+    assert rve.report_cutoffs(20) == (1, 3, 5, 10, 20)

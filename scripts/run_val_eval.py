@@ -62,6 +62,12 @@ def strip_typed(record: Record, th: Thresholds) -> Record:
     return Record.model_validate({**record.model_dump(), "claims": out})
 
 
+def report_cutoffs(k: int) -> tuple[int, ...]:
+    """Retrieval cutoffs to report for top-``k`` retrieval: 1, 3, 5, 10 up to ``k``, and
+    ``k`` itself; never deeper than what was retrieved (Codex on #39)."""
+    return tuple(sorted({c for c in (1, 3, 5, 10) if c <= k} | {k}))
+
+
 def gold_passage(record: Record) -> str:
     gold = [p.passage_id for p in record.retrieved if p.is_gold]
     return gold[0] if gold else record.id
@@ -172,7 +178,8 @@ def main(argv: list[str] | None = None) -> int:
             gold_passage_ids=[q.gold_passage_id for q in questions],
         )
         per_lang = retrieval_metrics(
-            [Query(tuple(x.is_gold for x in h), n_relevant=1) for h in hits], ks=(1, 3, 5, 10)
+            [Query(tuple(x.is_gold for x in h), n_relevant=1) for h in hits],
+            ks=report_cutoffs(args.k),
         )
         retrieval = {"per_language": {ds.lang: per_lang}, "pooled": per_lang}
         print("retrieval (val):", json.dumps(retrieval["pooled"]), flush=True)
