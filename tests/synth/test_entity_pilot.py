@@ -77,7 +77,7 @@ def dataset():
 
 def test_candidate_sentences_follow_the_pilot_order():
     ds, split, retrieved = dataset()
-    sents = candidate_sentences(ds, split, retrieved, splits=(Split.VAL,))
+    sents = candidate_sentences(ds, split, retrieved, splits=(Split.VAL,))[Split.VAL]
     val_q = [
         q
         for q in sorted(ds.questions, key=lambda q: q.qa_id)
@@ -126,3 +126,18 @@ def test_the_val_script_needs_the_entity_config_for_the_entity_pilot():
     spec.loader.exec_module(rve)
     with pytest.raises(SystemExit):
         rve.main(["--pilot", "entity", "--detection", "m1"])
+
+
+def test_replacement_names_come_from_the_same_split():
+    """Codex on #44: with VAL and TEST built together, a VAL answer borrows only VAL names."""
+    ds, split, retrieved = dataset()
+    splits = (Split.VAL, Split.TEST)
+    by_split = candidate_sentences(ds, split, retrieved, splits=splits)
+    assert set(by_split) == set(splits) and all(by_split.values())
+    records, _ = build_pilot(
+        ds, split, retrieved, splits=splits, injector=entity_injector(CityNER(), by_split)
+    )
+    for h in records[1::2]:
+        (span,) = h.labels.spans
+        new = h.answer[span.start : span.end]
+        assert any(new in s for s in by_split[h.split])  # a name from the record's own split

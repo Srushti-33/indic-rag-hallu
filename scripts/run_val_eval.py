@@ -223,7 +223,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.pilot == "entity":  # one IndicNER model for the pilot and the detector
             ner = load_ner(det_cfg)
             run.add_model("ner", det_cfg["ner"]["model_id"], revision=det_cfg["ner"]["revision"])
-            sentences = candidate_sentences(ds, split, top, splits=(Split.VAL,))
+            sentences = candidate_sentences(ds, split, top, splits=(Split.VAL,))  # by split
             pilot, pilot_stats = build_pilot(
                 ds,
                 split,

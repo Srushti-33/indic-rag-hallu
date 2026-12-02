@@ -43,30 +43,32 @@ def answer_sentence(passage_text: str, lang: str, start: int, end: int) -> str |
     return None
 
 
-# (answer sentence, seeded rng, the question's retrieved passages, records so far) -> injection
-Injector = Callable[[str, random.Random, Sequence[RetrievedPassage], int], Injection | None]
+# (answer sentence, seeded rng, the question's retrieved passages, records so far, the
+# question's split) -> injection
+Injector = Callable[[str, random.Random, Sequence[RetrievedPassage], int, Split], Injection | None]
 
 
-def _typed_injector(sentence, rng, hits, n_records):
+def _typed_injector(sentence, rng, hits, n_records, split):
     """M0/T50 pilot: TEMPORAL and NUMERICAL errors, the preferred type alternating per pair."""
     prefer = (SpanType.TEMPORAL, SpanType.NUMERICAL)[n_records // 2 % 2]
     return inject(sentence, rng, prefer=prefer)
 
 
-def entity_injector(ner: NERModel, sentences: Sequence[str]) -> Injector:
+def entity_injector(ner: NERModel, sentences: Mapping[Split, Sequence[str]]) -> Injector:
     """An injector that swaps one IndicNER name per sentence (T49, D-034).
 
-    ``sentences`` are all candidate answer sentences of the pilot (see
-    :func:`candidate_sentences`): they are tagged in one NER call, and their names form the
-    replacement pool, so replacements come from other questions of the same split.
+    ``sentences`` are the candidate answer sentences of the pilot by split (see
+    :func:`candidate_sentences`). They are all tagged in one NER call, and each split's names
+    form that split's replacement pool, so a VAL answer only ever borrows a name from VAL
+    (Codex on #44).
     """
-    unique = list(dict.fromkeys(sentences))
+    unique = list(dict.fromkeys(t for texts in sentences.values() for t in texts))
     names = dict(zip(unique, ner.predict(unique), strict=True))
-    pool = entity_pool(n for found in names.values() for n in found)
+    pools = {s: entity_pool(n for t in texts for n in names[t]) for s, texts in sentences.items()}
 
-    def injector(sentence, rng, hits, n_records):
+    def injector(sentence, rng, hits, n_records, split):
         found = names[sentence] if sentence in names else ner.predict([sentence])[0]
-        return inject_entity(sentence, rng, found, pool, [p.text for p in hits])
+        return inject_entity(sentence, rng, found, pools.get(split, {}), [p.text for p in hits])
 
     return injector
 
@@ -76,11 +78,12 @@ def candidate_sentences(
     split: SplitAssignment,
     retrieved: Mapping[str, Sequence[RetrievedPassage]],
     splits: Sequence[Split] = (Split.VAL, Split.TEST),
-) -> list[str]:
-    """The answer sentences :func:`build_pilot` would inject into, in its order."""
-    out = []
+) -> dict[Split, list[str]]:
+    """The answer sentences :func:`build_pilot` would inject into, by split, in its order."""
+    out: dict[Split, list[str]] = {s: [] for s in splits}
     for q in sorted(ds.questions, key=lambda q: q.qa_id):
-        if split.of_passage(q.gold_passage_id) not in splits or q.qa_id not in retrieved:
+        s = split.of_passage(q.gold_passage_id)
+        if s not in splits or q.qa_id not in retrieved:
             continue
         if not q.answerable or q.answer_start is None:
             continue
@@ -90,7 +93,7 @@ def candidate_sentences(
             ds.passage(q.gold_passage_id).text, ds.lang, q.answer_start, q.answer_end
         )
         if sentence is not None:
-            out.append(sentence)
+            out[s].append(sentence)
     return out
 
 
@@ -127,7 +130,7 @@ def build_pilot(
         if sentence is None:
             stats["skipped: answer crosses a sentence boundary"] += 1
             continue
-        injected = injector(sentence, rng, hits, len(records))
+        injected = injector(sentence, rng, hits, len(records), s)
         if injected is None:
             stats[f"skipped: {nothing_to_inject}"] += 1
             continue
