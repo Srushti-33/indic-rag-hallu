@@ -83,7 +83,7 @@ def test_a_changed_number_is_a_numerical_span_in_answer_offsets():
 
 def test_numbers_inside_a_date_are_left_to_the_temporal_verifier():
     # 20 is not in the evidence, but the year 1947 supports the 20th century
-    r = check_claim("यह 20वीं सदी में हुआ", 0, ["यह 1947 में हुआ"], "hi")
+    r = check_claim("यह 20वीं सदी में हुआ", 0, ["यह सन् 1947 में हुआ"], "hi")
     assert r.checks == TypedChecks(numeric=None, temporal="match") and not r.spans
     # a swapped month: one TEMPORAL span on the month; 10 and 1857 are not numeric spans
     claim = "10 मई 1857 को विद्रोह हुआ"
@@ -93,8 +93,8 @@ def test_numbers_inside_a_date_are_left_to_the_temporal_verifier():
 
 
 def test_a_number_outside_any_date_is_still_checked_next_to_a_date():
-    claim = "1857 में 300 सैनिक थे"
-    r = check_claim(claim, 0, ["1857 में 200 सैनिक थे"], "hi")
+    claim = "सन् 1857 में 300 सैनिक थे"
+    r = check_claim(claim, 0, ["सन् 1857 में 200 सैनिक थे"], "hi")
     assert r.checks == TypedChecks(numeric="mismatch", temporal="match")
     assert spans_text(claim, r.spans) == [("300", SpanType.NUMERICAL, "numeric")]
 
