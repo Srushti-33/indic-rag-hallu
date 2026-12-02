@@ -32,7 +32,7 @@ import re
 import unicodedata
 from bisect import bisect_right
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
@@ -76,8 +76,8 @@ class DateLexicon:
     year_markers: frozenset[str] = frozenset()  # folded
     century_words: frozenset[str] = frozenset()  # folded
     year_followers: frozenset[str] = frozenset()  # folded
-    comparative_followers: frozenset[str] = frozenset()  # folded, e.g. से ("than")
-    comparatives: frozenset[str] = frozenset()  # folded, e.g. अधिक, कम
+    # folded follower -> folded words after it that make a count: से -> अधिक, के -> करीब
+    comparatives: dict[str, frozenset[str]] = field(default_factory=dict)
     comparative_particles: frozenset[str] = frozenset()  # folded, e.g. भी
     ordinal_words: dict[str, int] | None = None  # nasal-free key -> n
     ordinal_suffixes: tuple[str, ...] = ()  # nasal-free, after a spelled cardinal
@@ -114,8 +114,10 @@ def date_lexicon(lang: str, root: str = str(DATES)) -> DateLexicon | None:
         year_markers=frozenset(fold(w) for w in manual.get("year_markers", [])),
         century_words=frozenset(fold(w) for w in manual.get("century_words", [])),
         year_followers=frozenset(fold(w) for w in manual.get("year_followers", [])),
-        comparative_followers=frozenset(fold(w) for w in comp.get("followers", [])),
-        comparatives=frozenset(fold(w) for w in comp.get("words", [])),
+        comparatives={
+            fold(f): frozenset(fold(w) for w in words)
+            for f, words in (comp.get("followers") or {}).items()
+        },
         comparative_particles=frozenset(fold(w) for w in comp.get("particles", [])),
         ordinal_words={_nasal_free(w): n for w, n in ordinals.get("words", {}).items()},
         ordinal_suffixes=_longest_first(ordinals.get("suffixes", [])),
@@ -288,13 +290,15 @@ def extract_dates(text: str, lang: str) -> list[DateMention]:
         return p > end and _lookup(word, lex.months, lex.suffixing) is not None
 
     def comparative_after(follower: str, ti: int) -> bool:
-        """ "1500 से अधिक लोग", "1500 से भी कम": a comparative after से makes a count (Codex
-        on #37); "1857 से पहले" and "1990 से 1995 तक" stay years."""
-        if lex is None or follower not in lex.comparative_followers:
+        """A follower that builds a quantity phrase makes a count (Codex on #37, twice):
+        "1500 से अधिक लोग", "1500 से भी कम" (than), "1500 के करीब लोग" (about). "1857 से
+        पहले", "1990 से 1995 तक" and "1857 के बाद" stay years."""
+        words = lex.comparatives.get(follower) if lex is not None else None
+        if not words:
             return False
         while ti < len(toks) and fold(toks[ti].text) in lex.comparative_particles:
             ti += 1
-        return ti < len(toks) and fold(toks[ti].text) in lex.comparatives
+        return ti < len(toks) and fold(toks[ti].text) in words
 
     if lex is not None:
         units = {
@@ -306,9 +310,24 @@ def extract_dates(text: str, lang: str) -> list[DateMention]:
             if month is not None:
                 fields = [DateField("month", month, tok.start, tok.end)]
                 ni = ends_at.get(toks[ti - 1].end) if ti > 0 else None
+                year_first = False
                 if ni is not None and ni not in used and (d := _int(nums[ni])) and d <= 31:
                     fields.insert(0, DateField("day", d, nums[ni].start, nums[ni].end))
                     used.add(ni)
+                elif ni is not None and ni not in used and _plain_year(nums[ni]) is not None:
+                    # year first: "১৯৪৭ আগস্ট", "1947 ഒക്ടോബർ 26" - one date, so the year and
+                    # month must be supported together (Codex on #37)
+                    y = _int(nums[ni])
+                    fields.insert(0, DateField("year", y, nums[ni].start, nums[ni].end))
+                    used.add(ni)
+                    year_first = True
+                if year_first:  # a day may follow the month: "1947 ഒക്ടോബർ 26"
+                    ni = number_starting(ti + 1)
+                    if ni is not None and ni not in used and (d := _int(nums[ni])) and d <= 31:
+                        fields.append(DateField("day", d, nums[ni].start, nums[ni].end))
+                        used.add(ni)
+                    out.append(_mention(text, fields))
+                    continue
                 j = ti + 1
                 if j < len(toks) and toks[j].text == ",":
                     j += 1

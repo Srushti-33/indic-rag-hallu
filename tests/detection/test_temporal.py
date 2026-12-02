@@ -77,6 +77,8 @@ def test_fields_and_original_offsets(text, expected):
         "1500 से ज्यादा",  # folds to ज़्यादा
         "1500 से भी कम लोग",  # a particle in between
         "1500 से कुछ ऊपर",
+        "1500 के करीब लोग",  # Codex on #37: के + approximator = "about 1500"
+        "1500 के लगभग",
     ],
 )
 def test_non_dates(text):
@@ -97,6 +99,7 @@ def test_non_dates(text):
         ("1857 से पहले", [1857]),  # से without a comparative: "since / before 1857"
         ("1857 से भी पहले", [1857]),
         ("1990 से 1995 तक", [1990, 1995]),
+        ("1857 के बाद", [1857]),  # के without an approximator stays a year cue
     ],
 )
 def test_a_plain_four_digit_year_needs_a_date_cue(text, years):
@@ -162,7 +165,7 @@ def test_without_year_followers_only_months_and_brackets_count():
     month name or inside brackets."""
     assert fields("১৫০০ জন", "bn") == []
     assert fields("১৯৪৭, ১৯৫০।", "bn") == []
-    assert fields("১৯৪৭ আগস্ট", "bn")[0] == ("১৯৪৭", {"year": 1947})
+    assert fields("১৯৪৭ আগস্ট", "bn") == [("১৯৪৭ আগস্ট", {"year": 1947, "month": 8})]
     assert [f["year"] for _, f in fields("(১৯৪৭-১৯৫০)", "bn")] == [1947, 1950]
 
 
@@ -193,7 +196,7 @@ def test_zero_width_joiners_do_not_change_a_match():
     with_zwnj = "ഒക്" + zwnj + "ടോബർ"
     assert date_lexicon("ml").months[fold(with_zwnj)] == 10
     for word in (with_zwnj, with_zwnj.replace(zwnj, "")):
-        assert fields(f"1947 {word}", "ml") == [("1947", {"year": 1947}), (word, {"month": 10})]
+        assert fields(f"1947 {word}", "ml") == [(f"1947 {word}", {"year": 1947, "month": 10})]
 
 
 def test_a_swapped_month_flags_only_the_month():
@@ -312,3 +315,15 @@ def test_the_builder_parses_cldr_calendar_and_ordinal_rules(tmp_path):
     assert built["sources"][0]["url"].endswith("/r1/common/main/xx.xml")
     with pytest.raises(ValueError, match="SPDX"):
         bdl.spdx("<ldml/>")
+
+
+def test_a_year_before_a_month_is_one_date():
+    """Codex on #37: a year-first date ("১৯৪৭ আগস্ট", Malayalam "1947 ഒക്ടോബർ 26") is one
+    mention, so evidence with 1947 and August in different dates does not support it."""
+    assert check_dates("১৯৪৭ আগস্ট", ["১৯৪৭ এপ্রিল; ২০২০ আগস্ট"], "bn").result == "mismatch"
+    assert check_dates("১৯৪৭ আগস্ট", ["১৯৪৭ আগস্ট মাসে"], "bn").result == "match"
+    october = "ഒക്" + chr(0x200C) + "ടോബർ"
+    assert fields(f"1947 {october} 26", "ml") == [
+        (f"1947 {october} 26", {"year": 1947, "month": 10, "day": 26})
+    ]  # 26 is the day, not a year
+    assert fields("1500 लोग मई में", "hi") == [("मई", {"month": 5})]  # a count, not a year

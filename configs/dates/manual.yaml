@@ -12,11 +12,13 @@
 #                  the Hindi IndicQA passages, except eras and nouns. A month name after the
 #                  number ("1947 ഒക്ടോബർ") and brackets around it ("(1857)", "(1067-1070)") also
 #                  count; a comma or a sentence end does not ("कुल संख्या 1500।").
-#   comparatives   a follower that also means "than", and the comparatives after it that make
-#                  the number a count: "1500 से अधिक लोग", "1500 से भी कम" (Codex on #37).
-#                  "1857 से पहले" and "1990 से 1995 तक" stay years. Particles between the
-#                  follower and the comparative are skipped. No such phrase follows a year in
-#                  the Hindi IndicQA passages; the words are the standard Hindi comparatives.
+#   comparatives   followers that also build a quantity phrase, and the words after them that
+#                  make the number a count: "1500 से अधिक लोग" (than), "1500 के करीब लोग"
+#                  (about) (Codex on #37). "1857 से पहले", "1990 से 1995 तक" and "1857 के बाद"
+#                  stay years. Particles between the follower and the word are skipped. None
+#                  of these phrases follows a year in the Hindi IndicQA passages (after
+#                  "YYYY के" they have दशक, बाद, चुनावों, बीच, ...); the words are the standard
+#                  Hindi comparatives and approximators.
 #   suffixing     month/weekday names may carry a case suffix in the same word (Marathi
 #                  "जानेवारीत", Tamil "ஆகஸ்ட்டில்"). Default true; Hindi writes postpositions
 #                  as separate words, so exact matches only (else "जून" would match "जूनियर").
@@ -29,7 +31,8 @@ hi:
   century_words: [सदी, शताब्दी]
   year_followers: [में, मे, के, को, तक, से, और, की, का]
   comparatives:
-    followers: [से]
-    words: [अधिक, ज़्यादा, कम, ऊपर, कमतर, बढ़कर]
+    followers:
+      से: [अधिक, ज़्यादा, कम, ऊपर, कमतर, बढ़कर]   # than: "1500 से अधिक लोग"
+      के: [करीब, आसपास, लगभग]                     # about: "1500 के करीब लोग"
     particles: [भी, कुछ]
   suffixing: false
