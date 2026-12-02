@@ -25,6 +25,8 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+import yaml
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from run_val_eval import evaluate  # noqa: E402
@@ -93,7 +95,13 @@ def main(argv: list[str] | None = None) -> int:
     objective = source["protocol"]["threshold_objective"]
     th = Thresholds(**source["detection_val"][args.system]["in_sample"]["thresholds"])
     stored = list(read_jsonl(args.run / f"{args.system}.val.in_sample.jsonl"))
-    config = {"source_run": source["run_id"], "system": args.system, "folds": args.folds}
+    # no randomness here (folds are hashed, D-032); the source run's seed is recorded for provenance
+    config = {
+        "seed": yaml.safe_load((args.run / "config.yaml").read_text("utf-8"))["seed"],
+        "source_run": source["run_id"],
+        "system": args.system,
+        "folds": args.folds,
+    }
 
     with start_run(config, name="typed-scope", require_clean=args.require_clean) as run:
         results = {}
