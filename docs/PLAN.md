@@ -1,6 +1,6 @@
 # PLAN — Hallucination Detection in RAG for Low-Resource Indic Languages
 
-*Last updated: 2026-11-24 · Status: M0 complete (pilot; HF Space optional); M1 planned in §3 (Q14–Q16 answered).*
+*Last updated: 2026-11-30 · Status: M0 complete (pilot; HF Space optional); M1 Phase A in progress: T43–T47 done (§3).*
 
 **Team:** Mohammed Yousuf Ansari (lead) · Mukta Dhage · Sneha Shinde · Srushti Kondhalkar
 **Guide:** Prof. [GUIDE NAME — open question Q7]

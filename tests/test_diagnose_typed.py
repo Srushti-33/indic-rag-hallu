@@ -49,6 +49,17 @@ def test_summary_counts_flags_localisation_and_false_flags():
     assert out["faithful"] == {"n": 1, "n_flagged": 0, "flag_rate": 0.0}
 
 
+def test_temporal_and_either_checkers_and_missed_list():
+    swapped = "उत्खनन 10 मई 1815 को हुआ"  # month not in the evidence: TEMPORAL flags it
+    passage_with_date = "उत्खनन 10 जून 1815 को हुआ"
+    r = rec(swapped, "d", {"start": 10, "end": 12})
+    r.retrieved[0] = r.retrieved[0].model_copy(update={"text": passage_with_date})
+    assert dt.summarise([r], "numeric")["TEMPORAL"]["missed"] == [{"id": "hi-d", "gold": "मई"}]
+    t = dt.summarise([r], "temporal")["TEMPORAL"]
+    assert (t["n_flagged"], t["n_localised"], t["missed"]) == (1, 1, [])
+    assert dt.summarise([r], "either")["TEMPORAL"]["n_localised"] == 1
+
+
 def test_test_split_is_refused_under_m1(capsys):
     with pytest.raises(SystemExit) as e:
         dt.main(["--split", "test"])

@@ -1,0 +1,22 @@
+# Hand-maintained date forms that Unicode CLDR release-49 does not have (T47, DECISIONS D-030).
+# CLDR's own month, weekday, era and ordinal words are in configs/dates/<lang>.yaml, built by
+# scripts/build_date_lexicon.py. Every form below was seen in the Hindi IndicQA passages.
+#
+#   eras           extra era forms; ".", "॰", "-" and spaces between their parts are optional,
+#                  so "ई.पू." also matches "ई. पू." and "ई॰पू॰"
+#   year_markers   a word that makes the next number a year: "सन् 1947"
+#   century_words  an ordinal before one of these is a century: "17वीं सदी", "सातवीं शताब्दी"
+#   (no follower words: a bare four-digit number is a year only next to a month name, after a
+#   year marker, before an era or alone in brackets; postpositions after a number belong to
+#   counts as often as to years, so such numbers are left to the numeric verifier; D-030)
+#   suffixing     month/weekday names may carry a case suffix in the same word (Marathi
+#                  "जानेवारीत", Tamil "ஆகஸ்ட்டில்"). Default true; Hindi writes postpositions
+#                  as separate words, so exact matches only (else "जून" would match "जूनियर").
+
+hi:
+  eras:
+    bce: [ई.पू., ई. पूर्व]
+    ce: [ई.]
+  year_markers: [सन्, सन]
+  century_words: [सदी, शताब्दी]
+  suffixing: false

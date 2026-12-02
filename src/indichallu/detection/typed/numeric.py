@@ -46,11 +46,17 @@ _DIGIT_RUN = re.compile(
 )
 _NASALS = "ङञणनम"
 _VIRAMA, _NUKTA, _ANUSVARA, _CHANDRABINDU = "्", "़", "ं", "ँ"
+_JOINERS = str.maketrans("", "", chr(0x200C) + chr(0x200D))  # ZWNJ, ZWJ
 
 
 def fold(word: str) -> str:
-    """Spelling-variant key for Devanagari number words (applied to lexicon and text)."""
-    w = unicodedata.normalize("NFC", word).replace(_NUKTA, "")
+    """Spelling-variant key for number, month and weekday words (applied to lexicon and text).
+
+    Zero-width (non-)joiners only change how a word is rendered and are written
+    inconsistently (Malayalam CLDR has ഒക്<ZWNJ>ടോബർ, running text often has none), so they
+    are dropped; the rest folds Devanagari variants.
+    """
+    w = unicodedata.normalize("NFC", word).translate(_JOINERS).replace(_NUKTA, "")
     w = unicodedata.normalize("NFD", w).replace(_NUKTA, "")  # NFC may precompose nukta
     w = w.replace(_CHANDRABINDU, _ANUSVARA)
     return re.sub(f"[{_NASALS}]{_VIRAMA}(?=[क-ह])", _ANUSVARA, w)
