@@ -335,3 +335,20 @@ def test_a_year_before_a_month_is_one_date():
         (f"1947 {october} 26", {"year": 1947, "month": 10, "day": 26})
     ]  # 26 is the day, not a year
     assert fields("1500 लोग मई में", "hi") == [("मई", {"month": 5})]  # a count, not a year
+
+
+@pytest.mark.parametrize(
+    "claim, evidence, result",
+    [
+        # Codex on #37 asked for an era-aware formula, but BCE centuries also run
+        # 1-100, 101-200, ...: the 3rd century BCE is 300-201 BCE, so 300 BCE is in it.
+        ("तीसरी सदी ई.पू. में", "300 ई.पू. में", "match"),
+        ("चौथी सदी ई.पू. में", "300 ई.पू. में", "mismatch"),
+        ("चौथी सदी ई.पू. में", "301 ई.पू. में", "match"),
+        ("पहली सदी ई.पू. में", "100 ई.पू. में", "match"),
+        ("तीसरी सदी में", "300 ई. में", "match"),  # CE: 201-300
+        ("तीसरी सदी ई.पू. में", "250 ई. में", "mismatch"),  # same century number, other era
+    ],
+)
+def test_a_year_supports_its_century_in_either_era(claim, evidence, result):
+    assert check_dates(claim, [evidence], "hi").result == result

@@ -440,6 +440,9 @@ def _bind_weekdays(text: str, mentions: list[DateMention]) -> list[DateMention]:
 
 
 def _century_of(year: int) -> int:
+    """The century of a year, in either era: there is no year 0, so CE centuries are 1-100,
+    101-200, ... and BCE centuries count back the same way (the 3rd century BCE is 300-201
+    BCE). The era itself is compared separately, in :func:`_agreeing`."""
     return (year - 1) // 100 + 1
 
 
