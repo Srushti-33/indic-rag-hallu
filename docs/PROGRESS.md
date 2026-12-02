@@ -4,6 +4,17 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 ---
 
+## 2026-12-02
+
+**Done**
+- #36 merged (signs and grouped digits on numbers glued to a unit, -1,000kg).
+- #37 (T47) Codex follow-ups, each fixed with tests and a clean val rerun (unchanged except one record): a plain four-digit number is a year only with a date cue (a year follower, a month name, or brackets; not a noun, comma or sentence end, and not से + a comparative); a weekday is bound to the date next to it; a month-name case suffix must start a new syllable (मार्चिंग is not मार्च). The date checker alone now flags 40/46 TEMPORAL errors (the lost one is a year before a comma); numeric or temporal is unchanged at 44/46.
+- **T48: typed verifiers fused with NLI (D-030).** `detection/typed/fuse.py` checks each claim's numbers and dates against its best-matching evidence window; a mismatch overrides entailment (SUPPORTED → UNSUPPORTED) and becomes a token-level predicted span typed by the verifier that found it. `configs/detection/m1.yaml` turns it on; m0 is unchanged. 13 tests (`tests/detection/test_fusion.py`), including the slide-17 example with the span on the age. Not measured yet: needs NLI scores (T50, GPU).
+
+**Next**
+- T50: val evaluation script for ours + C2 vs ours vs B1 under the m1 protocol, then the Kaggle GPU run.
+- T49: ENTITY/LOCATION (needs IndicNER access).
+
 ## 2026-11-30
 
 **Done**
