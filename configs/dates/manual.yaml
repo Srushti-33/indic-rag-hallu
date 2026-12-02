@@ -6,30 +6,9 @@
 #                  so "ई.पू." also matches "ई. पू." and "ई॰पू॰"
 #   year_markers   a word that makes the next number a year: "सन् 1947"
 #   century_words  an ordinal before one of these is a century: "17वीं सदी", "सातवीं शताब्दी"
-#   year_followers a plain four-digit number (1000-2099) is a year when one of these words
-#                  follows it: "1857 में", "1857 का विद्रोह", but not "1500 लोग" (Codex on #37).
-#                  The Hindi list is every word that follows such a number at least 4 times in
-#                  the Hindi IndicQA passages, except eras and nouns. A month name after the
-#                  number ("1947 ഒക്ടോബർ") and brackets around it ("(1857)", "(1067-1070)") also
-#                  count; a comma or a sentence end does not ("कुल संख्या 1500।").
-#   genitives,     का / की / के attach to any noun ("1857 के बाद", but also "1500 की आबादी",
-#   period_words   Codex on #37), so after a plain four-digit number a genitive is a year cue
-#                  only before a period word: "1857 के बाद", "1990 के दशक", "1947 के दौरान".
-#                  "1857 का विद्रोह" (an event noun) is then no year for the date check; the
-#                  numeric check still compares its value. After "YYYY के" the Hindi IndicQA
-#                  passages have दशक 16, बाद 9, बीच 7, अंत 3, मध्य 2, ... and event nouns.
-#   year_coordinators  "and": the number before one is a year only if the number after it is
-#                  ("1947 और 1950 में"), since coordinated items share a kind; "1500 और 3000
-#                  लोग" are counts, and a coordinator before a word is no cue (Codex on #37).
-#                  और follows such a number 12 times in the Hindi IndicQA passages (it was a
-#                  year follower before); तथा and एवं are the other Hindi coordinators.
-#   comparatives   followers that also build a quantity phrase, and the words after them that
-#                  make the number a count: "1500 से अधिक लोग" (than), "1500 में से 10"
-#                  (out of) (Codex on #37). "1857 से पहले", "1990 से 1995 तक" and "1857 में"
-#                  stay years. Particles between the follower and the word are skipped. None
-#                  of these phrases follows a year in the Hindi IndicQA passages (after
-#                  "YYYY से" they have years, places and पहले); the words are the standard
-#                  Hindi comparatives.
+#   (no follower words: a bare four-digit number is a year only next to a month name, after a
+#   year marker, before an era or alone in brackets; postpositions after a number belong to
+#   counts as often as to years, so such numbers are left to the numeric verifier; D-030)
 #   suffixing     month/weekday names may carry a case suffix in the same word (Marathi
 #                  "जानेवारीत", Tamil "ஆகஸ்ட்டில்"). Default true; Hindi writes postpositions
 #                  as separate words, so exact matches only (else "जून" would match "जूनियर").
@@ -40,13 +19,4 @@ hi:
     ce: [ई.]
   year_markers: [सन्, सन]
   century_words: [सदी, शताब्दी]
-  year_followers: [में, मे, को, तक, से]
-  genitives: [का, की, के]
-  period_words: [बाद, पहले, पूर्व, पश्चात, बीच, दौरान, अंत, मध्य, आरंभ, प्रारंभ, शुरू, शुरुआत, दशक, समय, पूर्वार्ध, उत्तरार्ध]
-  year_coordinators: [और, तथा, एवं]
-  comparatives:
-    followers:
-      से: [अधिक, ज़्यादा, कम, ऊपर, कमतर, बढ़कर]   # than: "1500 से अधिक लोग"
-      में: [से]                                     # out of: "1500 में से 10"
-    particles: [भी, कुछ]
   suffixing: false

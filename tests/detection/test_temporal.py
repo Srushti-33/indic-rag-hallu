@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from indichallu.detection.typed.numeric import fold
+from indichallu.detection.typed.numeric import check_numbers, fold
 from indichallu.detection.typed.temporal import check_dates, date_lexicon, extract_dates
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,7 +27,7 @@ def fields(text, lang="hi"):
         ("सितम्बर में", [("सितम्बर", {"month": 9})]),  # folds to CLDR's सितंबर
         ("फरवरी में", [("फरवरी", {"month": 2})]),  # folds to CLDR's फ़रवरी
         ("सन् 1947 में", [("1947", {"year": 1947})]),
-        ("1857 के बाद", [("1857", {"year": 1857})]),  # plain four-digit year
+        ("(1857)", [("1857", {"year": 1857})]),  # a plain four-digit year in brackets
         ("300 ई.पू. में", [("300 ई.पू.", {"year": 300, "era": "bce"})]),
         ("३०५ ईसापूर्व", [("३०५ ईसापूर्व", {"year": 305, "era": "bce"})]),
         ("3000 ई. पूर्व", [("3000 ई. पूर्व", {"year": 3000, "era": "bce"})]),
@@ -65,26 +65,29 @@ def test_fields_and_original_offsets(text, expected):
         "300 लोग",  # a three-digit number with no era or marker is not a year
         "२००८ करोड़ रु.",  # an amount, not the year 2008
         "65 सदी के लोग",  # no ordinal suffix: not a century
-        "1500 लोग आए",  # Codex on #37: a count, not the year 1500
+        # D-030: a bare four-digit number is a year only with an explicit date cue (a month,
+        # an era, a year marker, brackets). Postpositions follow counts as often as years
+        # (Codex on #37, five times), so none of these is a date for the TEMPORAL verifier;
+        # the numeric verifier still compares each value.
+        "1500 लोग आए",
         "1500 वर्ग मीटर",
-        "1500kg",  # a glued unit is not a year follower
-        "कुल संख्या 1500।",  # Codex on #37: a sentence end is no year cue
-        "संख्या 1500, जो",  # nor is a comma
-        "वर्ष 1947",  # nor the end of the text
-        "1400-1500 लोग",  # a range of counts: judged by what follows the whole range
+        "1500kg",
+        "कुल संख्या 1500।",
+        "संख्या 1500, जो",
+        "वर्ष 1947",
+        "1400-1500 लोग",
         "(1500 लोग)",  # brackets count only around the number alone
-        "1500 से अधिक लोग",  # Codex on #37: से + comparative is "more than", a count
-        "1500 से ज्यादा",  # folds to ज़्यादा
-        "1500 से भी कम लोग",  # a particle in between
-        "1500 से कुछ ऊपर",
-        "1500 के करीब लोग",  # a genitive before no period word: "about 1500"
-        "1500 का आंकड़ा",  # Codex on #37: genitive count phrases
+        "1500 से अधिक लोग",
+        "1500 के करीब लोग",
+        "1500 का आंकड़ा",
         "1500 की आबादी",
-        "1857 का विद्रोह",  # an event noun: left to the numeric check
-        "1500 में से 10",  # out of 1500
-        "1500 के लगभग",
-        "1500 और 3000 लोग",  # Codex on #37: coordinated counts
-        "1500 और लोग आए",  # और before a word is no cue
+        "1500 में से 10",
+        "1500 और 3000 लोग",
+        "कुल संख्या 1500 तक पहुंची",
+        "पुलिस ने 1500 को गिरफ्तार किया",
+        "1857 में",  # a year to a reader, but nothing in the text says so
+        "1857 के बाद",
+        "1990 से 1995 तक",
     ],
 )
 def test_non_dates(text):
@@ -94,24 +97,13 @@ def test_non_dates(text):
 @pytest.mark.parametrize(
     "text, years",
     [
-        ("1857 में", [1857]),
-        ("1990 के दशक में", [1990]),  # a genitive before a period word
-        ("1947 के दौरान", [1947]),
-        ("1857में", [1857]),  # a follower glued to the number
         ("(1857)", [1857]),  # brackets around the number alone (Wikipedia style)
         ("(1067-1070)", [1067, 1070]),  # ... or around a range
         ("( 1869 – 1948 )", [1869, 1948]),
-        ("1990-1995 में", [1990, 1995]),  # a range takes the cue after the whole range
-        ("1500 लोग और 1947 में", [1947]),
-        ("1857 से पहले", [1857]),  # से without a comparative: "since / before 1857"
-        ("1857 से भी पहले", [1857]),
-        ("1990 से 1995 तक", [1990, 1995]),
-        ("1857 के बाद", [1857]),
-        ("1947 और 1950 में", [1947, 1950]),  # the coordinated year decides
-        (
-            "1947 तथा 1950 और 1962 में",
-            [1947, 1950, 1962],
-        ),  # के without an approximator stays a year cue
+        ("सन् 1857 में", [1857]),  # a year marker
+        ("1804 ई. में", [1804]),  # an era
+        ("मई 1857 में", [1857]),  # a month name
+        ("1500 लोग और (1947) में", [1947]),
     ],
 )
 def test_a_plain_four_digit_year_needs_a_date_cue(text, years):
@@ -166,11 +158,17 @@ def test_a_weekday_must_agree_with_the_same_evidence_date():
 
 
 def test_a_count_is_not_a_temporal_mismatch():
-    """Codex on #37: 1500 vs 1400 people is a NUMERICAL change, not a TEMPORAL one."""
-    assert check_dates("1500 लोग आए", ["1400 लोग आए"], "hi").result is None
-    assert check_dates("1500 में", ["1400 में"], "hi").result == "mismatch"
-    assert check_dates("1500 से अधिक लोग", ["1400 से अधिक लोग"], "hi").result is None
-    assert check_dates("1500 और 3000 लोग", ["1400 और 3000 लोग"], "hi").result is None
+    """Codex on #37: 1500 vs 1400 people is a NUMERICAL change, not a TEMPORAL one; the
+    numeric verifier catches it (check_numbers), the temporal one abstains."""
+    for claim, evidence in [
+        ("1500 लोग आए", "1400 लोग आए"),
+        ("1500 से अधिक लोग", "1400 से अधिक लोग"),
+        ("कुल संख्या 1500 तक पहुंची", "कुल संख्या 1400 तक पहुंची"),
+        ("पुलिस ने 1500 को गिरफ्तार किया", "पुलिस ने 1400 को गिरफ्तार किया"),
+    ]:
+        assert check_dates(claim, [evidence], "hi").result is None
+        assert check_numbers(claim, [evidence], "hi").result == "mismatch"
+    assert check_dates("सन् 1500 में", ["सन् 1400 में"], "hi").result == "mismatch"
 
 
 def test_without_year_followers_only_months_and_brackets_count():
@@ -231,12 +229,12 @@ def test_month_and_year_must_come_from_the_same_evidence_date():
     [
         ("अगस्त 1947", ["15 अगस्त 1947 को"], "match"),  # less specific claim: supported
         ("15 अगस्त 1947", ["अगस्त 1947 में"], "mismatch"),  # the day is not in the evidence
-        ("1947 में", ["15/08/1947"], "match"),
-        ("20वीं सदी", ["1947 में"], "match"),  # a year supports its century
-        ("1947 में", ["20वीं सदी में"], "mismatch"),  # a century does not support a year
+        ("सन् 1947 में", ["15/08/1947"], "match"),
+        ("20वीं सदी", ["सन् 1947 में"], "match"),  # a year supports its century
+        ("सन् 1947 में", ["20वीं सदी में"], "mismatch"),  # a century does not support a year
         ("300 में", ["300 ईसा पूर्व"], None),  # three digits, no era: not a date
-        ("1500 ई.", ["1500 में"], "match"),  # an unwritten era counts as CE
-        ("1500 ई.पू.", ["1500 में"], "mismatch"),
+        ("1500 ई.", ["सन् 1500 में"], "match"),  # an unwritten era counts as CE
+        ("1500 ई.पू.", ["सन् 1500 में"], "mismatch"),
         ("मंगलवार को", ["सोमवार को"], "mismatch"),
         ("राज्य सरकार", ["कुछ भी"], None),
     ],

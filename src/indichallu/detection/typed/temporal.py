@@ -6,10 +6,11 @@ see). A date mention has some of these fields, each with its offsets in the orig
 
 * ``day`` (1-31) and ``month`` (1-12): "10 मई, 1857", "24 जनवरी सन 1950", "15/08/1947",
   "1947-08-15" (numeric dates are read day-first, the Indian convention, or ISO);
-* ``year``, from context: a number after a month name or a year marker (सन् 1947), a number
-  followed by an era (300 ई.पू.), or a plain four-digit number 1000-2099 with a date cue: a
-  year follower (1857 में) or a month name after it, or brackets around it ((1857),
-  (1067-1070)); a noun, a comma or a sentence end is no cue (1500 लोग, कुल संख्या 1500।);
+* ``year``, from an explicit date cue only: a number next to a month name (मई 1857, 1947
+  ഒക്ടോബർ), after a year marker (सन् 1947), followed by an era (300 ई.पू.), or a plain
+  four-digit number alone in brackets ((1857), (1067-1070)). Any other bare number, even
+  1857 in "1857 में", is the numeric verifier's: Hindi postpositions follow counts as often
+  as years, and the numeric check compares the value either way;
 * ``era`` (``bce`` / ``ce``), only when written; a year without one is compatible with either;
 * ``century``: an ordinal before a century word, "17वीं सदी", "१७ वीं सदी", "अठारहवीं सदी";
 * ``weekday`` (0 = Sunday), part of the date next to it when one is: "सोमवार, 10 मई 2020".
@@ -32,7 +33,7 @@ import re
 import unicodedata
 from bisect import bisect_right
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
@@ -75,13 +76,6 @@ class DateLexicon:
     eras: tuple[tuple[re.Pattern[str], str], ...]  # (pattern, "bce" | "ce")
     year_markers: frozenset[str] = frozenset()  # folded
     century_words: frozenset[str] = frozenset()  # folded
-    year_followers: frozenset[str] = frozenset()  # folded
-    year_coordinators: frozenset[str] = frozenset()  # folded, e.g. और: the next number decides
-    genitives: frozenset[str] = frozenset()  # folded का/की/के: a cue only before a period word
-    period_words: frozenset[str] = frozenset()  # folded, e.g. बाद, दशक
-    # folded follower -> folded words after it that make a count: से -> अधिक, के -> करीब
-    comparatives: dict[str, frozenset[str]] = field(default_factory=dict)
-    comparative_particles: frozenset[str] = frozenset()  # folded, e.g. भी
     ordinal_words: dict[str, int] | None = None  # nasal-free key -> n
     ordinal_suffixes: tuple[str, ...] = ()  # nasal-free, after a spelled cardinal
     digit_suffixes: tuple[str, ...] = ()  # nasal-free, after digits
@@ -107,7 +101,6 @@ def date_lexicon(lang: str, root: str = str(DATES)) -> DateLexicon | None:
         for form in raw["eras"][era] + manual.get("eras", {}).get(era, []):
             eras.append((_era_pattern(form), era))
     ordinals = raw.get("ordinals") or {}
-    comp = manual.get("comparatives") or {}
     return DateLexicon(
         months={fold(n): int(m) for m, names in raw["months"].items() for n in names},
         weekdays={
@@ -116,15 +109,6 @@ def date_lexicon(lang: str, root: str = str(DATES)) -> DateLexicon | None:
         eras=tuple(eras),
         year_markers=frozenset(fold(w) for w in manual.get("year_markers", [])),
         century_words=frozenset(fold(w) for w in manual.get("century_words", [])),
-        year_followers=frozenset(fold(w) for w in manual.get("year_followers", [])),
-        year_coordinators=frozenset(fold(w) for w in manual.get("year_coordinators", [])),
-        genitives=frozenset(fold(w) for w in manual.get("genitives", [])),
-        period_words=frozenset(fold(w) for w in manual.get("period_words", [])),
-        comparatives={
-            fold(f): frozenset(fold(w) for w in words)
-            for f, words in (comp.get("followers") or {}).items()
-        },
-        comparative_particles=frozenset(fold(w) for w in comp.get("particles", [])),
         ordinal_words={_nasal_free(w): n for w, n in ordinals.get("words", {}).items()},
         ordinal_suffixes=_longest_first(ordinals.get("suffixes", [])),
         digit_suffixes=_longest_first(ordinals.get("digit_suffixes", [])),
@@ -267,13 +251,15 @@ def extract_dates(text: str, lang: str) -> list[DateMention]:
     def number_starting(ti: int) -> int | None:
         return starts_at.get(toks[ti].start) if 0 <= ti < len(toks) else None
 
-    def year_context(n: NumberMention) -> bool:
-        """Is a plain four-digit number a year? Only with a date cue (Codex on #37): a year
-        follower after it ("1857 में", glued "1857में"), a month name after it (Malayalam
-        writes "1947 ഒക്ടോബർ"), or brackets around it alone ("(1857)"). A range is one unit,
-        judged by what surrounds the whole range: "(1067-1070)" and "1990-1995 में" are years,
-        "1400-1500 लोग" is a count. A noun ("1500 लोग"), a comma or a sentence end ("कुल
-        संख्या 1500।") is no cue: counts end clauses as often as years do."""
+    def bracketed(n: NumberMention) -> bool:
+        """Is a plain four-digit number alone in brackets, the Wikipedia way of giving a year:
+        "(1857)", or a range "(1067-1070)", "( 1869 – 1948 )"?
+
+        This is the only cue a *bare* number gets. Hindi postpositions after a number (में,
+        तक, को, का, से) belong to counts as often as to years ("1500 में खरीदा", "1500 तक
+        पहुँची", "1500 को गिरफ्तार किया", "1500 की आबादी"; Codex on #37, five times), so a
+        number without a month, an era, a year marker or brackets is left to the numeric
+        verifier, which compares its value either way (D-030)."""
         start, end = n.start, n.end
         if m := _RANGE_AFTER.match(ascii_text, end):
             end = m.end()
@@ -285,35 +271,7 @@ def extract_dates(text: str, lang: str) -> list[DateMention]:
         b = start
         while b > 0 and text[b - 1].isspace():
             b -= 1
-        if b > 0 and text[b - 1] == "(" and p < len(text) and text[p] == ")":
-            return True
-        if lex is None or p == len(text) or not _is_word_char(text[p]):
-            return False
-        ti = token_index(p)
-        word = text[p : toks[ti].end]  # the next word, or the glued remainder
-        if fold(word) in lex.year_followers:
-            return not comparative_after(fold(word), ti + 1)
-        if fold(word) in lex.genitives:
-            # "1857 के बाद", "1990 के दशक" are years; "1500 की आबादी" is a count (Codex on #37)
-            nxt = ti + 1
-            return nxt < len(toks) and fold(toks[nxt].text) in lex.period_words
-        if fold(word) in lex.year_coordinators:
-            # "1947 और 1950 में": coordinated items share a kind, so the number after the
-            # coordinator decides; "1500 और 3000 लोग" are counts (Codex on #37)
-            k = number_starting(ti + 1)
-            return k is not None and _plain_year(nums[k]) is not None and year_context(nums[k])
-        return p > end and _lookup(word, lex.months, lex.suffixing) is not None
-
-    def comparative_after(follower: str, ti: int) -> bool:
-        """A follower that builds a quantity phrase makes a count (Codex on #37, twice):
-        "1500 से अधिक लोग", "1500 से भी कम" (than), "1500 के करीब लोग" (about). "1857 से
-        पहले", "1990 से 1995 तक" and "1857 के बाद" stay years."""
-        words = lex.comparatives.get(follower) if lex is not None else None
-        if not words:
-            return False
-        while ti < len(toks) and fold(toks[ti].text) in lex.comparative_particles:
-            ti += 1
-        return ti < len(toks) and fold(toks[ti].text) in words
+        return b > 0 and text[b - 1] == "(" and p < len(text) and text[p] == ")"
 
     if lex is not None:
         units = {
@@ -407,7 +365,7 @@ def extract_dates(text: str, lang: str) -> list[DateMention]:
         first = token_index(n.start)
         marked = lex is not None and first > 0 and fold(toks[first - 1].text) in lex.year_markers
         era = _era_at(text, n.end, lex)
-        plain = _plain_year(n) is not None and year_context(n)
+        plain = _plain_year(n) is not None and bracketed(n)
         if marked or era is not None or plain:
             if v > 9999:
                 continue
