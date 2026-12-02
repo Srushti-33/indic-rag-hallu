@@ -80,22 +80,21 @@ class HFNERModel:
     """
 
     def __init__(
-        self, model_id: str, revision: str, device: str | None = None, batch_size: int = 16
+        self,
+        model_id: str,
+        revision: str,
+        device: str | None = None,
+        batch_size: int = 16,
+        build=None,
     ):
         import torch
-        from transformers import AutoModelForTokenClassification, AutoTokenizer, pipeline
 
         from indichallu.detection.align import resolve_device
 
-        dev = resolve_device(device, torch.cuda.is_available())
-        self.device = dev
-        self.pipe = pipeline(
-            "token-classification",
-            model=AutoModelForTokenClassification.from_pretrained(model_id, revision=revision),
-            tokenizer=AutoTokenizer.from_pretrained(model_id, revision=revision),
-            aggregation_strategy="simple",
-            device=0 if dev == "cuda" else -1,
-        )
+        self.device = resolve_device(device, torch.cuda.is_available())
+        # the resolved device is passed as is: "cpu", "cuda" or an explicit "cuda:1" (Codex
+        # on #43); ``build`` replaces the Hugging Face loader in tests
+        self.pipe = (build or hf_token_classifier)(model_id, revision, self.device)
         self.batch_size = batch_size
 
     def predict(self, texts: Sequence[str]) -> list[list[NERSpan]]:
@@ -105,6 +104,19 @@ class HFNERModel:
         if texts and out and isinstance(out[0], dict):  # a single text returns a flat list
             out = [out]
         return [to_spans(text, found) for text, found in zip(texts, out, strict=True)]
+
+
+def hf_token_classifier(model_id: str, revision: str, device: str):
+    """A token-classification pipeline at a pinned revision with ``simple`` aggregation."""
+    from transformers import AutoModelForTokenClassification, AutoTokenizer, pipeline
+
+    return pipeline(
+        "token-classification",
+        model=AutoModelForTokenClassification.from_pretrained(model_id, revision=revision),
+        tokenizer=AutoTokenizer.from_pretrained(model_id, revision=revision),
+        aggregation_strategy="simple",
+        device=device,
+    )
 
 
 def to_spans(text: str, found: Sequence[dict]) -> list[NERSpan]:

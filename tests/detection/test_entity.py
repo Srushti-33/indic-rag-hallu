@@ -196,3 +196,17 @@ def test_entity_injection_swaps_a_name_for_one_absent_from_the_evidence():
     assert out.original == "मुंबई" and out.replacement == "पटना"  # not a variant, not in evidence
     assert out.text[out.start : out.end] == "पटना" and out.text == "नेहरू पटना गए"
     assert inject_entity(sentence, random.Random(0), names, {"PER": ["नेहरू"]}, evidence) is None
+
+
+@pytest.mark.parametrize("device", ["cpu", "cuda:1"])
+def test_hf_ner_passes_the_chosen_device_to_the_pipeline(device):
+    """Codex on #43: an explicit CUDA device must reach the pipeline, not fall back to CPU."""
+    seen = []
+    m = HFNERModel(
+        "ai4bharat/IndicNER",
+        "b56cb5e9bdf37cb0d653e658b3d4dbe563bebf34",
+        device=device,
+        build=lambda model_id, revision, dev: seen.append((model_id, revision, dev)) or "pipe",
+    )
+    assert seen == [("ai4bharat/IndicNER", "b56cb5e9bdf37cb0d653e658b3d4dbe563bebf34", device)]
+    assert m.device == device and m.pipe == "pipe"
