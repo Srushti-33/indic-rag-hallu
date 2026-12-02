@@ -209,10 +209,10 @@ def test_threshold_tuning_keeps_the_typed_result():
 def test_the_m1_config_turns_the_typed_verifiers_on_and_m0_does_not():
     m0, m1 = load_detection_config("m0"), load_detection_config("m1")
     assert "typed" not in m0
-    assert m1["typed"] == {"verifiers": ["numeric", "temporal"], "scope": "window"}
+    assert m1["typed"] == {"verifiers": ["numeric", "temporal"], "scope": "all"}  # D-033
     assert {k: v for k, v in m1.items() if k != "typed"} == m0  # same NLI, same thresholds
     det = Detector.from_config(m1, "hi", nli=EntailAll())
-    assert det.typed == ("numeric", "temporal") and det.typed_scope == "window"
+    assert det.typed == ("numeric", "temporal") and det.typed_scope == "all"
     assert Detector.from_config(m0, "hi", nli=EntailAll()).typed == ()
 
 

@@ -18,5 +18,5 @@ thresholds:
   contradict: 0.5              # else CONTRADICTED if max contradiction >= this
 typed:
   verifiers: [numeric, temporal]   # detection/typed/; entity follows with T49
-  scope: window                # evidence for the typed checks: the most entailing window of
-                               # the most entailing passage (window | passage | all)
+  scope: all                   # evidence for the typed checks: every retrieved passage (D-033;
+                               # window and passage flagged faithful answers; window | passage | all)
