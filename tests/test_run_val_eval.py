@@ -141,3 +141,11 @@ def test_only_hindi_until_injection_is_language_aware():
     """Codex on #39: the pilot injector knows Hindi month names only (Phase B, T54)."""
     with pytest.raises(SystemExit):
         rve.main(["--lang", "bn"])
+
+
+def test_refusal_metrics_only_when_the_protocol_scores_refusals():
+    """Codex on #39: under refusals: claims (m0) Record.refusal is unset; report None."""
+    c2 = scored(pilot(4))  # detected with refusals="separate"
+    assert rve.refusal_summary(c2, "separate")["n"] == 4
+    plain = Detector(EntailAll(), "hi", Thresholds(0.5, 0.5), refusals="claims")
+    assert rve.refusal_summary([plain.detect(r) for r in pilot(4)], "claims") is None

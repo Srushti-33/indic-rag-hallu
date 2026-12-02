@@ -101,6 +101,13 @@ def cross_validated(
     return sorted(out, key=lambda r: order[r.id]), folds
 
 
+def refusal_summary(records: Sequence[Record], mode: str) -> dict | None:
+    """Refusal metrics when the protocol scores refusals as their own class (D-029); under
+    ``refusals: claims`` (the M0 protocol) refusals are not detected, so there are none to
+    report (Codex on #39: this used to abort a ``--protocol m0`` run)."""
+    return refusal_metrics(records) if mode == "separate" else None
+
+
 def flag_everything(records: Sequence[Record]) -> dict:
     """Scale reference: response F1 of flagging every answer (precision = share of
     hallucinated answers, recall = 1)."""
@@ -214,7 +221,7 @@ def main(argv: list[str] | None = None) -> int:
             decided = res.pop("_decided")
             write_jsonl(decided["cross_validated"], run.path(f"{name}.val.cv.jsonl"))
             write_jsonl(decided["in_sample"], run.path(f"{name}.val.in_sample.jsonl"))
-            res["refusals"] = refusal_metrics(records)
+            res["refusals"] = refusal_summary(records, protocol.refusals)
             results[name] = res
             cv = res["cross_validated"]
             print(
