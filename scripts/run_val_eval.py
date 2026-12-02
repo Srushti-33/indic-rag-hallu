@@ -1,0 +1,272 @@
+"""M1 val evaluation: ours + C2 vs ours vs B1 under the M1 protocol (T50, D-028, D-032).
+
+    python scripts/run_val_eval.py --embedder me5-small --detection m1 --require-clean
+
+1. Retrieve top-k for every val question of ``--lang`` (whole corpus) -> Recall@k, nDCG@k,
+   MRR on val.
+2. Build the val pilot set from val questions only, so test questions cannot change it
+   (as ``diagnose_typed.py``; D-028: test stays untouched under M1).
+3. Score once with the detection config's NLI model:
+   * **ours + C2** = decompose -> NLI -> typed verifiers fused (``m1.yaml``, T48);
+   * **ours** = the same scores with the typed results removed (the M0 detector);
+   * **B1** = sentence claims, same NLI, no typed verifiers.
+4. Thresholds under the protocol's objective, reported two ways (D-032):
+   * ``in_sample``: tuned on all of val and applied to all of val (optimistic);
+   * ``cross_validated``: k folds grouped by gold passage; each fold is decided with
+     thresholds tuned on the other folds. This is the number to quote.
+5. Write ``results/runs/<run_id>/`` and the summary ``results/m1/val_<lang>.json``.
+
+Synthetic data: injected errors in copied passage sentences (``data/synth/pilot.py``).
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sys
+from collections.abc import Sequence
+from dataclasses import asdict
+
+from indichallu.data.download import load_pinned_dataset, verified_local_path
+from indichallu.data.loaders.indicqa import load_indicqa
+from indichallu.data.schema import Record, ResponseLabel, Split, TypedChecks, write_jsonl
+from indichallu.data.split import split_dataset
+from indichallu.data.synth.pilot import build_pilot
+from indichallu.detection.aggregate import Thresholds, decide
+from indichallu.detection.detector import Detector, b1_claims, load_detection_config, load_nli
+from indichallu.detection.tune import redecide, tune_thresholds
+from indichallu.eval.detection import response_level_metrics
+from indichallu.eval.fairness import by_language
+from indichallu.eval.protocol import load_protocol
+from indichallu.eval.refusals import answered, refusal_metrics
+from indichallu.eval.retrieval import Query, retrieval_metrics
+from indichallu.eval.spans import span_metrics_by_type
+from indichallu.retrieval.embed import REPO_ROOT, Embedder, load_embedder_config
+from indichallu.retrieval.retrieve import Retriever
+from indichallu.runs import start_run
+
+EMBEDDING_CACHE = REPO_ROOT / "data" / "interim" / "embeddings"
+SUMMARY_DIR = REPO_ROOT / "results" / "m1"
+LABEL = "val — synthetic Hindi data (injected errors), M1 protocol (D-028, D-032)"
+
+
+def strip_typed(record: Record, th: Thresholds) -> Record:
+    """The record as the detector without typed verifiers scores it: the same claims and
+    NLI scores with the typed results removed, re-decided at ``th``. Equal to running the
+    M0 detector, because ``m1.yaml`` and ``m0.yaml`` share every NLI setting (T48)."""
+    out = []
+    for c in record.claims:
+        bare = c.model_copy(update={"typed_checks": TypedChecks(), "typed_spans": []})
+        out.append(decide(bare.text, bare.start, bare.end, bare.passage_scores, th).model_dump())
+    return Record.model_validate({**record.model_dump(), "claims": out})
+
+
+def report_cutoffs(k: int) -> tuple[int, ...]:
+    """Retrieval cutoffs to report for top-``k`` retrieval: 1, 3, 5, 10 up to ``k``, and
+    ``k`` itself; never deeper than what was retrieved (Codex on #39)."""
+    return tuple(sorted({c for c in (1, 3, 5, 10) if c <= k} | {k}))
+
+
+def gold_passage(record: Record) -> str:
+    gold = [p.passage_id for p in record.retrieved if p.is_gold]
+    return gold[0] if gold else record.id
+
+
+def fold_of(record: Record, k: int) -> int:
+    """Fold by a hash of the gold passage id: stable across runs and machines, and records
+    that share a passage stay in one fold, so tuning never sees the held-out passages."""
+    return int(hashlib.sha256(gold_passage(record).encode("utf-8")).hexdigest(), 16) % k
+
+
+def cross_validated(
+    records: Sequence[Record], k: int, objective: str
+) -> tuple[list[Record], list[dict]]:
+    """Each fold decided with thresholds tuned on the other folds (D-032)."""
+    if k < 2:
+        raise ValueError("cross-validation needs k >= 2")
+    out: list[Record] = []
+    folds = []
+    for f in range(k):
+        held = [r for r in records if fold_of(r, k) == f]
+        rest = [r for r in records if fold_of(r, k) != f]
+        if not held:
+            continue
+        if not rest:
+            raise ValueError(f"fold {f} holds every record; use more folds or more data")
+        th, _ = tune_thresholds(rest, objective=objective)
+        out += [redecide(r, th) for r in held]
+        folds.append({"fold": f, "n_held_out": len(held), "thresholds": asdict(th)})
+    order = {r.id: i for i, r in enumerate(records)}
+    return sorted(out, key=lambda r: order[r.id]), folds
+
+
+def refusal_summary(records: Sequence[Record], mode: str) -> dict | None:
+    """Refusal metrics when the protocol scores refusals as their own class (D-029); under
+    ``refusals: claims`` (the M0 protocol) refusals are not detected, so there are none to
+    report (Codex on #39: this used to abort a ``--protocol m0`` run)."""
+    return refusal_metrics(records) if mode == "separate" else None
+
+
+def flag_everything(records: Sequence[Record]) -> dict:
+    """Scale reference: response F1 of flagging every answer (precision = share of
+    hallucinated answers, recall = 1)."""
+    n = len(records)
+    pos = sum(
+        r.labels is not None and r.labels.response is ResponseLabel.HALLUCINATED for r in records
+    )
+    p = pos / n if n else None
+    return {"n": n, "positives": pos, "f1": (2 * p / (1 + p)) if p else None}
+
+
+def metrics(decided: Sequence[Record]) -> dict:
+    scored = answered(decided)
+    return {
+        "response": by_language(scored, response_level_metrics),
+        "spans": by_language(scored, lambda rs: span_metrics_by_type(rs)["ALL"]),
+        "spans_by_type": span_metrics_by_type(scored),
+    }
+
+
+def evaluate(records: Sequence[Record], objective: str, k: int) -> dict:
+    """In-sample and cross-validated metrics of one system on val (D-032)."""
+    scored = answered(records)
+    th, grid = tune_thresholds(scored, objective=objective)
+    in_sample = [redecide(r, th) for r in scored]
+    cv, folds = cross_validated(scored, k, objective)
+    return {
+        "in_sample": {"thresholds": asdict(th), **metrics(in_sample)},
+        "cross_validated": {"k": k, "folds": folds, **metrics(cv)},
+        "val_grid_size": len(grid),
+        "_decided": {"in_sample": in_sample, "cross_validated": cv},
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    # Phase A is Hindi only: the pilot's injector knows Hindi month names only (Codex on #39);
+    # other languages come with language-aware injection in Phase B (T54).
+    p.add_argument("--lang", default="hi", choices=["hi"])
+    p.add_argument("--embedder", default="me5-small")
+    p.add_argument("--k", type=int, default=10)
+    p.add_argument("--context-passages", type=int, default=3)
+    p.add_argument("--seed", type=int, default=13)
+    p.add_argument("--detection", default="m1")
+    p.add_argument("--protocol", default="m1")
+    p.add_argument("--folds", type=int, default=5)
+    p.add_argument("--require-clean", action="store_true", help="refuse a dirty git tree")
+    args = p.parse_args(argv)
+    config = {"seed": args.seed, **{k: v for k, v in vars(args).items() if k != "seed"}}
+
+    protocol = load_protocol(args.protocol)
+    protocol.check_split(Split.VAL)
+    det_cfg = load_detection_config(args.detection)
+    if not (det_cfg.get("typed") or {}).get("verifiers"):
+        p.error(f"--detection {args.detection} has no typed verifiers; ours + C2 needs them")
+    plain_cfg = {k: v for k, v in det_cfg.items() if k != "typed"}
+
+    with start_run(config, name="m1-val", require_clean=args.require_clean) as run:
+        run.meta["protocol"] = protocol.record()
+        dataset = load_pinned_dataset()
+        ds = load_indicqa(verified_local_path(dataset, args.lang), args.lang)
+        split = split_dataset(ds)
+        emb_cfg = load_embedder_config(args.embedder)
+        run.add_model("embedder", emb_cfg.model_id, revision=emb_cfg.revision, config=args.embedder)
+        run.add_model("nli", det_cfg["nli"]["model_id"], revision=det_cfg["nli"]["revision"])
+
+        # 1. retrieval over the whole corpus, for val questions only
+        retriever = Retriever.build(
+            Embedder(emb_cfg, cache_dir=EMBEDDING_CACHE),
+            [x.passage_id for x in ds.passages],
+            [x.text for x in ds.passages],
+        )
+        questions = [q for q in ds.questions if split.of_passage(q.gold_passage_id) is Split.VAL]
+        hits = retriever.retrieve(
+            [q.question for q in questions],
+            k=args.k,
+            gold_passage_ids=[q.gold_passage_id for q in questions],
+        )
+        per_lang = retrieval_metrics(
+            [Query(tuple(x.is_gold for x in h), n_relevant=1) for h in hits],
+            ks=report_cutoffs(args.k),
+            corpus_size=len(ds.passages),  # k may exceed a small corpus (Codex on #39)
+        )
+        retrieval = {"per_language": {ds.lang: per_lang}, "pooled": per_lang}
+        print("retrieval (val):", json.dumps(retrieval["pooled"]), flush=True)
+
+        # 2. the val pilot set, built from val questions alone
+        top = {q.qa_id: h[: args.context_passages] for q, h in zip(questions, hits, strict=True)}
+        pilot, pilot_stats = build_pilot(ds, split, top, splits=(Split.VAL,), seed=args.seed)
+        assert all(r.split is Split.VAL for r in pilot)
+        print("pilot set (val):", dict(pilot_stats), len(pilot), "records", flush=True)
+
+        # 3. score once per claim function; "ours" reuses the C2 run's NLI scores
+        nli = load_nli(det_cfg)
+        c2 = Detector.from_config(det_cfg, ds.lang, nli=nli, refusals=protocol.refusals)
+        scored_c2 = [c2.detect(r) for r in pilot]
+        b1 = Detector.from_config(
+            plain_cfg, ds.lang, nli=nli, claim_fn=b1_claims, refusals=protocol.refusals
+        )
+        start_th = Thresholds(**det_cfg["thresholds"])
+        systems = {
+            "ours_c2": scored_c2,
+            "ours": [strip_typed(r, start_th) for r in scored_c2],
+            "b1_sentence_nli": [b1.detect(r) for r in pilot],
+        }
+
+        # 4. thresholds and metrics
+        results = {}
+        for name, records in systems.items():
+            res = evaluate(records, protocol.threshold_objective, args.folds)
+            decided = res.pop("_decided")
+            write_jsonl(decided["cross_validated"], run.path(f"{name}.val.cv.jsonl"))
+            write_jsonl(decided["in_sample"], run.path(f"{name}.val.in_sample.jsonl"))
+            res["refusals"] = refusal_summary(records, protocol.refusals)
+            results[name] = res
+            cv = res["cross_validated"]
+            print(
+                name,
+                "in-sample thresholds",
+                res["in_sample"]["thresholds"],
+                "| CV response F1",
+                cv["response"]["pooled"]["f1"],
+                "AUROC",
+                cv["response"]["pooled"]["auroc"],
+                "span F1",
+                cv["spans"]["pooled"]["span_f1"],
+                flush=True,
+            )
+
+        summary = {
+            "label": LABEL,
+            "run_id": run.id,
+            "git_commit": run.meta["git"]["commit"],
+            "dirty": run.meta["git"]["dirty"],
+            "protocol": protocol.record(),
+            "embedder": {
+                "name": args.embedder,
+                "model_id": emb_cfg.model_id,
+                "revision": emb_cfg.revision,
+            },
+            "nli": {
+                "model_id": det_cfg["nli"]["model_id"],
+                "revision": det_cfg["nli"]["revision"],
+                "device": getattr(nli, "device", None),
+            },
+            "typed": det_cfg["typed"],
+            "dataset": {"repo": dataset.repo, "revision": dataset.revision, "lang": args.lang},
+            "retrieval_val": retrieval,
+            "pilot_set": dict(pilot_stats),
+            "pilot_records": len(pilot),
+            "flag_everything": by_language(answered(pilot), flag_everything),
+            "detection_val": results,
+        }
+        text = json.dumps(summary, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+        run.path("summary.json").write_text(text, "utf-8")
+        SUMMARY_DIR.mkdir(parents=True, exist_ok=True)
+        (SUMMARY_DIR / f"val_{args.lang}.json").write_text(text, "utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

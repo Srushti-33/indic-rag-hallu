@@ -437,3 +437,13 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
   - **Scores:** a typed mismatch is a hard decision, so the claim's hallucination score for AUROC is 1.0. Typed results do not depend on the NLI thresholds: they are computed once in `detect` and carried through `redecide`, so threshold tuning on val keeps them.
   - **Configs:** `m1.yaml` = `m0.yaml` + `typed: {verifiers: [numeric, temporal], scope: window}`; NLI and starting thresholds are identical, so "ours" vs "ours + C2" differ only in the fusion. `m0.yaml` is unchanged and M0 results stay reproducible.
   - **Measured:** nothing yet. The fused detector needs NLI scores, so its val numbers come from the GPU run (T50); `scripts/diagnose_typed.py` measures the verifiers alone.
+
+## D-032 · M1 val numbers: in-sample and grouped cross-validation (2026-12-02, before any M1 number exists)
+
+- **Context:** D-028 tunes thresholds on val and keeps test untouched until M3, so every M1 number is a val number. Thresholds tuned and reported on the same records are optimistic, and D-028 does not say how to report around that. (D-031 is reserved for T59 in PLAN §3.)
+- **Decision** (`scripts/run_val_eval.py`, T50): every system is reported twice.
+  - `in_sample`: thresholds tuned on all of val under the protocol objective and applied to all of val, for reference.
+  - `cross_validated`: 5 folds, a record's fold = SHA-256 of its gold passage id mod 5 (stable across machines; records that share a passage stay together, so tuning never sees a held-out passage). Each fold is decided with thresholds tuned on the other four; metrics are computed over the pooled held-out decisions. **This is the number quoted** in the README, the report and the paper. Per-fold thresholds are recorded.
+  - Systems: **ours + C2** (`m1.yaml`, T48); **ours** = the same NLI scores with the typed results removed and re-decided, which equals running `m0.yaml` because the two share every NLI setting (one NLI pass instead of two); **B1** = sentence claims, same NLI, no typed verifiers.
+  - Response metrics and refusals follow D-028/D-029 (refusals scored separately, detection metrics on answered records); the flag-everything reference is reported per language and pooled.
+- **Consequences:** M1 tables say "val (5-fold CV), synthetic". Test numbers come only from the final M3 run. The pilot set is built from val questions alone, as in the T46 diagnostic.
