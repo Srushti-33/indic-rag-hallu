@@ -18,8 +18,10 @@ Dated log of what was done, what broke, and what's next. Newest first.
 - On this pilot NLI alone is barely above flagging everything: at its tuned thresholds "ours" marks 61 of 82 faithful answers CONTRADICTED. The typed checks carry ours + C2.
 - All 36 faithful answers that ours + C2 flags are typed-check false alarms against the best-matching window: in 26 the most entailing passage is not the gold one, in 10 the value is in another window of the gold passage. The T46/T47 diagnostic, which checks against all evidence, flagged none. So `typed.scope: window` is too strict; the next step compares `passage` and `all` from the stored records (no new NLI run).
 
+- **Typed-check scope (D-033)** (run `20261202-131830-typed-scope-083c5643`, from T50's stored records, no new NLI run): `window` F1 0.814 (P 0.692, R 0.988), AUROC 0.775, span F1 0.402, 36 faithful answers flagged by a typed mismatch; `passage` F1 0.857 (P 0.757, R 0.988), AUROC 0.836, span F1 0.484, 26 faithful answers flagged by a typed mismatch; `all` F1 0.936 (P 0.986, R 0.890), AUROC 0.949, span F1 0.650, 0 faithful answers flagged by a typed mismatch. The rule fixed before the run picks `all`; `m1.yaml` now uses it.
+
 **Next**
-- Typed-check scope ablation (window / passage / all) on val from the stored run, as a dated decision that records what was seen first.
+- Re-run the M1 val evaluation with `scope: all` (Kaggle or CPU) so `results/m1/val_hi.json`, the demo's thresholds and examples, and the screenshots match the config.
 - T49: ENTITY/LOCATION (needs IndicNER access).
 
 ## 2026-11-30
