@@ -228,3 +228,101 @@ def test_the_worked_example_with_typed_verifiers():
     clause = answer.index("आवेदक"), answer.index("चाहिए") + len("चाहिए")
     (s,) = age[0].typed_spans
     assert answer[s.start : s.end] == "21" and clause[0] <= s.start < s.end <= clause[1]
+
+
+# --- the evidence is exactly what NLI scored (Codex on #38) -----------------------------
+
+
+class SentenceChunkNLI:
+    """Splits each premise at the danda, like HFNLIModel's token chunks for long windows,
+    and keeps the most entailing chunk."""
+
+    def predict_with_pieces(self, pairs):
+        rows, pieces = [], []
+        for premise, hyp in pairs:
+            chunks = [c.strip() + "।" for c in premise.split("।") if c.strip()]
+            h = [t.text for t in tokens(hyp)]
+
+            def share(c, h=h):
+                p = {t.text for t in tokens(c)}
+                return sum(t in p for t in h) / max(len(h), 1)
+
+            best = max(chunks, key=share)  # first on ties
+            rows.append([0.9, 0.05, 0.05])  # entails anyway (the M0 failure)
+            pieces.append(best)
+        return np.array(rows), pieces
+
+    def predict(self, pairs):
+        return self.predict_with_pieces(pairs)[0]
+
+
+def test_a_value_outside_the_scored_chunk_does_not_rescue_the_claim():
+    passage = "आवेदक की आयु 18 वर्ष होनी चाहिए। राज्य में कुल 21 जिले हैं।"  # one window
+    rec = record(answer=ANSWER, passages=(passage,))
+    det = Detector(SentenceChunkNLI(), "hi", Thresholds(0.5, 0.5), typed=("numeric",))
+    (c,) = det.detect(rec).claims
+    assert c.typed_checks.numeric == "mismatch" and c.verdict is Verdict.UNSUPPORTED
+    # a model without chunks: the whole window is the evidence, and 21 is in it
+    whole = Detector(EntailAll(), "hi", Thresholds(0.5, 0.5), typed=("numeric",))
+    assert whole.detect(rec).claims[0].typed_checks.numeric == "match"
+
+
+class _Enc(dict):
+    def to(self, device):
+        return self
+
+
+class _Tok:
+    """Whitespace tokenizer with the slice of the HF tokenizer API that HFNLIModel uses."""
+
+    def __init__(self):
+        self.vocab: list[str] = []
+
+    def _ids(self, text):
+        out = []
+        for w in text.split():
+            if w not in self.vocab:
+                self.vocab.append(w)
+            out.append(self.vocab.index(w))
+        return out
+
+    def __call__(self, a, b=None, **kw):
+        if b is None:
+            return {"input_ids": self._ids(a)}
+        return _Enc(pairs=list(zip(a, b, strict=True)))
+
+    def num_special_tokens_to_add(self, pair=True):
+        return 3
+
+    def decode(self, ids):
+        return " ".join(self.vocab[i] for i in ids)
+
+
+class _Model:
+    def __init__(self, torch):
+        self.torch = torch
+
+    def __call__(self, pairs):
+        rows = []
+        for premise, hyp in pairs:
+            inside = all(w in premise.split() for w in hyp.split())
+            rows.append([4.0, 0.0, 0.0] if inside else [0.0, 4.0, 0.0])
+
+        class Out:
+            logits = self.torch.tensor(rows)
+
+        return Out()
+
+
+def test_hf_model_reports_the_token_chunk_it_scored():
+    torch = pytest.importorskip("torch")
+    from indichallu.detection.align import HFNLIModel
+
+    m = object.__new__(HFNLIModel)  # no download: a stand-in tokenizer and model
+    m.torch, m.tokenizer, m.model = torch, _Tok(), _Model(torch)
+    m.order, m.max_length, m.batch_size, m.device = [0, 1, 2], 8, 4, "cpu"
+    probs, pieces = m.predict_with_pieces([("d e f a b c", "a b"), ("a b", "a b")])
+    assert pieces == ["a b c", "a b"]  # budget 3 tokens: chunks "d e f" and "a b c"
+    assert probs[0, 0] > 0.9 and np.allclose(
+        probs, m.predict([("d e f a b c", "a b"), ("a b", "a b")])
+    )

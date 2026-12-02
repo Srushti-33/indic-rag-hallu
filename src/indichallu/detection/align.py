@@ -28,6 +28,10 @@ LABELS = ("entailment", "neutral", "contradiction")
 
 
 class NLIModel(Protocol):
+    """An NLI model. A model that splits long premises (:class:`HFNLIModel`) also offers
+    ``predict_with_pieces(pairs) -> (probs, premise_text_scored)``; :class:`Aligner` uses
+    it when present so the typed verifiers see exactly the text that was scored."""
+
     def predict(self, pairs: Sequence[tuple[str, str]]) -> np.ndarray:
         """(n, 3) probabilities in the order entail, neutral, contradict."""
         ...
@@ -97,6 +101,12 @@ class HFNLIModel:
         return [tok.decode(prem_ids[a:b]) for a, b in spans]
 
     def predict(self, pairs: Sequence[tuple[str, str]]) -> np.ndarray:
+        return self.predict_with_pieces(pairs)[0]
+
+    def predict_with_pieces(self, pairs: Sequence[tuple[str, str]]) -> tuple[np.ndarray, list[str]]:
+        """:meth:`predict`, plus the premise text each row was scored on: the premise itself,
+        or its most entailing token chunk when it had to be split to fit ``max_length``
+        (first on ties). The typed verifiers then check the same text (Codex on #38)."""
         expanded, owner = [], []
         for i, (premise, hypothesis) in enumerate(pairs):
             for piece in self._fit(premise, hypothesis):
@@ -118,7 +128,12 @@ class HFNLIModel:
             probs = self.torch.softmax(logits.float(), dim=-1)[:, self.order]
             out.append(probs.cpu().numpy())
         probs = np.concatenate(out) if out else np.zeros((0, 3))
-        return reduce_max_entail(probs, owner, len(pairs))
+        chosen = [premise for premise, _ in pairs]
+        top: dict[int, float] = {}
+        for (piece, _), row, i in zip(expanded, probs, owner, strict=True):
+            if i not in top or row[0] > top[i]:  # same rule as reduce_max_entail
+                top[i], chosen[i] = row[0], piece
+        return reduce_max_entail(probs, owner, len(pairs)), chosen
 
 
 CHUNK_OVERLAP = 32  # tokens shared by consecutive premise chunks
@@ -206,6 +221,7 @@ class Aligner:
         self._windows: dict[str, list[str]] = {}  # normalised, as the NLI model sees them
         self._raw_windows: dict[str, list[str]] = {}  # original text, for the typed verifiers
         self._pair_cache: dict[tuple[str, str], np.ndarray] = {}  # identical pairs scored once
+        self._piece_cache: dict[tuple[str, str], str] = {}  # premise text each pair was scored on
 
     def _norm(self, text: str) -> str:
         return normalize(text, self.lang, ascii_digits=self.ascii_digits).text
@@ -222,8 +238,14 @@ class Aligner:
     def _predict(self, pairs: list[tuple[str, str]]) -> np.ndarray:
         todo = list(dict.fromkeys(p for p in pairs if p not in self._pair_cache))
         if todo:
-            for pair, row in zip(todo, self.nli.predict(todo), strict=True):
+            with_pieces = getattr(self.nli, "predict_with_pieces", None)
+            if with_pieces is not None:  # HFNLIModel: which token chunk was scored
+                rows, pieces = with_pieces(todo)
+            else:  # a model that never splits premises
+                rows, pieces = self.nli.predict(todo), [premise for premise, _ in todo]
+            for pair, row, piece in zip(todo, rows, pieces, strict=True):
                 self._pair_cache[pair] = np.asarray(row, dtype=float)
+                self._piece_cache[pair] = piece
         return np.array([self._pair_cache[p] for p in pairs]) if pairs else np.zeros((0, 3))
 
     def score(
@@ -235,9 +257,11 @@ class Aligner:
     def score_with_windows(
         self, claims: Sequence[str], passages: Sequence[RetrievedPassage]
     ) -> tuple[list[list[PassageScores]], list[list[str]]]:
-        """:meth:`score`, plus for each claim and passage the original text of the window
-        whose probabilities the passage got (its most entailing window, first on ties), so
-        the typed verifiers check the same evidence NLI used (T48)."""
+        """:meth:`score`, plus for each claim and passage the text whose probabilities the
+        passage got, so the typed verifiers check exactly the evidence NLI scored (T48): its
+        most entailing window (first on ties) in the original text, or, when that window
+        was too long and split into token chunks, the most entailing chunk as the model saw
+        it (normalised; Codex on #38)."""
         hyps = [self._norm(c) for c in claims]
         pairs, owners, window_of = [], [], []
         for ci, h in enumerate(hyps):
@@ -250,17 +274,21 @@ class Aligner:
         index = {o: k for k, o in enumerate(dict.fromkeys(owners))}
         reduced = reduce_max_entail(probs, [index[o] for o in owners], len(index))
         best = {o: reduced[k] for o, k in index.items()}
-        best_window: dict[tuple[int, int], int] = {}
+        best_pair: dict[tuple[int, int], int] = {}
         top: dict[tuple[int, int], float] = {}
-        for row, o, wi in zip(probs, owners, window_of, strict=True):
+        for k, (row, o) in enumerate(zip(probs, owners, strict=True)):
             if o not in top or row[0] > top[o]:  # same rule as reduce_max_entail
-                top[o], best_window[o] = row[0], wi
+                top[o], best_pair[o] = row[0], k
+
+        def evidence(ci: int, pi: int, passage: RetrievedPassage) -> str:
+            k = best_pair[(ci, pi)]
+            piece = self._piece_cache[pairs[k]]
+            if piece == pairs[k][0]:  # the whole window was scored: use its original text
+                return self._raw_windows[passage.passage_id][window_of[k]]
+            return piece
+
         windows = [
-            [
-                self._raw_windows[p.passage_id][best_window[(ci, pi)]]
-                for pi, p in enumerate(passages)
-            ]
-            for ci in range(len(claims))
+            [evidence(ci, pi, p) for pi, p in enumerate(passages)] for ci in range(len(claims))
         ]
         out = []
         for ci in range(len(claims)):
