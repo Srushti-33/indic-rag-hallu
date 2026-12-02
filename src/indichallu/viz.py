@@ -1,21 +1,70 @@
 """HTML rendering of a checked answer (used by the demo; pure, so it is tested in CI).
 
-Each claim span of the ORIGINAL answer is highlighted by verdict and linked to its
-evidence passage: SUPPORTED green, UNSUPPORTED red, CONTRADICTED orange. Text outside
-claims is shown unhighlighted. Everything is HTML-escaped.
+* :func:`render_answer`: the ORIGINAL answer with each claim highlighted by verdict
+  (SUPPORTED green, UNSUPPORTED red, CONTRADICTED orange) and linked to its evidence
+  passage; inside a claim, a value the typed verifiers found unsupported (T48) is
+  underlined and tagged with its error type. Text outside claims is shown unhighlighted.
+* :func:`render_summary`: one card with the response-level outcome and the claim counts.
+* :func:`render_claims` / :func:`render_claims_table`: the claims table (rows / HTML).
+* :func:`render_passages`: the retrieved passages with retrieval score, gold flag, the
+  claims each one is the evidence for, and the sentence closest to each such claim.
+* :func:`render_pipeline` and :func:`render_legend`: static explanations.
+
+Everything user-supplied is HTML-escaped. Styles are inline (no CSS classes), with explicit
+text and background colours so the page reads the same in light and dark themes.
 """
 
 from __future__ import annotations
 
 from html import escape
 
-from indichallu.data.schema import Record, Verdict
+from indichallu.data.schema import Claim, Record, Verdict
+from indichallu.text.sentseg import sentences, tokens
 
 COLOURS = {
     Verdict.SUPPORTED: "#d1fae5",
     Verdict.UNSUPPORTED: "#fee2e2",
     Verdict.CONTRADICTED: "#ffedd5",
 }
+BORDERS = {
+    Verdict.SUPPORTED: "#059669",
+    Verdict.UNSUPPORTED: "#dc2626",
+    Verdict.CONTRADICTED: "#ea580c",
+}
+INK = "#111827"  # text on the light card and highlight colours, in any theme
+MUTED = "#4b5563"
+TYPED_INK = "#7f1d1d"
+CARD = (
+    f"background:#ffffff;color:{INK};border:1px solid #e5e7eb;border-radius:10px;padding:12px 14px"
+)
+
+
+def _claim_title(c: Claim, rank: dict[str, int]) -> str:
+    ev = f" · evidence [{rank[c.best_passage_id]}]" if c.best_passage_id in rank else ""
+    typ = f" · {c.type.value}" if c.type else ""
+    entail = f" · entail {c.scores.entail:.2f}" if c.scores else ""
+    return f"{c.verdict.value}{typ}{ev}{entail}"
+
+
+def _claim_body(record: Record, c: Claim) -> str:
+    """The claim's text, with its typed-verifier mismatches underlined and tagged."""
+    out, pos = [], c.start
+    for s in sorted(c.typed_spans, key=lambda s: s.start):
+        if s.start < pos:
+            continue
+        out.append(escape(record.answer[pos : s.start]))
+        tag = escape(f"{s.type.value} · not in the evidence ({s.verifier} check)", quote=True)
+        out.append(
+            f'<span title="{tag}" style="color:{TYPED_INK};font-weight:700;'
+            f"text-decoration:underline wavy {BORDERS[Verdict.UNSUPPORTED]};"
+            f'text-underline-offset:4px">{escape(record.answer[s.start : s.end])}</span>'
+            f'<sup style="font-size:0.6em;font-weight:700;color:#ffffff;background:'
+            f'{BORDERS[Verdict.UNSUPPORTED]};border-radius:4px;padding:0 4px;margin-left:2px">'
+            f"{escape(s.type.value)}</sup>"
+        )
+        pos = s.end
+    out.append(escape(record.answer[pos : c.end]))
+    return "".join(out)
 
 
 def render_answer(record: Record) -> str:
@@ -26,21 +75,61 @@ def render_answer(record: Record) -> str:
         if c.start < pos:  # overlapping claims: keep the first, show the rest in the table
             continue
         out.append(escape(record.answer[pos : c.start]))
-        ev = f" · evidence [{rank[c.best_passage_id]}]" if c.best_passage_id in rank else ""
-        typ = f" · {c.type.value}" if c.type else ""
-        entail = f" · entail {c.scores.entail:.2f}" if c.scores else ""
-        title = escape(f"{c.verdict.value}{typ}{ev}{entail}", quote=True)
+        title = escape(_claim_title(c, rank), quote=True)
         out.append(
-            f'<mark style="background:{COLOURS[c.verdict]};padding:0 2px" title="{title}">'
-            f"{escape(record.answer[c.start : c.end])}</mark>"
+            f'<mark style="background:{COLOURS[c.verdict]};color:{INK};padding:1px 3px;'
+            f'border-bottom:3px solid {BORDERS[c.verdict]};border-radius:3px" title="{title}">'
+            f"{_claim_body(record, c)}</mark>"
         )
         pos = c.end
     out.append(escape(record.answer[pos:]))
-    return '<p style="font-size:1.15em;line-height:1.8">' + "".join(out) + "</p>"
+    return (
+        f'<div style="{CARD}"><p style="font-size:1.25em;line-height:2;margin:0">'
+        + "".join(out)
+        + "</p></div>"
+    )
+
+
+def render_summary(record: Record) -> str:
+    """Response-level outcome: refusal, hallucination found, or every claim supported."""
+    n = {v: sum(c.verdict is v for c in record.claims) for v in Verdict}
+    types = sorted(
+        {s.type.value for c in record.claims for s in c.typed_spans}
+        | {c.type.value for c in record.claims if c.type and c.verdict is not Verdict.SUPPORTED}
+    )
+    if record.refusal:
+        head, colour = "The answer declines to answer (refusal)", MUTED
+    elif n[Verdict.UNSUPPORTED] or n[Verdict.CONTRADICTED]:
+        bad = n[Verdict.UNSUPPORTED] + n[Verdict.CONTRADICTED]
+        head = f"Hallucination found: {bad} of {len(record.claims)} claims not supported"
+        colour = BORDERS[Verdict.UNSUPPORTED]
+    else:
+        head = f"All {len(record.claims)} claims are supported by the evidence"
+        colour = BORDERS[Verdict.SUPPORTED]
+    chips = "".join(
+        f'<span style="background:{COLOURS[v]};color:{INK};border:1px solid {BORDERS[v]};'
+        f'border-radius:999px;padding:2px 10px;margin-right:6px">{escape(v.value)}: {n[v]}</span>'
+        for v in Verdict
+    )
+    typ = (
+        f'<div style="margin-top:8px;color:{MUTED}">Error types: '
+        f"<b style='color:{INK}'>{escape(', '.join(types))}</b></div>"
+        if types
+        else ""
+    )
+    return (
+        f'<div style="{CARD};border-left:6px solid {colour}">'
+        f'<div style="font-size:1.2em;font-weight:700;color:{colour};margin-bottom:8px">'
+        f"{escape(head)}</div>{chips}{typ}</div>"
+    )
+
+
+CLAIM_HEADERS = ["claim", "verdict", "type", "evidence", "entail", "numbers", "dates"]
 
 
 def render_claims(record: Record) -> list[list[str]]:
-    """Rows for a claims table: claim, verdict, type, evidence passage, entail score."""
+    """Rows for a claims table: claim, verdict, type, evidence passage, entail score, and
+    the typed checks of numbers and dates (match / mismatch / — when the claim has none)."""
     rank = {p.passage_id: p.rank for p in record.retrieved}
     rows = []
     for c in record.claims:
@@ -52,17 +141,168 @@ def render_claims(record: Record) -> list[list[str]]:
                 c.type.value if c.type else "—",
                 ev,
                 f"{c.scores.entail:.2f}" if c.scores else "—",
+                c.typed_checks.numeric or "—",
+                c.typed_checks.temporal or "—",
             ]
         )
     return rows
 
 
+def _badge(text: str, bg: str, fg: str) -> str:
+    return (
+        f' <span style="background:{bg};color:{fg};border-radius:4px;padding:0 6px">'
+        f"{escape(text)}</span>"
+    )
+
+
+def closest_sentence(passage: str, claim: str, lang: str) -> tuple[int, int] | None:
+    """The passage sentence sharing the most word tokens with the claim (first on ties),
+    as ``(start, end)``; ``None`` if no sentence shares a token. For display only: it shows
+    the reader where to look, it is not the window the NLI model scored."""
+    want = {t.text for t in tokens(claim)}
+    best, best_n = None, 0
+    for s in sentences(passage, lang):
+        n = len(want & {t.text for t in tokens(passage, s.start, s.end)})
+        if n > best_n:
+            best, best_n = (s.start, s.end), n
+    return best
+
+
+def _snippet(text: str, marks: dict[tuple[int, int], list[int]]) -> str:
+    """The marked sentences of a passage, highlighted and tagged with their claim numbers,
+    with "…" for the text left out."""
+    out, pos = [], 0
+    for (start, end), claims in sorted(marks.items()):
+        if start < pos:
+            continue
+        if start > pos:
+            out.append(f"<span style='color:{MUTED}'>… </span>")
+        tag = ", ".join(map(str, claims))
+        out.append(
+            f'<span style="background:#fef9c3;color:{INK};border-radius:3px;padding:1px 2px">'
+            f"{escape(text[start:end].strip())}</span>"
+            f'<sup style="color:#3730a3;font-weight:700"> claim {escape(tag)}</sup> '
+        )
+        pos = end
+    if pos < len(text):
+        out.append(f"<span style='color:{MUTED}'>…</span>")
+    return "".join(out)
+
+
 def render_passages(record: Record) -> str:
+    """Retrieved passages as cards: rank, retrieval score (bar), gold flag, which claims use
+    the passage as their evidence and, for each, the passage sentence closest to the claim
+    (:func:`closest_sentence`); the full passage is folded underneath."""
+    uses: dict[str, list[int]] = {}
+    for i, c in enumerate(record.claims, 1):
+        if c.best_passage_id:
+            uses.setdefault(c.best_passage_id, []).append(i)
     items = []
     for p in sorted(record.retrieved, key=lambda p: p.rank):
-        gold = " · gold" if p.is_gold else ""
-        items.append(
-            f"<li><b>[{p.rank}]</b> <small>score {p.score:.3f}{gold}</small><br>"
-            f"{escape(p.text)}</li>"
+        marks: dict[tuple[int, int], list[int]] = {}
+        for i in uses.get(p.passage_id, []):
+            if span := closest_sentence(p.text, record.claims[i - 1].text, record.lang):
+                marks.setdefault(span, []).append(i)
+        if marks:
+            body = (
+                f'<div style="line-height:1.9">{_snippet(p.text, marks)}</div>'
+                f'<details style="margin-top:6px"><summary style="color:{MUTED};cursor:pointer">'
+                "show full passage</summary>"
+                f'<div style="line-height:1.8;margin-top:4px">{escape(p.text)}</div></details>'
+            )
+        else:
+            short = p.text if len(p.text) <= 300 else p.text[:300].rsplit(" ", 1)[0] + " …"
+            body = f'<div style="line-height:1.8">{escape(short)}</div>' + (
+                f'<details style="margin-top:6px"><summary style="color:{MUTED};'
+                'cursor:pointer">show full passage</summary>'
+                f'<div style="line-height:1.8;margin-top:4px">{escape(p.text)}</div>'
+                "</details>"
+                if short != p.text
+                else ""
+            )
+        gold = _badge("gold", "#fef3c7", "#92400e") if p.is_gold else ""
+        used = (
+            _badge(
+                f"evidence for claim {', '.join(map(str, uses[p.passage_id]))}",
+                "#e0e7ff",
+                "#3730a3",
+            )
+            if p.passage_id in uses
+            else ""
         )
-    return "<ol style='list-style:none;padding-left:0'>" + "".join(items) + "</ol>"
+        width = max(0.0, min(1.0, p.score)) * 100
+        items.append(
+            f'<div style="{CARD};margin-bottom:10px">'
+            '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">'
+            f"<b>[{p.rank}]</b>"
+            '<div style="flex:0 0 120px;height:8px;background:#e5e7eb;border-radius:4px">'
+            f'<div style="width:{width:.0f}%;height:8px;background:#6366f1;border-radius:4px">'
+            f"</div></div><small style='color:{MUTED}'>retrieval score {p.score:.3f}</small>"
+            f"{gold}{used}</div>{body}</div>"
+        )
+    note = (
+        f"<div style='color:{MUTED};font-size:0.85em;margin-bottom:8px'>Highlighted: the "
+        "passage sentence closest to each claim (by shared words), to show where to look.</div>"
+    )
+    return "<div>" + note + "".join(items) + "</div>"
+
+
+def render_claims_table(record: Record) -> str:
+    """:func:`render_claims` as an HTML table (proportional font, verdict colours)."""
+    head = "".join(
+        f'<th style="text-align:left;padding:6px 8px;border-bottom:2px solid #e5e7eb">'
+        f"{escape(h)}</th>"
+        for h in ["#", *CLAIM_HEADERS]
+    )
+    rows = []
+    for i, (c, row) in enumerate(zip(record.claims, render_claims(record), strict=True), 1):
+        cells = [str(i), *row]
+        tds = []
+        for k, v in enumerate(cells):
+            style = "padding:6px 8px;border-bottom:1px solid #f3f4f6;vertical-align:top"
+            if k == 2:  # verdict
+                style += f";background:{COLOURS[c.verdict]};font-weight:700"
+            if v == "mismatch":
+                style += f";color:{BORDERS[Verdict.UNSUPPORTED]};font-weight:700"
+            tds.append(f'<td style="{style}">{escape(v)}</td>')
+        rows.append("<tr>" + "".join(tds) + "</tr>")
+    return (
+        f'<div style="{CARD};padding:4px"><table style="width:100%;border-collapse:collapse;'
+        f'color:{INK}"><thead><tr>{head}</tr></thead><tbody>{"".join(rows)}</tbody>'
+        "</table></div>"
+    )
+
+
+STAGES = (
+    ("Retrieve", "top-3 passages · multilingual-E5 + FAISS"),
+    ("Decompose", "answer → atomic claims, with character offsets"),
+    ("Align", "every claim × every passage · multilingual NLI"),
+    ("Check values", "numbers & dates vs the best-matching evidence"),
+    ("Decide", "SUPPORTED / UNSUPPORTED / CONTRADICTED + spans"),
+)
+
+
+def render_pipeline() -> str:
+    """The detector's stages (deck slide 16) as a row of boxes."""
+    boxes = [
+        f'<div style="flex:1 1 150px;{CARD};padding:10px">'
+        f'<div style="font-weight:700;color:#3730a3">{i}. {escape(name)}</div>'
+        f'<div style="font-size:0.85em;color:{MUTED}">{escape(what)}</div></div>'
+        for i, (name, what) in enumerate(STAGES, 1)
+    ]
+    arrow = f'<div style="align-self:center;color:{MUTED};font-size:1.4em">→</div>'
+    return '<div style="display:flex;flex-wrap:wrap;gap:6px">' + arrow.join(boxes) + "</div>"
+
+
+def render_legend() -> str:
+    marks = "".join(
+        f'<span style="background:{COLOURS[v]};color:{INK};border-bottom:3px solid '
+        f'{BORDERS[v]};padding:1px 6px;margin-right:10px">{escape(v.value)}</span>'
+        for v in Verdict
+    )
+    typed = (
+        f'<span style="color:{TYPED_INK};font-weight:700;text-decoration:underline wavy '
+        f'{BORDERS[Verdict.UNSUPPORTED]};text-underline-offset:4px">1804</span>'
+        f"<span style='color:{MUTED}'> = a number or date the evidence does not contain</span>"
+    )
+    return f'<div style="font-size:0.95em">{marks}{typed}</div>'

@@ -1,22 +1,22 @@
-"""Gradio demo (M0 task T38): ask in Hindi, see which parts of the answer the evidence supports.
+"""Gradio demo (T38, updated for M1): ask in Hindi, see which parts of the answer the
+retrieved evidence supports, down to the number or date that it does not.
 
     docker compose run --rm -p 7860:7860 dev python demo/app.py   # then open localhost:7860
 
-Two modes:
-
-* **Check an answer**: paste any Hindi answer. The demo retrieves evidence for the question
-  from the Hindi IndicQA corpus and marks every claim SUPPORTED / UNSUPPORTED /
-  CONTRADICTED, linked to its evidence passage. About 10 minutes on a laptop CPU (the
-  2-claim example took 643 s on a 4-core i5; the NLI model is the slow part). On a GPU it
-  should take seconds: the pilot ran ~12k NLI pairs in ~15 min on a T4.
+* **Checked examples** (instant): real outputs of the detector from the M1 val run
+  (``demo/examples.json``, written by ``scripts/make_demo_examples.py``, with the run id and
+  git commit they came from). ``DEMO_EXAMPLE=N`` opens the page with example N shown.
+* **Check an answer** (live): paste any Hindi question and answer. The demo retrieves evidence
+  from the Hindi IndicQA corpus and runs the M1 detector (``configs/detection/m1.yaml``:
+  claims, multilingual NLI, the typed number and date verifiers). About 10 minutes on a
+  laptop CPU (the NLI model is the slow part); seconds on a GPU.
 * **Generate and check**: the local generator (Ollama) answers from the retrieved passages
-  first. 20+ minutes on a laptop CPU: generation takes 2-17 min (a 3-passage Hindi prompt is
-  ~10k tokens, D-023), then the check.
+  first. 20+ minutes on a laptop CPU.
 
 The corpus is Hindi Wikipedia (IndicQA), so ask about topics it covers; for anything else the
-retrieved passages are unrelated and claims come out UNSUPPORTED.
-
-Thresholds are the val-tuned ones from results/m0/pilot.json when present (D-024/D-025).
+retrieved passages are unrelated and claims come out UNSUPPORTED. Thresholds are the
+val-tuned ones of ``ours_c2`` in ``results/m1/val_hi.json`` when present (D-032), else the
+config's starting values.
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ from __future__ import annotations
 import json
 import os
 from functools import lru_cache
+from pathlib import Path
 
 import gradio as gr
 
@@ -36,21 +37,37 @@ from indichallu.generation.generate import Generator, load_generator_config
 from indichallu.generation.prompts import build_prompt
 from indichallu.retrieval.embed import REPO_ROOT, Embedder, load_embedder_config
 from indichallu.retrieval.retrieve import Retriever
-from indichallu.viz import render_answer, render_claims, render_passages
+from indichallu.viz import (
+    render_answer,
+    render_claims_table,
+    render_legend,
+    render_passages,
+    render_pipeline,
+    render_summary,
+)
 
 LANG = "hi"
 EMBEDDER = os.environ.get("DEMO_EMBEDDER", "me5-small")
-PILOT = REPO_ROOT / "results" / "m0" / "pilot.json"
-# A real IndicQA test question with pilot record hi-q001411-h as the answer: the gold
-# passage's sentence with its year changed (synthetic NUMERICAL/TEMPORAL injection, D-025).
-# In the pilot run our detector marked the year claim CONTRADICTED and the rest SUPPORTED.
-# (The slide-17 scheme example is not in this corpus, so its claims could only be UNSUPPORTED.)
-EXAMPLE_ID = "hi-q001411-h"
-EXAMPLE_Q = "सारनाथ क्षेत्र का पहला उत्खनन कब किया गया था?"
-EXAMPLE_A = (
-    "इस क्षेत्र का सर्वप्रथम सीमित उत्खनन कर्नल कैकेंजी ने 1804 ई. में करवाया लेकिन उनको कोई "
-    "महत्त्वपूर्ण सफलता नहीं मिली।"
-)
+DETECTION = "m1"
+VAL_SUMMARY = REPO_ROOT / "results" / "m1" / f"val_{LANG}.json"
+EXAMPLES = Path(__file__).resolve().parent / "examples.json"
+
+
+def load_examples(path: Path = EXAMPLES) -> tuple[dict, list[dict]]:
+    """``(source, examples)``: where the checked examples came from, and each example's
+    label, note and checked record (validated against the schema)."""
+    if not path.exists():
+        return {}, []
+    raw = json.loads(path.read_text("utf-8"))
+    examples = [{**e, "record": Record.model_validate(e["record"])} for e in raw["examples"]]
+    return raw.get("source", {}), examples
+
+
+def thresholds() -> Thresholds | None:
+    if not VAL_SUMMARY.exists():
+        return None
+    ours = json.loads(VAL_SUMMARY.read_text("utf-8"))["detection_val"]["ours_c2"]
+    return Thresholds(**ours["in_sample"]["thresholds"])
 
 
 @lru_cache(maxsize=1)
@@ -63,14 +80,17 @@ def pipeline():
         [p.passage_id for p in ds.passages],
         [p.text for p in ds.passages],
     )
-    cfg = load_detection_config("m0")
-    th = None
-    if PILOT.exists():
-        th = Thresholds(
-            **json.loads(PILOT.read_text("utf-8"))["detection_test"]["ours"]["thresholds"]
-        )
-    detector = Detector.from_config(cfg, LANG, thresholds=th)
+    detector = Detector.from_config(load_detection_config(DETECTION), LANG, thresholds=thresholds())
     return retriever, detector
+
+
+def show(record: Record):
+    return (
+        render_summary(record),
+        render_answer(record),
+        render_claims_table(record),
+        render_passages(record),
+    )
 
 
 def check(question: str, answer: str, generate: bool):
@@ -94,29 +114,72 @@ def check(question: str, answer: str, generate: bool):
         answer=answer.strip(),
         generator=load_generator_config("m0").record_info() if generate else None,
     )
-    checked = detector.detect(record)
-    return render_answer(checked), render_claims(checked), render_passages(checked)
+    return show(detector.detect(record))
 
+
+SOURCE, CHECKED = load_examples()
+LABELS = [f"{i}. {e['label']}" for i, e in enumerate(CHECKED, 1)]
+
+
+def open_example(label: str):
+    if not label:
+        raise gr.Error("choose an example")
+    e = CHECKED[LABELS.index(label)]
+    r = e["record"]
+    note = f"**{e['label']}.** {e['note']}"
+    return (r.question, r.answer, note, *show(r))
+
+
+def initial() -> list:
+    """Starting values: checked example ``DEMO_EXAMPLE`` (1-based) when set, so the page
+    opens with it already shown (presentations, screenshots); otherwise empty."""
+    n = os.environ.get("DEMO_EXAMPLE", "")
+    if not n.isdigit() or not 1 <= int(n) <= len(LABELS):
+        return [None] + [""] * 7
+    label = LABELS[int(n) - 1]
+    return [label, *open_example(label)]
+
+
+def source_note() -> str:
+    if not SOURCE:
+        return ""
+    return (
+        f"Checked examples: detector `{SOURCE.get('system')}` outputs from run "
+        f"`{SOURCE.get('run_id')}` (commit `{str(SOURCE.get('git_commit'))[:7]}`), val split, "
+        f"synthetic injected errors; thresholds {SOURCE.get('thresholds')}."
+    )
+
+
+START = initial()
 
 with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
     gr.Markdown(
-        "## Does the retrieved evidence support this answer?\n"
-        "Hindi IndicQA corpus · claims are checked against the top-3 retrieved passages "
-        "(green = SUPPORTED, red = UNSUPPORTED, orange = CONTRADICTED; hover for evidence). "
-        "**Pilot (M0).** "
-        f"The example is pilot record `{EXAMPLE_ID}`: a real IndicQA question, answered with "
-        "its passage's sentence with the year changed."
+        "# IndicRAG-Hallu · hallucination detection for Indic RAG\n"
+        "Does the **retrieved evidence** support each part of the answer? "
+        "Hindi · IndicQA (Hindi Wikipedia) corpus · M1 progress demo."
     )
-    q = gr.Textbox(label="प्रश्न (question)", value=EXAMPLE_Q)
-    a = gr.Textbox(label="उत्तर (answer to check)", value=EXAMPLE_A, lines=3)
-    g = gr.Checkbox(
-        label="Generate the answer with the local LLM instead (20+ min on a laptop CPU)"
-    )
-    btn = gr.Button("Check", variant="primary")
-    out_answer = gr.HTML()
-    out_claims = gr.Dataframe(headers=["claim", "verdict", "type", "evidence", "entail"], wrap=True)
-    out_passages = gr.HTML()
-    btn.click(check, [q, a, g], [out_answer, out_claims, out_passages])
+    gr.HTML(render_pipeline())
+    with gr.Row():
+        with gr.Column(scale=3):
+            q = gr.Textbox(label="प्रश्न (question)", value=START[1])
+            a = gr.Textbox(label="उत्तर (answer to check)", lines=3, value=START[2])
+            with gr.Row():
+                g = gr.Checkbox(label="Generate the answer with the local LLM (20+ min on CPU)")
+                btn = gr.Button("Check (live, ~10 min on CPU)", variant="primary")
+        with gr.Column(scale=2):
+            pick = gr.Dropdown(LABELS, label="Checked examples (instant)", value=START[0])
+            note = gr.Markdown(START[3])
+            gr.Markdown(source_note())
+    gr.HTML(render_legend())
+    out_summary = gr.HTML(START[4])
+    out_answer = gr.HTML(START[5])
+    gr.Markdown("### Claims")
+    out_claims = gr.HTML(START[6])
+    gr.Markdown("### Retrieved evidence")
+    out_passages = gr.HTML(START[7])
+    outputs = [out_summary, out_answer, out_claims, out_passages]
+    btn.click(check, [q, a, g], outputs)
+    pick.input(open_example, [pick], [q, a, note, *outputs])
 
 if __name__ == "__main__":
     demo.launch(server_name="0.0.0.0", server_port=7860)
