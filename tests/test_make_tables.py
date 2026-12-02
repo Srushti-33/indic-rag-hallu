@@ -160,3 +160,14 @@ def test_m1_block_comes_from_the_val_summary_and_the_scope_ablation():
     ]
     assert "**`all`**" in block
     assert "Typed-check scope" not in mt.render_m1(m1_summary(), None)
+
+
+def test_m1_headings_name_both_protocols():
+    """Codex on #45: B2 is zero-shot, so the headings must not claim 5-fold CV for every row."""
+    s = m1_summary()
+    zero_shot = s["detection_val"]["ours"]["cross_validated"]
+    s["detection_val"]["b2_lettucedetect"] = {"zero_shot": zero_shot}
+    block = mt.render_m1(s, None)
+    assert "| Detection (val; 5-fold CV unless zero-shot) |" in block
+    assert "| Span F1 by error type (val; 5-fold CV unless zero-shot) |" in block
+    assert "B2 LettuceDetect v2 mmBERT (zero-shot)" in block

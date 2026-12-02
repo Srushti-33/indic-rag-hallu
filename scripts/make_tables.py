@@ -141,7 +141,8 @@ def render_m1(val: dict, scope: dict | None) -> str:
         f"{f(ret.get('recall@5'))} | {f(ret.get('recall@10'))} | {f(ret.get('ndcg@10'))} | "
         f"{f(ret.get('mrr'))} |",
         "",
-        "| Detection (val, 5-fold CV) | Precision | Recall | Response F1 | Balanced acc. | AUROC "
+        "| Detection (val; 5-fold CV unless zero-shot) | Precision | Recall | Response F1 "
+        "| Balanced acc. | AUROC "
         "| Span F1 | Token IoU | Exact-span F1 |",
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
@@ -161,7 +162,7 @@ def render_m1(val: dict, scope: dict | None) -> str:
         f"Reference: flagging every answer as hallucinated gives response F1 {f(fe.get('f1'))} "
         f"({fe.get('positives', '—')} of {fe.get('n', '—')} records hallucinated).",
         "",
-        "| Span F1 by error type (val, 5-fold CV) | "
+        "| Span F1 by error type (val; 5-fold CV unless zero-shot) | "
         + " | ".join(M1_SYSTEMS[k] for k in M1_SYSTEMS if k in det)
         + " |",
         "|---|" + "---:|" * sum(k in det for k in M1_SYSTEMS),
