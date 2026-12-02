@@ -37,7 +37,13 @@ NUMBERS = Path(__file__).resolve().parents[4] / "configs" / "numbers"
 _PLAIN = re.compile(r"^\d+(?:\.\d+)?$")
 _WESTERN = re.compile(r"^\d{1,3}(?:,\d{3})+(?:\.\d+)?$")
 _INDIAN = re.compile(r"^\d{1,2}(?:,\d{2})*,\d{3}(?:\.\d+)?$")
-_DIGIT_RUN = re.compile(r"\d+(?:\.\d+)?")
+# Inside a longer token, a grouped number stays one value ("1,000kg" = 1000, Codex on #36);
+# anything else that is not a full group ("1,2", "1,0005") is read as separate runs.
+_DIGIT_RUN = re.compile(
+    r"\d{1,3}(?:,\d{3})+(?:\.\d+)?(?!,?\d)"  # Western: 1,000 / 1,000,000.5
+    r"|\d{1,2}(?:,\d{2})*,\d{3}(?:\.\d+)?(?!,?\d)"  # Indian: 1,00,000
+    r"|\d+(?:\.\d+)?"
+)
 _NASALS = "ङञणनम"
 _VIRAMA, _NUKTA, _ANUSVARA, _CHANDRABINDU = "्", "़", "ं", "ँ"
 
@@ -95,12 +101,13 @@ def _whole_number(tok: Segment) -> Decimal | None:
 
 
 def _digit_runs(tok: Segment) -> list[tuple[int, int, Decimal]]:
-    """Digit runs inside a token that isn't a single number, e.g. "20वीं" or "1,2"."""
+    """Digit runs inside a token that isn't a single number, e.g. "20वीं", "1,000kg", "1,2"."""
     ascii_text = to_ascii_digits(tok.text, scope="all").text
     out = []
     for m in _DIGIT_RUN.finditer(ascii_text):
         try:
-            out.append((tok.start + m.start(), tok.start + m.end(), Decimal(m.group())))
+            value = Decimal(m.group().replace(",", ""))
+            out.append((tok.start + m.start(), tok.start + m.end(), value))
         except InvalidOperation:  # pragma: no cover - the regex only yields valid decimals
             continue
     return out
@@ -199,6 +206,14 @@ def extract_numbers(text: str, lang: str) -> list[NumberMention]:
                 start, end = toks[i].start, toks[i + n].end
                 out.append(NumberMention(start, end, text[start:end], -value, words))
                 i += n + 1
+                continue
+            runs = _digit_runs(toks[i + 1])
+            if runs and runs[0][0] == toks[i + 1].start:  # "-5kg": digits glued to a unit
+                s, e, v = runs[0]
+                start = toks[i].start
+                out.append(NumberMention(start, e, text[start:e], -v, False))
+                out.extend(NumberMention(s, e, text[s:e], v, False) for s, e, v in runs[1:])
+                i += 2
                 continue
         parsed = _parse_amount(toks, i, lex)
         if parsed:
