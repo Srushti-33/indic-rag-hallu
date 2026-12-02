@@ -168,6 +168,13 @@ def skeleton(name: str) -> str:
     return "".join(ch for ch in spelling(name) if not unicodedata.category(ch).startswith("M"))
 
 
+def name_key(name: str) -> str:
+    """A grouping key consistent with :func:`same_name`'s exact cases: the skeleton for names
+    of 4+ skeleton characters, the full spelling (vowels included) for shorter ones."""
+    key = skeleton(name)
+    return key if len(key) >= 4 else spelling(name)
+
+
 def same_name(a: str, b: str) -> bool:
     """Do two spellings name the same thing? Names with a skeleton of 4+ characters match on
     a skeleton at least :data:`SIMILARITY` similar; shorter ones must be spelt the same up to

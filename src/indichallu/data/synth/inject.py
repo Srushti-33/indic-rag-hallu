@@ -26,7 +26,7 @@ from dataclasses import dataclass
 
 from indichallu.data.schema import SpanType
 from indichallu.detection.aggregate import HINDI_MONTHS
-from indichallu.detection.typed.entity import NERSpan, name_in, skeleton
+from indichallu.detection.typed.entity import NERSpan, name_in, name_key, same_name
 from indichallu.text.numerals import indic_digit_table, to_ascii_digits
 
 PLAIN_INT = re.compile(r"(?<![\d.,])\d+(?![\d.,]*\d)")
@@ -118,12 +118,13 @@ def inject(text: str, rng: random.Random, prefer: SpanType | None = None) -> Inj
 
 
 def entity_pool(names: Iterable[NERSpan]) -> dict[str, list[str]]:
-    """Replacement names by NER label, one per spelling skeleton, in first-seen order (so a
-    seeded choice is reproducible)."""
+    """Replacement names by NER label, one per :func:`name_key` (so short names that differ
+    only in their vowels, राम and रोम, both stay), in first-seen order (so a seeded choice is
+    reproducible)."""
     pool: dict[str, list[str]] = {}
     seen: set[tuple[str, str]] = set()
     for n in names:
-        key = (n.label, skeleton(n.text))
+        key = (n.label, name_key(n.text))
         if key[1] and key not in seen:
             seen.add(key)
             pool.setdefault(n.label, []).append(n.text)
@@ -142,9 +143,10 @@ def inject_entity(
     construction. None if no name has such a replacement."""
     options = []
     for n in names:
-        key = skeleton(n.text)
-        candidates = [
-            c for c in pool.get(n.label, ()) if skeleton(c) != key and not name_in(c, evidence)
+        candidates = [  # not the same name by the verifier's own rule (Codex on #43)
+            c
+            for c in pool.get(n.label, ())
+            if not same_name(c, n.text) and not name_in(c, evidence)
         ]
         if candidates:
             options.append((n, candidates))

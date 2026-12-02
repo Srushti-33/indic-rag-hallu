@@ -210,3 +210,13 @@ def test_hf_ner_passes_the_chosen_device_to_the_pipeline(device):
     )
     assert seen == [("ai4bharat/IndicNER", "b56cb5e9bdf37cb0d653e658b3d4dbe563bebf34", device)]
     assert m.device == device and m.pipe == "pipe"
+
+
+def test_injection_keeps_short_names_that_differ_in_their_vowels():
+    """Codex on #43: राम and रोम are different names to the verifier, so the injector keeps
+    both in the pool and may swap one for the other."""
+    pool = entity_pool([NERSpan(0, 3, "राम", "PER"), NERSpan(0, 3, "रोम", "PER")])
+    assert pool == {"PER": ["राम", "रोम"]}
+    names = ListNER({"राम": "PER"}).predict(["राम आए"])[0]
+    out = inject_entity("राम आए", random.Random(0), names, pool, ["राम आए थे"])
+    assert out is not None and out.replacement == "रोम" and out.type is SpanType.ENTITY
