@@ -3,7 +3,8 @@
 All metrics compare *hallucinated* spans on the ORIGINAL answer text (CLAUDE.md §2):
 
 * gold spans: ``record.labels.spans``;
-* predicted spans: claims whose verdict is not SUPPORTED, with their predicted ``type``.
+* predicted spans: claims whose verdict is not SUPPORTED, with their predicted ``type``;
+  for a claim with typed-verifier mismatches, those token-level spans instead (T48).
 
 Definitions (micro-averaged over all records, so long answers weigh more):
 
@@ -30,11 +31,20 @@ Span = tuple[int, int]
 
 
 def predicted_spans(record: Record, span_type: SpanType | None = None) -> list[Span]:
-    return [
-        (c.start, c.end)
-        for c in record.claims
-        if c.verdict is not Verdict.SUPPORTED and (span_type is None or c.type is span_type)
-    ]
+    """Hallucinated spans of the non-SUPPORTED claims: a claim's typed mismatches (token
+    level, each with the type of the verifier that found it; T48) when it has any, else
+    the whole claim with its predicted type."""
+    out: list[Span] = []
+    for c in record.claims:
+        if c.verdict is Verdict.SUPPORTED:
+            continue
+        if c.typed_spans:
+            out += [
+                (s.start, s.end) for s in c.typed_spans if span_type is None or s.type is span_type
+            ]
+        elif span_type is None or c.type is span_type:
+            out.append((c.start, c.end))
+    return out
 
 
 def gold_spans(record: Record, span_type: SpanType | None = None) -> list[Span]:

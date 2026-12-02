@@ -9,9 +9,9 @@ For each claim, over its scores against every retrieved passage:
 * else **UNSUPPORTED**; ``best_passage_id`` points at the closest (most entailing)
   passage, for reference.
 
-Thresholds come from config (tuned on VAL only, never test). The predicted error type of
-a non-supported claim is a simple M0 heuristic (:func:`guess_type`). The typed
-verifiers (C2) replace it in M1.
+Thresholds come from config (tuned on VAL only, never test). With the typed verifiers
+(C2, T48) a typed mismatch overrides entailment and names the error type; otherwise the
+error type of a non-supported claim is the M0 heuristic :func:`guess_type`.
 """
 
 from __future__ import annotations
@@ -20,7 +20,15 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from indichallu.data.schema import Claim, NLIScores, PassageScores, SpanType, Verdict
+from indichallu.data.schema import (
+    Claim,
+    NLIScores,
+    PassageScores,
+    SpanType,
+    TypedChecks,
+    TypedSpan,
+    Verdict,
+)
 from indichallu.text.numerals import to_ascii_digits
 
 HINDI_MONTHS = (
@@ -70,8 +78,24 @@ def guess_type(text: str) -> SpanType | None:
 
 
 def decide(
-    text: str, start: int, end: int, scores: Sequence[PassageScores], th: Thresholds
+    text: str,
+    start: int,
+    end: int,
+    scores: Sequence[PassageScores],
+    th: Thresholds,
+    typed_checks: TypedChecks | None = None,
+    typed_spans: Sequence[TypedSpan] = (),
 ) -> Claim:
+    """The claim's verdict from its NLI scores, fused with the typed verifiers (T48).
+
+    A typed mismatch (``typed_spans``: values the claim's best-matching evidence window
+    does not support) overrides NLI entailment: the claim is UNSUPPORTED, not SUPPORTED.
+    It does not turn CONTRADICTED into UNSUPPORTED. Whenever there is a typed mismatch the
+    claim's error type is the type of its first mismatch (the verifier that found it), and
+    the mismatches, not the whole claim, are its predicted spans (:mod:`eval.spans`).
+    The typed results do not depend on the thresholds, so :func:`tune.redecide` passes
+    them back in unchanged.
+    """
     if not scores:
         raise ValueError("a claim needs scores against at least one passage")
     by_entail = max(scores, key=lambda s: s.entail)
@@ -82,6 +106,14 @@ def decide(
         verdict, best = Verdict.CONTRADICTED, by_contra
     else:
         verdict, best = Verdict.UNSUPPORTED, by_entail
+    if typed_spans and verdict is Verdict.SUPPORTED:
+        verdict = Verdict.UNSUPPORTED  # best stays the most entailing passage
+    if verdict is Verdict.SUPPORTED:
+        error_type = None
+    elif typed_spans:
+        error_type = typed_spans[0].type
+    else:
+        error_type = guess_type(text)
     return Claim(
         text=text,
         start=start,
@@ -90,5 +122,7 @@ def decide(
         best_passage_id=best.passage_id,
         scores=NLIScores(entail=best.entail, neutral=best.neutral, contradict=best.contradict),
         passage_scores=list(scores),
-        type=None if verdict is Verdict.SUPPORTED else guess_type(text),
+        typed_checks=typed_checks or TypedChecks(),
+        typed_spans=list(typed_spans),
+        type=error_type,
     )

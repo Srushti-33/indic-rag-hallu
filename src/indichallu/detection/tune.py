@@ -46,7 +46,12 @@ def redecide(record: Record, th: Thresholds) -> Record:
     for c in record.claims:
         if not c.passage_scores:
             raise ValueError(f"{record.id}: claims need passage_scores to be re-decided")
-        claims.append(decide(c.text, c.start, c.end, c.passage_scores, th).model_dump())
+        # typed results are threshold-independent: carried over as they are (T48)
+        claims.append(
+            decide(
+                c.text, c.start, c.end, c.passage_scores, th, c.typed_checks, c.typed_spans
+            ).model_dump()
+        )
     return Record.model_validate({**record.model_dump(), "claims": claims})
 
 

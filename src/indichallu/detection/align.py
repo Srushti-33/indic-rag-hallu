@@ -203,7 +203,8 @@ class Aligner:
         self.nli, self.lang = nli, lang
         self.window_sentences, self.ascii_digits = window_sentences, ascii_digits
         self.window_stride = window_stride
-        self._windows: dict[str, list[str]] = {}
+        self._windows: dict[str, list[str]] = {}  # normalised, as the NLI model sees them
+        self._raw_windows: dict[str, list[str]] = {}  # original text, for the typed verifiers
         self._pair_cache: dict[tuple[str, str], np.ndarray] = {}  # identical pairs scored once
 
     def _norm(self, text: str) -> str:
@@ -211,12 +212,11 @@ class Aligner:
 
     def _passage_windows(self, passage: RetrievedPassage) -> list[str]:
         if passage.passage_id not in self._windows:
-            self._windows[passage.passage_id] = [
-                self._norm(w)
-                for w in premise_windows(
-                    passage.text, self.lang, self.window_sentences, self.window_stride
-                )
-            ]
+            raw = premise_windows(
+                passage.text, self.lang, self.window_sentences, self.window_stride
+            )
+            self._raw_windows[passage.passage_id] = raw
+            self._windows[passage.passage_id] = [self._norm(w) for w in raw]
         return self._windows[passage.passage_id]
 
     def _predict(self, pairs: list[tuple[str, str]]) -> np.ndarray:
@@ -230,17 +230,38 @@ class Aligner:
         self, claims: Sequence[str], passages: Sequence[RetrievedPassage]
     ) -> list[list[PassageScores]]:
         """For each claim, one PassageScores per passage (in the given passage order)."""
+        return self.score_with_windows(claims, passages)[0]
+
+    def score_with_windows(
+        self, claims: Sequence[str], passages: Sequence[RetrievedPassage]
+    ) -> tuple[list[list[PassageScores]], list[list[str]]]:
+        """:meth:`score`, plus for each claim and passage the original text of the window
+        whose probabilities the passage got (its most entailing window, first on ties), so
+        the typed verifiers check the same evidence NLI used (T48)."""
         hyps = [self._norm(c) for c in claims]
-        pairs, owners = [], []
+        pairs, owners, window_of = [], [], []
         for ci, h in enumerate(hyps):
             for pi, p in enumerate(passages):
-                for w in self._passage_windows(p):
+                for wi, w in enumerate(self._passage_windows(p)):
                     pairs.append((w, h))
                     owners.append((ci, pi))
+                    window_of.append(wi)
         probs = self._predict(pairs)
         index = {o: k for k, o in enumerate(dict.fromkeys(owners))}
         reduced = reduce_max_entail(probs, [index[o] for o in owners], len(index))
         best = {o: reduced[k] for o, k in index.items()}
+        best_window: dict[tuple[int, int], int] = {}
+        top: dict[tuple[int, int], float] = {}
+        for row, o, wi in zip(probs, owners, window_of, strict=True):
+            if o not in top or row[0] > top[o]:  # same rule as reduce_max_entail
+                top[o], best_window[o] = row[0], wi
+        windows = [
+            [
+                self._raw_windows[p.passage_id][best_window[(ci, pi)]]
+                for pi, p in enumerate(passages)
+            ]
+            for ci in range(len(claims))
+        ]
         out = []
         for ci in range(len(claims)):
             row = []
@@ -256,4 +277,4 @@ class Aligner:
                     )
                 )
             out.append(row)
-        return out
+        return out, windows

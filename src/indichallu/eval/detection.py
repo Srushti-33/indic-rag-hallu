@@ -61,7 +61,13 @@ def binary_metrics(
 
 
 def claim_score(claim: Claim) -> float:
-    """Continuous hallucination score of one claim (higher = more likely hallucinated)."""
+    """Continuous hallucination score of one claim (higher = more likely hallucinated).
+
+    A typed-verifier mismatch is a hard decision, not a probability: it scores 1.0, so a
+    claim that NLI entails but whose number or date the evidence does not have ranks with
+    the most likely hallucinations (T48)."""
+    if claim.typed_spans:
+        return 1.0
     if claim.scores is not None:
         return 1.0 - claim.scores.entail
     return 0.0 if claim.verdict is Verdict.SUPPORTED else 1.0
