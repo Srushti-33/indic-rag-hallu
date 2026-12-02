@@ -103,6 +103,10 @@ def test_summary_card_counts_verdicts_and_names_error_types():
     assert "All 1 claims are supported by the evidence" in render_summary(ok)
     refused = Record.model_validate({**rec().model_dump(), "claims": [], "refusal": True})
     assert "refusal" in render_summary(refused)
+    # Codex on #40: an answer with no claims (e.g. only punctuation) is not "all supported"
+    empty = Record.model_validate({**rec().model_dump(), "answer": "।", "claims": []})
+    html = render_summary(empty)
+    assert "No claims to check" in html and "supported by the evidence" not in html
 
 
 def test_passages_say_which_claims_use_them():

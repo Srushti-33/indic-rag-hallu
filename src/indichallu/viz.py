@@ -91,7 +91,8 @@ def render_answer(record: Record) -> str:
 
 
 def render_summary(record: Record) -> str:
-    """Response-level outcome: refusal, hallucination found, or every claim supported."""
+    """Response-level outcome: refusal, nothing to check, hallucination found, or every claim
+    supported."""
     n = {v: sum(c.verdict is v for c in record.claims) for v in Verdict}
     types = sorted(
         {s.type.value for c in record.claims for s in c.typed_spans}
@@ -99,6 +100,8 @@ def render_summary(record: Record) -> str:
     )
     if record.refusal:
         head, colour = "The answer declines to answer (refusal)", MUTED
+    elif not record.claims:  # nothing was checked: neither success nor failure (Codex on #40)
+        head, colour = "No claims to check in this answer", MUTED
     elif n[Verdict.UNSUPPORTED] or n[Verdict.CONTRADICTED]:
         bad = n[Verdict.UNSUPPORTED] + n[Verdict.CONTRADICTED]
         head = f"Hallucination found: {bad} of {len(record.claims)} claims not supported"
