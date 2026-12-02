@@ -77,6 +77,8 @@ class DateLexicon:
     century_words: frozenset[str] = frozenset()  # folded
     year_followers: frozenset[str] = frozenset()  # folded
     year_coordinators: frozenset[str] = frozenset()  # folded, e.g. और: the next number decides
+    genitives: frozenset[str] = frozenset()  # folded का/की/के: a cue only before a period word
+    period_words: frozenset[str] = frozenset()  # folded, e.g. बाद, दशक
     # folded follower -> folded words after it that make a count: से -> अधिक, के -> करीब
     comparatives: dict[str, frozenset[str]] = field(default_factory=dict)
     comparative_particles: frozenset[str] = frozenset()  # folded, e.g. भी
@@ -116,6 +118,8 @@ def date_lexicon(lang: str, root: str = str(DATES)) -> DateLexicon | None:
         century_words=frozenset(fold(w) for w in manual.get("century_words", [])),
         year_followers=frozenset(fold(w) for w in manual.get("year_followers", [])),
         year_coordinators=frozenset(fold(w) for w in manual.get("year_coordinators", [])),
+        genitives=frozenset(fold(w) for w in manual.get("genitives", [])),
+        period_words=frozenset(fold(w) for w in manual.get("period_words", [])),
         comparatives={
             fold(f): frozenset(fold(w) for w in words)
             for f, words in (comp.get("followers") or {}).items()
@@ -289,6 +293,10 @@ def extract_dates(text: str, lang: str) -> list[DateMention]:
         word = text[p : toks[ti].end]  # the next word, or the glued remainder
         if fold(word) in lex.year_followers:
             return not comparative_after(fold(word), ti + 1)
+        if fold(word) in lex.genitives:
+            # "1857 के बाद", "1990 के दशक" are years; "1500 की आबादी" is a count (Codex on #37)
+            nxt = ti + 1
+            return nxt < len(toks) and fold(toks[nxt].text) in lex.period_words
         if fold(word) in lex.year_coordinators:
             # "1947 और 1950 में": coordinated items share a kind, so the number after the
             # coordinator decides; "1500 और 3000 लोग" are counts (Codex on #37)

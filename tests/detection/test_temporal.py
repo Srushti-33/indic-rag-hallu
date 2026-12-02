@@ -27,7 +27,7 @@ def fields(text, lang="hi"):
         ("सितम्बर में", [("सितम्बर", {"month": 9})]),  # folds to CLDR's सितंबर
         ("फरवरी में", [("फरवरी", {"month": 2})]),  # folds to CLDR's फ़रवरी
         ("सन् 1947 में", [("1947", {"year": 1947})]),
-        ("1857 का विद्रोह", [("1857", {"year": 1857})]),  # plain four-digit year
+        ("1857 के बाद", [("1857", {"year": 1857})]),  # plain four-digit year
         ("300 ई.पू. में", [("300 ई.पू.", {"year": 300, "era": "bce"})]),
         ("३०५ ईसापूर्व", [("३०५ ईसापूर्व", {"year": 305, "era": "bce"})]),
         ("3000 ई. पूर्व", [("3000 ई. पूर्व", {"year": 3000, "era": "bce"})]),
@@ -77,7 +77,11 @@ def test_fields_and_original_offsets(text, expected):
         "1500 से ज्यादा",  # folds to ज़्यादा
         "1500 से भी कम लोग",  # a particle in between
         "1500 से कुछ ऊपर",
-        "1500 के करीब लोग",  # Codex on #37: के + approximator = "about 1500"
+        "1500 के करीब लोग",  # a genitive before no period word: "about 1500"
+        "1500 का आंकड़ा",  # Codex on #37: genitive count phrases
+        "1500 की आबादी",
+        "1857 का विद्रोह",  # an event noun: left to the numeric check
+        "1500 में से 10",  # out of 1500
         "1500 के लगभग",
         "1500 और 3000 लोग",  # Codex on #37: coordinated counts
         "1500 और लोग आए",  # और before a word is no cue
@@ -91,7 +95,8 @@ def test_non_dates(text):
     "text, years",
     [
         ("1857 में", [1857]),
-        ("1857 का विद्रोह", [1857]),
+        ("1990 के दशक में", [1990]),  # a genitive before a period word
+        ("1947 के दौरान", [1947]),
         ("1857में", [1857]),  # a follower glued to the number
         ("(1857)", [1857]),  # brackets around the number alone (Wikipedia style)
         ("(1067-1070)", [1067, 1070]),  # ... or around a range
