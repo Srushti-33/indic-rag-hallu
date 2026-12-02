@@ -14,7 +14,8 @@
    * ``in_sample``: tuned on all of val and applied to all of val (optimistic);
    * ``cross_validated``: k folds grouped by gold passage; each fold is decided with
      thresholds tuned on the other folds. This is the number to quote.
-5. Write ``results/runs/<run_id>/`` and the summary ``results/m1/val_<lang>.json``.
+5. Write ``results/runs/<run_id>/`` and the summary ``results/m1/val_<lang>.json``
+   (``val_<lang>_entity.json`` for ``--pilot entity``: IndicNER name swaps, T49, D-034).
 
 Synthetic data: injected errors in copied passage sentences (``data/synth/pilot.py``).
 """
@@ -32,9 +33,15 @@ from indichallu.data.download import load_pinned_dataset, verified_local_path
 from indichallu.data.loaders.indicqa import load_indicqa
 from indichallu.data.schema import Record, ResponseLabel, Split, TypedChecks, write_jsonl
 from indichallu.data.split import split_dataset
-from indichallu.data.synth.pilot import build_pilot
+from indichallu.data.synth.pilot import build_pilot, candidate_sentences, entity_injector
 from indichallu.detection.aggregate import Thresholds, decide
-from indichallu.detection.detector import Detector, b1_claims, load_detection_config, load_nli
+from indichallu.detection.detector import (
+    Detector,
+    b1_claims,
+    load_detection_config,
+    load_ner,
+    load_nli,
+)
 from indichallu.detection.tune import redecide, tune_thresholds
 from indichallu.eval.detection import response_level_metrics
 from indichallu.eval.fairness import by_language
@@ -49,6 +56,11 @@ from indichallu.runs import start_run
 EMBEDDING_CACHE = REPO_ROOT / "data" / "interim" / "embeddings"
 SUMMARY_DIR = REPO_ROOT / "results" / "m1"
 LABEL = "val — synthetic Hindi data (injected errors), M1 protocol (D-028, D-032)"
+LABELS = {
+    "typed": LABEL,
+    "entity": "val — synthetic Hindi entity/location errors (IndicNER swaps), M1 protocol "
+    "(D-028, D-032, D-034)",
+}
 
 
 def strip_typed(record: Record, th: Thresholds) -> Record:
@@ -154,6 +166,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--detection", default="m1")
     p.add_argument("--protocol", default="m1")
     p.add_argument("--folds", type=int, default=5)
+    p.add_argument(
+        "--pilot",
+        default="typed",
+        choices=sorted(LABELS),
+        help="typed: NUMERICAL/TEMPORAL injections (T50); entity: IndicNER name swaps (T49)",
+    )
     p.add_argument("--require-clean", action="store_true", help="refuse a dirty git tree")
     args = p.parse_args(argv)
     config = {"seed": args.seed, **{k: v for k, v in vars(args).items() if k != "seed"}}
@@ -161,6 +179,11 @@ def main(argv: list[str] | None = None) -> int:
     protocol = load_protocol(args.protocol)
     protocol.check_split(Split.VAL)
     det_cfg = load_detection_config(args.detection)
+    if args.pilot == "entity" and "entity" not in (det_cfg.get("typed") or {}).get("verifiers", ()):
+        p.error(
+            "--pilot entity needs a detection config with the entity verifier, "
+            f"not {args.detection}"
+        )
     if not (det_cfg.get("typed") or {}).get("verifiers"):
         p.error(f"--detection {args.detection} has no typed verifiers; ours + C2 needs them")
     plain_cfg = {k: v for k, v in det_cfg.items() if k != "typed"}
@@ -196,13 +219,28 @@ def main(argv: list[str] | None = None) -> int:
 
         # 2. the val pilot set, built from val questions alone
         top = {q.qa_id: h[: args.context_passages] for q, h in zip(questions, hits, strict=True)}
-        pilot, pilot_stats = build_pilot(ds, split, top, splits=(Split.VAL,), seed=args.seed)
+        ner = None
+        if args.pilot == "entity":  # one IndicNER model for the pilot and the detector
+            ner = load_ner(det_cfg)
+            run.add_model("ner", det_cfg["ner"]["model_id"], revision=det_cfg["ner"]["revision"])
+            sentences = candidate_sentences(ds, split, top, splits=(Split.VAL,))
+            pilot, pilot_stats = build_pilot(
+                ds,
+                split,
+                top,
+                splits=(Split.VAL,),
+                seed=args.seed,
+                injector=entity_injector(ner, sentences),
+                nothing_to_inject="nothing to inject (no name with a replacement)",
+            )
+        else:
+            pilot, pilot_stats = build_pilot(ds, split, top, splits=(Split.VAL,), seed=args.seed)
         assert all(r.split is Split.VAL for r in pilot)
         print("pilot set (val):", dict(pilot_stats), len(pilot), "records", flush=True)
 
         # 3. score once per claim function; "ours" reuses the C2 run's NLI scores
         nli = load_nli(det_cfg)
-        c2 = Detector.from_config(det_cfg, ds.lang, nli=nli, refusals=protocol.refusals)
+        c2 = Detector.from_config(det_cfg, ds.lang, nli=nli, refusals=protocol.refusals, ner=ner)
         scored_c2 = [c2.detect(r) for r in pilot]
         b1 = Detector.from_config(
             plain_cfg, ds.lang, nli=nli, claim_fn=b1_claims, refusals=protocol.refusals
@@ -238,7 +276,8 @@ def main(argv: list[str] | None = None) -> int:
             )
 
         summary = {
-            "label": LABEL,
+            "label": LABELS[args.pilot],
+            "pilot": args.pilot,
             "run_id": run.id,
             "git_commit": run.meta["git"]["commit"],
             "dirty": run.meta["git"]["dirty"],
@@ -264,7 +303,12 @@ def main(argv: list[str] | None = None) -> int:
         text = json.dumps(summary, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
         run.path("summary.json").write_text(text, "utf-8")
         SUMMARY_DIR.mkdir(parents=True, exist_ok=True)
-        (SUMMARY_DIR / f"val_{args.lang}.json").write_text(text, "utf-8")
+        name = (
+            f"val_{args.lang}.json"
+            if args.pilot == "typed"
+            else f"val_{args.lang}_{args.pilot}.json"
+        )
+        (SUMMARY_DIR / name).write_text(text, "utf-8")
     return 0
 
 

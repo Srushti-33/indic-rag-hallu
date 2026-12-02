@@ -1,0 +1,28 @@
+# M1 detector + the ENTITY/LOCATION check (T49, D-034): identical to m1.yaml except
+# typed.verifiers adds `entity` and the `ner` section names its model. Kept separate so
+# m1.yaml results stay comparable. Used by
+# `scripts/run_val_eval.py --detection m1_entity --pilot entity` (needs IndicNER access).
+nli:
+  model_id: MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7
+  revision: b5113eb38ab63efdd7f280f8c144ea8b13f978ce
+  licence: MIT
+  max_length: 512
+  batch_size: 16
+  device: auto                 # CUDA when available, else CPU (D-026); "cpu" forces the CPU
+  window_sentences: 3          # premise = up to 3 consecutive passage sentences
+  window_stride: 2             # windows start every 2 sentences (adjacent pairs still share one)
+normalize:                     # premise and hypothesis both go through this
+  ascii_digits: true
+thresholds:
+  entail: 0.5                  # claim SUPPORTED if max entailment over passages >= this
+  contradict: 0.5              # else CONTRADICTED if max contradiction >= this
+typed:
+  verifiers: [numeric, temporal, entity]   # detection/typed/
+  scope: all                   # evidence for the typed checks: every retrieved passage (D-033;
+                               # window and passage flagged faithful answers; window | passage | all)
+ner:                           # names in claims for the entity verifier (T49, D-034)
+  model_id: ai4bharat/IndicNER
+  revision: b56cb5e9bdf37cb0d653e658b3d4dbe563bebf34
+  licence: MIT                 # gated "auto": accept the terms on HF once
+  device: auto
+  batch_size: 16
