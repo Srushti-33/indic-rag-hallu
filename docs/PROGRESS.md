@@ -10,9 +10,16 @@ Dated log of what was done, what broke, and what's next. Newest first.
 - #36 merged (signs and grouped digits on numbers glued to a unit, -1,000kg).
 - #37 (T47) Codex follow-ups, each fixed with tests: a bare four-digit number is a year only with an explicit date cue (month name, era, year marker, brackets), after five rounds showed that every Hindi postposition after a number also follows counts; weekdays, year-first and month-first forms are bound into one date; a month-name case suffix must start a new syllable (मार्चिंग is not मार्च); centuries are pinned in both eras. Final val diagnostic: numeric or temporal 44/46 TEMPORAL and 28/36 NUMERICAL, 0/82 faithful; TEMPORAL alone 18/46 (bare years are the numeric check's).
 - **T48: typed verifiers fused with NLI (D-030).** `detection/typed/fuse.py` checks each claim's numbers and dates against its best-matching evidence window; a mismatch overrides entailment (SUPPORTED → UNSUPPORTED) and becomes a token-level predicted span typed by the verifier that found it. `configs/detection/m1.yaml` turns it on; m0 is unchanged. 13 tests (`tests/detection/test_fusion.py`), including the slide-17 example with the span on the age. Not measured yet: needs NLI scores (T50, GPU).
+- #37, #38 and #39 merged (T47, T48, T50 script + D-032).
+- **T50: M1 val results** (run `20261202-122851-m1-val-e13e3e5d`, commit 9bbb5c7, Kaggle T4, `results/m1/val_hi.json`; 164 val pilot records, 5-fold grouped CV per D-032, pooled = Hindi): B1 F1 0.667 (P 0.529, R 0.902, AUROC 0.609), span F1 0.025; ours F1 0.676 (P 0.545, R 0.890, AUROC 0.629), span F1 0.031; ours + C2 F1 0.814 (P 0.692, R 0.988, AUROC 0.775), span F1 0.402. Flagging every answer gives F1 0.667.
+- **Demo UI for M1** (`demo/app.py`, `src/indichallu/viz.py`): typed spans underlined and tagged inside their claim, a summary card, an HTML claims table with the number/date checks, evidence cards with the closest sentence per claim; four checked examples picked from the run above by a fixed rule (`scripts/make_demo_examples.py`, including a miss) and screenshots in `docs/figures/demo/` (`scripts/screenshot_demo.sh`).
+
+**Broke / learned**
+- On this pilot NLI alone is barely above flagging everything: at its tuned thresholds "ours" marks 61 of 82 faithful answers CONTRADICTED. The typed checks carry ours + C2.
+- All 36 faithful answers that ours + C2 flags are typed-check false alarms against the best-matching window: in 26 the most entailing passage is not the gold one, in 10 the value is in another window of the gold passage. The T46/T47 diagnostic, which checks against all evidence, flagged none. So `typed.scope: window` is too strict; the next step compares `passage` and `all` from the stored records (no new NLI run).
 
 **Next**
-- T50: val evaluation script for ours + C2 vs ours vs B1 under the m1 protocol, then the Kaggle GPU run.
+- Typed-check scope ablation (window / passage / all) on val from the stored run, as a dated decision that records what was seen first.
 - T49: ENTITY/LOCATION (needs IndicNER access).
 
 ## 2026-11-30

@@ -1,7 +1,16 @@
 """T38: demo rendering (pure HTML; no Gradio needed)."""
 
 from indichallu.data.schema import Record
-from indichallu.viz import render_answer, render_claims, render_passages
+from indichallu.viz import (
+    closest_sentence,
+    render_answer,
+    render_claims,
+    render_claims_table,
+    render_legend,
+    render_passages,
+    render_pipeline,
+    render_summary,
+)
 
 ANSWER = "यह योजना राज्य सरकार द्वारा चलाई जाती है और आवेदक की आयु 21 वर्ष होनी चाहिए।"
 C1, C2 = "योजना राज्य सरकार द्वारा चलाई जाती है", "आवेदक की आयु 21 वर्ष होनी चाहिए"
@@ -59,7 +68,72 @@ def test_answer_highlights_every_claim_and_keeps_the_rest():
 
 def test_claims_table_and_passages_are_escaped():
     rows = render_claims(rec())
-    assert rows[0] == [C1, "SUPPORTED", "—", "[1]", "0.79"]
-    assert rows[1] == [C2, "UNSUPPORTED", "NUMERICAL", "[2]", "—"]
+    assert rows[0] == [C1, "SUPPORTED", "—", "[1]", "0.79", "—", "—"]
+    assert rows[1] == [C2, "UNSUPPORTED", "NUMERICAL", "[2]", "—", "—", "—"]
     html = render_passages(rec())
     assert "&lt;b&gt;योजना&lt;/b&gt;" in html and "gold" in html
+
+
+def typed_rec():
+    """rec() with the age claim caught by the numeric verifier: the span is "21"."""
+    r = rec().model_dump()
+    s21 = ANSWER.index("21")
+    r["claims"][1].update(
+        typed_checks={"numeric": "mismatch"},
+        typed_spans=[{"start": s21, "end": s21 + 2, "type": "NUMERICAL", "verifier": "numeric"}],
+    )
+    return Record.model_validate(r)
+
+
+def test_a_typed_mismatch_is_marked_inside_its_claim():
+    html = render_answer(typed_rec())
+    assert html.count("<mark") == 2  # still one highlight per claim
+    assert ">21</span><sup" in html and "NUMERICAL</sup>" in html
+    assert "not in the evidence (numeric check)" in html
+    assert "आवेदक की आयु " in html and " वर्ष होनी चाहिए" in html  # the rest of the claim
+    assert render_claims(typed_rec())[1][5:] == ["mismatch", "—"]
+
+
+def test_summary_card_counts_verdicts_and_names_error_types():
+    html = render_summary(typed_rec())
+    assert "Hallucination found: 1 of 2 claims not supported" in html
+    assert "SUPPORTED: 1" in html and "UNSUPPORTED: 1" in html and "CONTRADICTED: 0" in html
+    assert "NUMERICAL" in html
+    ok = Record.model_validate({**rec().model_dump(), "claims": [rec().claims[0].model_dump()]})
+    assert "All 1 claims are supported by the evidence" in render_summary(ok)
+    refused = Record.model_validate({**rec().model_dump(), "claims": [], "refusal": True})
+    assert "refusal" in render_summary(refused)
+    # Codex on #40: an answer with no claims (e.g. only punctuation) is not "all supported"
+    empty = Record.model_validate({**rec().model_dump(), "answer": "।", "claims": []})
+    html = render_summary(empty)
+    assert "No claims to check" in html and "supported by the evidence" not in html
+
+
+def test_passages_say_which_claims_use_them():
+    html = render_passages(rec())
+    assert "evidence for claim 1" in html and "evidence for claim 2" in html
+    assert "retrieval score 0.800" in html
+
+
+def test_static_parts():
+    assert render_pipeline().count('1.4em">→</div>') == 4  # 5 stages, 4 arrows
+    assert "Check values" in render_pipeline()
+    assert all(v in render_legend() for v in ("SUPPORTED", "UNSUPPORTED", "CONTRADICTED"))
+
+
+def test_claims_table_html_colours_verdicts_and_flags_mismatches():
+    html = render_claims_table(typed_rec())
+    assert html.count("<tr>") == 3  # header + 2 claims
+    assert "mismatch" in html and "UNSUPPORTED" in html and "NUMERICAL" in html
+
+
+def test_closest_sentence_is_found_by_shared_words_and_shown_with_the_full_passage():
+    passage = "पहला वाक्य यहाँ है। उत्खनन 1815 ई. में हुआ। तीसरा वाक्य।"
+    span = closest_sentence(passage, "उत्खनन 1804 ई. में हुआ", "hi")
+    assert span is not None and passage[span[0] : span[1]].strip() == "उत्खनन 1815 ई. में हुआ।"
+    assert closest_sentence(passage, "कुछ और", "hi") is None
+    r = rec().model_dump()
+    r["retrieved"][0]["text"] = passage
+    r["claims"][0]["text"] = r["answer"][r["claims"][0]["start"] : r["claims"][0]["end"]]
+    html = render_passages(Record.model_validate(r))
+    assert "show full passage" in html and "claim 1" in html
