@@ -137,7 +137,9 @@ def evaluate(records: Sequence[Record], objective: str, k: int) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("--lang", default="hi")
+    # Phase A is Hindi only: the pilot's injector knows Hindi month names only (Codex on #39);
+    # other languages come with language-aware injection in Phase B (T54).
+    p.add_argument("--lang", default="hi", choices=["hi"])
     p.add_argument("--embedder", default="me5-small")
     p.add_argument("--k", type=int, default=10)
     p.add_argument("--context-passages", type=int, default=3)
@@ -180,6 +182,7 @@ def main(argv: list[str] | None = None) -> int:
         per_lang = retrieval_metrics(
             [Query(tuple(x.is_gold for x in h), n_relevant=1) for h in hits],
             ks=report_cutoffs(args.k),
+            corpus_size=len(ds.passages),  # k may exceed a small corpus (Codex on #39)
         )
         retrieval = {"per_language": {ds.lang: per_lang}, "pooled": per_lang}
         print("retrieval (val):", json.dumps(retrieval["pooled"]), flush=True)

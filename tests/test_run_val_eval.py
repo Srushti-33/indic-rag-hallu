@@ -126,3 +126,18 @@ def test_retrieval_cutoffs_never_exceed_the_retrieval_depth():
     assert rve.report_cutoffs(3) == (1, 3)
     assert rve.report_cutoffs(7) == (1, 3, 5, 7)
     assert rve.report_cutoffs(20) == (1, 3, 5, 10, 20)
+
+
+def test_retrieval_deeper_than_the_corpus_does_not_abort():
+    """Codex on #39: with --k above the corpus size the hit lists are shorter than k."""
+    from indichallu.eval.retrieval import Query, retrieval_metrics
+
+    hits = [Query((True, False, False), n_relevant=1), Query((False, True, False), n_relevant=1)]
+    out = retrieval_metrics(hits, ks=rve.report_cutoffs(20), corpus_size=3)
+    assert out["recall@1"] == 0.5 and out["recall@3"] == 1.0
+
+
+def test_only_hindi_until_injection_is_language_aware():
+    """Codex on #39: the pilot injector knows Hindi month names only (Phase B, T54)."""
+    with pytest.raises(SystemExit):
+        rve.main(["--lang", "bn"])
