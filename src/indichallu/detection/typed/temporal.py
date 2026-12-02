@@ -76,6 +76,9 @@ class DateLexicon:
     year_markers: frozenset[str] = frozenset()  # folded
     century_words: frozenset[str] = frozenset()  # folded
     year_followers: frozenset[str] = frozenset()  # folded
+    comparative_followers: frozenset[str] = frozenset()  # folded, e.g. से ("than")
+    comparatives: frozenset[str] = frozenset()  # folded, e.g. अधिक, कम
+    comparative_particles: frozenset[str] = frozenset()  # folded, e.g. भी
     ordinal_words: dict[str, int] | None = None  # nasal-free key -> n
     ordinal_suffixes: tuple[str, ...] = ()  # nasal-free, after a spelled cardinal
     digit_suffixes: tuple[str, ...] = ()  # nasal-free, after digits
@@ -101,6 +104,7 @@ def date_lexicon(lang: str, root: str = str(DATES)) -> DateLexicon | None:
         for form in raw["eras"][era] + manual.get("eras", {}).get(era, []):
             eras.append((_era_pattern(form), era))
     ordinals = raw.get("ordinals") or {}
+    comp = manual.get("comparatives") or {}
     return DateLexicon(
         months={fold(n): int(m) for m, names in raw["months"].items() for n in names},
         weekdays={
@@ -110,6 +114,9 @@ def date_lexicon(lang: str, root: str = str(DATES)) -> DateLexicon | None:
         year_markers=frozenset(fold(w) for w in manual.get("year_markers", [])),
         century_words=frozenset(fold(w) for w in manual.get("century_words", [])),
         year_followers=frozenset(fold(w) for w in manual.get("year_followers", [])),
+        comparative_followers=frozenset(fold(w) for w in comp.get("followers", [])),
+        comparatives=frozenset(fold(w) for w in comp.get("words", [])),
+        comparative_particles=frozenset(fold(w) for w in comp.get("particles", [])),
         ordinal_words={_nasal_free(w): n for w, n in ordinals.get("words", {}).items()},
         ordinal_suffixes=_longest_first(ordinals.get("suffixes", [])),
         digit_suffixes=_longest_first(ordinals.get("digit_suffixes", [])),
@@ -262,10 +269,20 @@ def extract_dates(text: str, lang: str) -> list[DateMention]:
             return True
         if lex is None or p == len(text) or not _is_word_char(text[p]):
             return False
-        word = text[p : toks[token_index(p)].end]  # the next word, or the glued remainder
+        ti = token_index(p)
+        word = text[p : toks[ti].end]  # the next word, or the glued remainder
         if fold(word) in lex.year_followers:
-            return True
+            return not comparative_after(fold(word), ti + 1)
         return p > end and _lookup(word, lex.months, lex.suffixing) is not None
+
+    def comparative_after(follower: str, ti: int) -> bool:
+        """ "1500 से अधिक लोग", "1500 से भी कम": a comparative after से makes a count (Codex
+        on #37); "1857 से पहले" and "1990 से 1995 तक" stay years."""
+        if lex is None or follower not in lex.comparative_followers:
+            return False
+        while ti < len(toks) and fold(toks[ti].text) in lex.comparative_particles:
+            ti += 1
+        return ti < len(toks) and fold(toks[ti].text) in lex.comparatives
 
     if lex is not None:
         units = {
