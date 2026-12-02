@@ -87,7 +87,7 @@ Every model and dataset this project plans to use. **Checked against the Hugging
 
 | HF ID | Revision | Licence | Gated | Params / download | 16 GB? | M0? | Notes |
 |---|---|---|---|---|---|---|---|
-| `ai4bharat/IndicNER` | `b56cb5e9bdf3` | MIT | **auto** | 0.67 GB | yes | **yes** (ENTITY/LOCATION injection) | Accept terms on HF first. |
+| `ai4bharat/IndicNER` | `b56cb5e9bdf3` | MIT | **auto** | 0.67 GB | yes | **yes** (ENTITY/LOCATION verifier and injection, T49, `configs/detection/m1_entity.yaml`) | Accept terms on HF first. |
 | `ai4bharat/indictrans2-indic-en-1B` | `ac3daf0ecd37` | MIT | **auto** | 1.02B | yes | M1 (B5, C4) | Translate-test baseline. |
 | `ai4bharat/indictrans2-en-indic-1B` | `89cd0007fd7b` | MIT | **auto** | 1.12B | yes | M1 (translated RAGTruth) | |
 | `ai4bharat/indictrans2-indic-en-dist-200M` | `d66a2122ad6d` | MIT | **auto** | 228M | yes (CPU ok) | dev | Distilled; for quick tests. |

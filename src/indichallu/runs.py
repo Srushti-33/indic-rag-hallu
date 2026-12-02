@@ -144,8 +144,34 @@ def _git(repo: Path, *args: str) -> str:
     ).stdout
 
 
+OUTPUT_PREFIXES = ("results/",)  # what runs write; changes there are not code changes
+
+
+def changed_paths(status_z: str) -> list[str]:
+    """Paths in ``git status --porcelain -z`` output. A rename or copy contributes both its
+    new path and its old path (the next field), so moving a source file into ``results/``
+    still counts as a change outside it (Codex on #44)."""
+    out, parts, i = [], status_z.split("\0"), 0
+    while i < len(parts):
+        entry = parts[i]
+        i += 1
+        if len(entry) < 4:
+            continue
+        out.append(entry[3:])
+        if entry[0] in "RC" and i < len(parts) and parts[i]:  # the next field: the old path
+            out.append(parts[i])
+            i += 1
+    return out
+
+
 def git_info(repo: str | Path = REPO_ROOT) -> dict[str, Any]:
-    """Commit, branch and dirty state of ``repo``. Raises if it is not a git checkout."""
+    """Commit, branch and dirty state of ``repo``. Raises if it is not a git checkout.
+
+    ``dirty`` means code, config or docs differ from the commit. Changed files under
+    ``results/`` are outputs that runs write (e.g. ``results/m1/val_hi.json``), so they are
+    listed in ``changed_outputs`` instead: one run in a session must not stop the next from
+    starting on a clean tree (Codex on #44).
+    """
     repo = Path(repo)
     try:
         commit = _git(repo, "rev-parse", "HEAD").strip()
@@ -154,8 +180,14 @@ def git_info(repo: str | Path = REPO_ROOT) -> dict[str, Any]:
     except subprocess.CalledProcessError as e:
         raise RuntimeError(f"{repo} is not a git repository with commits: {e.stderr}") from e
     branch = _git(repo, "rev-parse", "--abbrev-ref", "HEAD").strip()
-    status = _git(repo, "status", "--porcelain")
-    return {"commit": commit, "branch": branch, "dirty": bool(status.strip())}
+    paths = changed_paths(_git(repo, "status", "--porcelain", "-z", "--untracked-files=all"))
+    outputs = sorted(p for p in paths if p.startswith(OUTPUT_PREFIXES))
+    return {
+        "commit": commit,
+        "branch": branch,
+        "dirty": len(paths) > len(outputs),
+        "changed_outputs": outputs,
+    }
 
 
 def git_diff(repo: str | Path = REPO_ROOT) -> str:

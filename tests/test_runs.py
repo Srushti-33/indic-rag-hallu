@@ -13,7 +13,14 @@ import torch
 import yaml
 
 from indichallu import runs
-from indichallu.runs import apply_overrides, config_hash, git_info, set_seed, start_run
+from indichallu.runs import (
+    apply_overrides,
+    changed_paths,
+    config_hash,
+    git_info,
+    set_seed,
+    start_run,
+)
 
 CONFIG = {"seed": 13, "lang": "hi", "retrieval": {"k": 5, "embedder": "BAAI/bge-m3"}}
 
@@ -121,6 +128,33 @@ def test_git_info_reports_commit_and_dirty_state(repo):
     assert git_info(repo)["dirty"] is True
 
 
+def test_run_outputs_under_results_do_not_make_the_tree_dirty(repo):
+    """Codex on #44: a run that rewrites results/m1/val_hi.json must not stop the next run of
+    the same session from passing --require-clean; the outputs are still recorded."""
+    out = repo / "results" / "m1"
+    out.mkdir(parents=True)
+    (out / "val_hi.json").write_text("{}", encoding="utf-8")
+    info = git_info(repo)
+    assert info["dirty"] is False and info["changed_outputs"] == ["results/m1/val_hi.json"]
+    (repo / "a.txt").write_text("changed", encoding="utf-8")
+    assert git_info(repo)["dirty"] is True
+
+
+def test_changed_paths_reads_porcelain_z_with_renames():
+    nul = chr(0)
+    status = nul.join([" M a.txt", "R  new.txt", "old.txt", "?? results/x.json", ""])
+    assert changed_paths(status) == ["a.txt", "new.txt", "old.txt", "results/x.json"]
+
+
+def test_moving_a_tracked_file_into_results_is_still_dirty(repo):
+    """Codex on #44: a staged rename of a.txt into results/ removes a tracked file outside
+    results/, so the tree is dirty even though the new path is an output."""
+    (repo / "results").mkdir()
+    repo.git("mv", "a.txt", "results/a.txt")
+    info = git_info(repo)
+    assert info["dirty"] is True and "results/a.txt" in info["changed_outputs"]
+
+
 def test_git_info_fails_outside_a_repo(tmp_path):
     with pytest.raises(RuntimeError):
         git_info(tmp_path)
@@ -148,6 +182,7 @@ def test_run_folder_records_everything(repo, tmp_path):
         "commit": repo.git("rev-parse", "HEAD"),
         "branch": "main",
         "dirty": False,
+        "changed_outputs": [],
     }
     assert meta["models"]["generator"] == {
         "id": "qwen3:4b",
