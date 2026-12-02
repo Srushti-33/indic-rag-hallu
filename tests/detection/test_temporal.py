@@ -352,3 +352,19 @@ def test_a_year_before_a_month_is_one_date():
 )
 def test_a_year_supports_its_century_in_either_era(claim, evidence, result):
     assert check_dates(claim, [evidence], "hi").result == result
+
+
+def test_month_first_dates_read_the_day_and_the_year():
+    """Codex on #37: in "আগস্ট ১৫, ১৯৪৭" 15 is the day, not the year."""
+    assert fields("আগস্ট ১৫, ১৯৪৭ তারিখে", "bn") == [
+        ("আগস্ট ১৫, ১৯৪৭", {"month": 8, "day": 15, "year": 1947})
+    ]
+    assert check_dates("আগস্ট ১৫, ১৯৪৭", ["১৫ আগস্ট ১৯৪৭ তারিখে"], "bn").result == "match"
+    assert fields("अगस्त 15, 1947 को", "hi") == [
+        ("अगस्त 15, 1947", {"month": 8, "day": 15, "year": 1947})
+    ]
+    assert fields("मई 15 को", "hi") == [("मई 15", {"month": 5, "day": 15})]
+    assert fields("मई 1857 में", "hi") == [("मई 1857", {"month": 5, "year": 1857})]
+    assert fields("मार्च 30 ई.पू. में", "hi") == [  # an era makes a small number a year
+        ("मार्च 30 ई.पू.", {"month": 3, "year": 30, "era": "bce"})
+    ]

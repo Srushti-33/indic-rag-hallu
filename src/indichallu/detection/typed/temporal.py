@@ -336,6 +336,20 @@ def extract_dates(text: str, lang: str) -> list[DateMention]:
                     out.append(_mention(text, fields))
                     continue
                 j = ti + 1
+                if all(f.name != "day" for f in fields):
+                    # month first: "আগস্ট ১৫, ১৯৪৭", "अगस्त 15, 1947": 1-31 right after the
+                    # month is the day, unless an era makes it a year (Codex on #37)
+                    ni = number_starting(j)
+                    if (
+                        ni is not None
+                        and ni not in used
+                        and (d := _int(nums[ni]))
+                        and d <= 31
+                        and _era_at(text, nums[ni].end, lex) is None
+                    ):
+                        fields.append(DateField("day", d, nums[ni].start, nums[ni].end))
+                        used.add(ni)
+                        j = token_index(nums[ni].end - 1) + 1
                 if j < len(toks) and toks[j].text == ",":
                     j += 1
                 if j < len(toks) and fold(toks[j].text) in lex.year_markers:
