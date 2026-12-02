@@ -33,6 +33,7 @@ from indichallu.data.loaders.indicqa import load_indicqa
 from indichallu.data.schema import Record
 from indichallu.detection.aggregate import Thresholds
 from indichallu.detection.detector import Detector, load_detection_config
+from indichallu.eval.protocol import load_protocol
 from indichallu.generation.generate import Generator, load_generator_config
 from indichallu.generation.prompts import build_prompt
 from indichallu.retrieval.embed import REPO_ROOT, Embedder, load_embedder_config
@@ -49,6 +50,7 @@ from indichallu.viz import (
 LANG = "hi"
 EMBEDDER = os.environ.get("DEMO_EMBEDDER", "me5-small")
 DETECTION = "m1"
+PROTOCOL = "m1"  # refusals are their own outcome (D-029), as in the evaluation
 VAL_SUMMARY = REPO_ROOT / "results" / "m1" / f"val_{LANG}.json"
 EXAMPLES = Path(__file__).resolve().parent / "examples.json"
 
@@ -80,8 +82,20 @@ def pipeline():
         [p.passage_id for p in ds.passages],
         [p.text for p in ds.passages],
     )
-    detector = Detector.from_config(load_detection_config(DETECTION), LANG, thresholds=thresholds())
-    return retriever, detector
+    return retriever, make_detector()
+
+
+def make_detector(nli=None) -> Detector:
+    """The M1 detector as evaluated: m1.yaml, val-tuned thresholds and the M1 protocol's
+    refusal mode, so an answer that declines to answer is shown as a refusal, not scored as
+    claims (Codex on #40). ``nli`` is for tests; by default the configured model loads."""
+    return Detector.from_config(
+        load_detection_config(DETECTION),
+        LANG,
+        nli=nli,
+        thresholds=thresholds(),
+        refusals=load_protocol(PROTOCOL).refusals,
+    )
 
 
 def show(record: Record):
