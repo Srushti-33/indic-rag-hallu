@@ -78,6 +78,7 @@ def test_replace_block_and_check(tmp_path, monkeypatch):
     monkeypatch.setattr(mt, "SUMMARY", s)
     monkeypatch.setattr(mt, "README", r)
     monkeypatch.setattr(mt, "DATASET_CARD", card)
+    monkeypatch.setattr(mt, "M1_VAL", tmp_path / "no-m1.json")  # M0-only document
     assert mt.main(["--check"]) == 1  # stale
     assert mt.main([]) == 0
     assert mt.main(["--check"]) == 0
@@ -93,3 +94,69 @@ def test_committed_readme_matches_committed_summary():
 def test_pilot_set_block_lists_every_count():
     md = mt.render_pilot_set(summary())
     assert "**10 val / 12 test**" in md and "| injected NUMERICAL | 7 |" in md
+
+
+def m1_summary():
+    def system(f1):
+        cv = {
+            "response": {
+                "pooled": {
+                    "f1": f1,
+                    "precision": 0.8,
+                    "recall": 0.9,
+                    "balanced_accuracy": 0.7,
+                    "auroc": 0.75,
+                }
+            },
+            "spans": {"pooled": {"span_f1": 0.4, "token_iou": 0.3, "exact_f1": 0.2}},
+            "spans_by_type": {"NUMERICAL": {"span_f1": 0.5}, "TEMPORAL": {"span_f1": None}},
+        }
+        return {"cross_validated": cv, "in_sample": cv}
+
+    return {
+        "run_id": "r-m1",
+        "git_commit": "abcdef1234",
+        "label": "val — synthetic",
+        "embedder": {"name": "me5-small", "model_id": "e5"},
+        "nli": {"model_id": "nli", "device": "cuda"},
+        "typed": {"verifiers": ["numeric", "temporal"], "scope": "all"},
+        "pilot_records": 10,
+        "retrieval_val": {"pooled": {"n_queries": 20, "recall@1": 0.5, "mrr": 0.6}},
+        "flag_everything": {"pooled": {"f1": 0.667, "positives": 5, "n": 10}},
+        "detection_val": {"ours_c2": system(0.9), "ours": system(0.6)},
+    }
+
+
+def test_m1_block_comes_from_the_val_summary_and_the_scope_ablation():
+    scope = {
+        "run_id": "r-scope",
+        "source_run": "r-m1",
+        "chosen": "all",
+        "scopes": {
+            s: {
+                "cross_validated": {
+                    "response": {"pooled": {"f1": f1}},
+                    "spans": {"pooled": {"span_f1": None}},
+                },
+                "faithful_with_typed_mismatch": n,
+            }
+            for s, f1, n in (("all", 0.93, 0), ("passage", 0.85, 26), ("window", 0.81, 36))
+        },
+    }
+    block = mt.render_m1(m1_summary(), scope)
+    assert "run `r-m1`, commit `abcdef1`" in block and "run `r-scope`" in block
+    assert "against `all` evidence" in block and "Val pilot set: 10 records" in block
+    assert (
+        "| Ours + C2 (claims → NLI + typed number/date checks) | 0.800 | 0.900 | 0.900 |" in block
+    )
+    assert "B1 sentence-level NLI" not in block  # only systems present in the summary
+    assert "response F1 0.667 (5 of 10 records hallucinated)" in block
+    assert "| TEMPORAL | — | — |" in block and "| Recall@3" in block and "| — |" in block
+    rows = [ln for ln in block.splitlines() if ln.startswith("| `")]
+    assert [r.split("`")[1] for r in rows if r.split("`")[1] in ("window", "passage", "all")] == [
+        "window",
+        "passage",
+        "all",
+    ]
+    assert "**`all`**" in block
+    assert "Typed-check scope" not in mt.render_m1(m1_summary(), None)
