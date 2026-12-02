@@ -7,8 +7,9 @@ see). A date mention has some of these fields, each with its offsets in the orig
 * ``day`` (1-31) and ``month`` (1-12): "10 मई, 1857", "24 जनवरी सन 1950", "15/08/1947",
   "1947-08-15" (numeric dates are read day-first, the Indian convention, or ISO);
 * ``year``, from context: a number after a month name or a year marker (सन् 1947), a number
-  followed by an era (300 ई.पू.), or a plain four-digit number 1000-2099 followed by a year
-  follower (1857 में), punctuation or the end of the text, but not by a noun (1500 लोग);
+  followed by an era (300 ई.पू.), or a plain four-digit number 1000-2099 with a date cue: a
+  year follower (1857 में) or a month name after it, or brackets around it ((1857),
+  (1067-1070)); a noun, a comma or a sentence end is no cue (1500 लोग, कुल संख्या 1500।);
 * ``era`` (``bce`` / ``ce``), only when written; a year without one is compatible with either;
 * ``century``: an ordinal before a century word, "17वीं सदी", "१७ वीं सदी", "अठारहवीं सदी";
 * ``weekday`` (0 = Sunday), part of the date next to it when one is: "सोमवार, 10 मई 2020".
@@ -47,6 +48,8 @@ WEEKDAYS = ("sun", "mon", "tue", "wed", "thu", "fri", "sat")
 _ERA_SEPARATORS = r"[\s.॰\-]"
 _NUMERIC_DMY = re.compile(r"(?<![\d.,/-])(\d{1,2})([/.-])(\d{1,2})\2(\d{4})(?![\d])")
 _NUMERIC_ISO = re.compile(r"(?<![\d.,/-])(\d{4})-(\d{1,2})-(\d{1,2})(?![\d])")
+_RANGE_AFTER = re.compile(r"\s*[-–—]\s*\d{4}(?![\d,.])")  # "1067-1070": the partner after
+_RANGE_BEFORE = re.compile(r"(?<![\d,.])\d{4}\s*[-–—]\s*$")  # ... and the one before
 
 
 def _nasal_free(word: str) -> str:
@@ -238,21 +241,31 @@ def extract_dates(text: str, lang: str) -> list[DateMention]:
         return starts_at.get(toks[ti].start) if 0 <= ti < len(toks) else None
 
     def year_context(n: NumberMention) -> bool:
-        """Does a date cue follow a plain four-digit number? Punctuation or the end of the
-        text ("1857,", "(1067-1070)"), a year follower ("1857 में", or glued "1857में") or a
-        month name (Malayalam writes "1947 ഒക്ടോബർ"); a noun does not ("1500 लोग" is a count,
-        Codex on #37)."""
-        p = n.end
+        """Is a plain four-digit number a year? Only with a date cue (Codex on #37): a year
+        follower after it ("1857 में", glued "1857में"), a month name after it (Malayalam
+        writes "1947 ഒക്ടോബർ"), or brackets around it alone ("(1857)"). A range is one unit,
+        judged by what surrounds the whole range: "(1067-1070)" and "1990-1995 में" are years,
+        "1400-1500 लोग" is a count. A noun ("1500 लोग"), a comma or a sentence end ("कुल
+        संख्या 1500।") is no cue: counts end clauses as often as years do."""
+        start, end = n.start, n.end
+        if m := _RANGE_AFTER.match(ascii_text, end):
+            end = m.end()
+        if m := _RANGE_BEFORE.search(ascii_text, 0, start):
+            start = m.start()
+        p = end
         while p < len(text) and text[p].isspace():
             p += 1
-        if p == len(text) or not _is_word_char(text[p]):
+        b = start
+        while b > 0 and text[b - 1].isspace():
+            b -= 1
+        if b > 0 and text[b - 1] == "(" and p < len(text) and text[p] == ")":
             return True
-        if lex is None:
+        if lex is None or p == len(text) or not _is_word_char(text[p]):
             return False
         word = text[p : toks[token_index(p)].end]  # the next word, or the glued remainder
         if fold(word) in lex.year_followers:
             return True
-        return p > n.end and _lookup(word, lex.months, lex.suffixing) is not None  # 1947 ഒക്ടോബർ
+        return p > end and _lookup(word, lex.months, lex.suffixing) is not None
 
     if lex is not None:
         units = {

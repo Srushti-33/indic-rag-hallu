@@ -68,6 +68,11 @@ def test_fields_and_original_offsets(text, expected):
         "1500 लोग आए",  # Codex on #37: a count, not the year 1500
         "1500 वर्ग मीटर",
         "1500kg",  # a glued unit is not a year follower
+        "कुल संख्या 1500।",  # Codex on #37: a sentence end is no year cue
+        "संख्या 1500, जो",  # nor is a comma
+        "वर्ष 1947",  # nor the end of the text
+        "1400-1500 लोग",  # a range of counts: judged by what follows the whole range
+        "(1500 लोग)",  # brackets count only around the number alone
     ],
 )
 def test_non_dates(text):
@@ -80,13 +85,14 @@ def test_non_dates(text):
         ("1857 में", [1857]),
         ("1857 का विद्रोह", [1857]),
         ("1857में", [1857]),  # a follower glued to the number
-        ("(1067-1070)", [1067, 1070]),  # punctuation
-        ("यह 1947।", [1947]),
-        ("वर्ष 1947", [1947]),  # end of text
+        ("(1857)", [1857]),  # brackets around the number alone (Wikipedia style)
+        ("(1067-1070)", [1067, 1070]),  # ... or around a range
+        ("( 1869 – 1948 )", [1869, 1948]),
+        ("1990-1995 में", [1990, 1995]),  # a range takes the cue after the whole range
         ("1500 लोग और 1947 में", [1947]),
     ],
 )
-def test_a_plain_four_digit_year_needs_a_date_cue_after_it(text, years):
+def test_a_plain_four_digit_year_needs_a_date_cue(text, years):
     assert [f["year"] for _, f in fields(text)] == years
 
 
@@ -143,12 +149,13 @@ def test_a_count_is_not_a_temporal_mismatch():
     assert check_dates("1500 में", ["1400 में"], "hi").result == "mismatch"
 
 
-def test_without_year_followers_only_punctuation_counts():
-    """Bengali has no year_followers yet (Phase B): a plain number before a word is not a
-    year, but one before punctuation or a month name is."""
+def test_without_year_followers_only_months_and_brackets_count():
+    """Bengali has no year_followers yet (Phase B): a plain number is a year only before a
+    month name or inside brackets."""
     assert fields("১৫০০ জন", "bn") == []
+    assert fields("১৯৪৭, ১৯৫০।", "bn") == []
     assert fields("১৯৪৭ আগস্ট", "bn")[0] == ("১৯৪৭", {"year": 1947})
-    assert [f["year"] for _, f in fields("১৯৪৭, ১৯৫০।", "bn")] == [1947, 1950]
+    assert [f["year"] for _, f in fields("(১৯৪৭-১৯৫০)", "bn")] == [1947, 1950]
 
 
 def test_other_languages_use_their_cldr_names():
@@ -194,9 +201,9 @@ def test_month_and_year_must_come_from_the_same_evidence_date():
     [
         ("अगस्त 1947", ["15 अगस्त 1947 को"], "match"),  # less specific claim: supported
         ("15 अगस्त 1947", ["अगस्त 1947 में"], "mismatch"),  # the day is not in the evidence
-        ("1947", ["15/08/1947"], "match"),
+        ("1947 में", ["15/08/1947"], "match"),
         ("20वीं सदी", ["1947 में"], "match"),  # a year supports its century
-        ("1947", ["20वीं सदी में"], "mismatch"),  # a century does not support a year
+        ("1947 में", ["20वीं सदी में"], "mismatch"),  # a century does not support a year
         ("300 में", ["300 ईसा पूर्व"], None),  # three digits, no era: not a date
         ("1500 ई.", ["1500 में"], "match"),  # an unwritten era counts as CE
         ("1500 ई.पू.", ["1500 में"], "mismatch"),
@@ -244,7 +251,7 @@ def test_hindi_ordinals_and_manual_forms():
 
 def test_languages_without_a_lexicon_still_read_numeric_dates():
     assert date_lexicon("xx") is None
-    assert fields("15/08/1947 और 1857", "xx") == [
+    assert fields("15/08/1947 और (1857)", "xx") == [  # no lexicon: brackets are the cue
         ("15/08/1947", {"day": 15, "month": 8, "year": 1947}),
         ("1857", {"year": 1857}),
     ]
