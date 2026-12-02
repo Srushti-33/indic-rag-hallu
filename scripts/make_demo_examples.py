@@ -53,7 +53,8 @@ def caught_by(verifier: str, entail_threshold: float) -> Callable[[Record], dict
                         "label": f"Changed {'date' if verifier == 'temporal' else 'number'} "
                         "caught by the typed check",
                         "note": (
-                            f"Injected {gold[0].type.value} error. NLI alone entails the claim "
+                            f"Injected error (the injector labels it {gold[0].type.value}). "
+                            "NLI alone entails the claim "
                             f"(entailment {c.scores.entail:.2f}, at or above the "
                             f"{entail_threshold:.2f} threshold), but “{value}” is not in the "
                             f"best-matching evidence, so the claim is {c.verdict.value} and the "
@@ -87,7 +88,8 @@ def missed(r: Record) -> dict | None:
         return {
             "label": "A miss (limitation)",
             "note": (
-                f"Injected {g.type.value} error “{r.answer[g.start : g.end]}”, but every claim "
+                f"Injected error “{r.answer[g.start : g.end]}” (labelled {g.type.value}), "
+                "but every claim "
                 "comes out SUPPORTED: the changed value also occurs in the evidence, is not a "
                 "number or date the typed checks read, or lies outside the claims. Shown to "
                 "keep the demo honest."
