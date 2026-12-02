@@ -156,12 +156,24 @@ def _mention(text: str, fields: list[DateField], end: int | None = None) -> Date
 
 
 def _lookup(word: str, names: dict[str, int], suffixing: bool) -> int | None:
+    """The month or weekday a word names, if any.
+
+    With ``suffixing``, a name of four or more characters may carry a case suffix in the
+    same word: "जानेवारीत", "मार्चमध्ये", Tamil "ஆகஸ்ட்டில்". The suffix must start a new
+    syllable, i.e. not with a combining mark (vowel sign, virama, nukta, anusvara): in
+    "मार्चिंग" (marching) the vowel sign ि changes the name's last syllable, so it is
+    another word, not मार्च + suffix (Codex on #37).
+    """
     key = fold(word)
     if key in names:
         return names[key]
-    if suffixing:  # "जानेवारीत": a long-enough name followed by a case suffix
+    if suffixing:
         for name, value in sorted(names.items(), key=lambda kv: -len(kv[0])):
-            if len(name) >= 4 and key.startswith(name):
+            if (
+                len(name) >= 4
+                and key.startswith(name)
+                and unicodedata.category(key[len(name)])[0] != "M"
+            ):
                 return value
     return None
 

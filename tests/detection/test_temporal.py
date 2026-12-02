@@ -175,6 +175,12 @@ def test_other_languages_use_their_cldr_names():
         ("१५ ऑगस्ट १९४७", {"day": 15, "month": 8, "year": 1947}),
         ("जानेवारीत", {"month": 1}),
     ]
+    assert fields("मार्चमध्ये", "mr") == [("मार्चमध्ये", {"month": 3})]
+    assert fields("ஜனவரியில்", "ta") == [("ஜனவரியில்", {"month": 1})]  # in January
+    # Codex on #37: a suffix starts a new syllable; a vowel sign or virama after the name
+    # makes another word ("मार्चिंग" = marching), not the month + a case suffix
+    assert fields("मार्चिंग बँड", "mr") == []
+    assert check_dates("मार्चिंग बँड वाजला", ["एप्रिलमध्ये बँड वाजला"], "mr").result is None
     assert fields("கி.மு. 300", "ta") == []  # era before the year: not read (yet)
     assert fields("300 கி.மு.", "ta") == [("300 கி.மு.", {"year": 300, "era": "bce"})]
 
