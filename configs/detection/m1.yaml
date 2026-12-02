@@ -1,0 +1,22 @@
+# M1 detector = the M0 detector (m0.yaml, D-024) + the typed verifiers fused with NLI
+# (contribution C2, T48, DECISIONS D-030). NLI settings are identical to m0.yaml, so "ours"
+# vs "ours + C2" differ only in the typed fusion. Thresholds here are starting values;
+# reported results use values tuned on the VAL split only.
+nli:
+  model_id: MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7
+  revision: b5113eb38ab63efdd7f280f8c144ea8b13f978ce
+  licence: MIT
+  max_length: 512
+  batch_size: 16
+  device: auto                 # CUDA when available, else CPU (D-026); "cpu" forces the CPU
+  window_sentences: 3          # premise = up to 3 consecutive passage sentences
+  window_stride: 2             # windows start every 2 sentences (adjacent pairs still share one)
+normalize:                     # premise and hypothesis both go through this
+  ascii_digits: true
+thresholds:
+  entail: 0.5                  # claim SUPPORTED if max entailment over passages >= this
+  contradict: 0.5              # else CONTRADICTED if max contradiction >= this
+typed:
+  verifiers: [numeric, temporal]   # detection/typed/; entity follows with T49
+  scope: window                # evidence for the typed checks: the most entailing window of
+                               # the most entailing passage (window | passage | all)

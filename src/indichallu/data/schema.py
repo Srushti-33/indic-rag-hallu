@@ -150,6 +150,14 @@ class TypedChecks(_Strict):
     entity: TypedCheckResult = None
 
 
+class TypedSpan(Span):
+    """A value in a claim that a typed verifier (C2) found unsupported by the claim's
+    best-matching evidence: a token-level predicted span in answer offsets (T48, D-030)."""
+
+    type: SpanType
+    verifier: Literal["numeric", "temporal", "entity"]
+
+
 class Claim(Span):
     """A predicted atomic claim with its verdict and evidence attribution."""
 
@@ -161,6 +169,9 @@ class Claim(Span):
     # (checked against `retrieved` in Record).
     passage_scores: list[PassageScores] = Field(default_factory=list)
     typed_checks: TypedChecks = Field(default_factory=TypedChecks)
+    # Mismatches from the typed verifiers; when present they are the claim's predicted
+    # hallucinated spans instead of the whole claim (T48).
+    typed_spans: list[TypedSpan] = Field(default_factory=list)
     type: SpanType | None = None
 
     @model_validator(mode="after")
@@ -172,6 +183,13 @@ class Claim(Span):
         ids = [p.passage_id for p in self.passage_scores]
         if len(ids) != len(set(ids)):
             raise ValueError("passage_scores has duplicate passage_ids")
+        if self.typed_spans and self.verdict is Verdict.SUPPORTED:
+            raise ValueError("a claim with a typed mismatch cannot be SUPPORTED")
+        for s in self.typed_spans:
+            if not self.start <= s.start < s.end <= self.end:
+                raise ValueError(f"typed span [{s.start},{s.end}) is outside its claim")
+            if getattr(self.typed_checks, s.verifier) != "mismatch":
+                raise ValueError(f"a {s.verifier} typed span needs typed_checks.{s.verifier}")
         return self
 
 

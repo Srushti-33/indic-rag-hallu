@@ -1,7 +1,10 @@
 """The detector (ours) and baseline B1, on records (deck slides 16-17; CLAUDE.md §4.2).
 
 * :class:`Detector` = decompose (clause-level claims) -> align (every claim vs every
-  retrieved passage) -> aggregate (three verdicts with evidence attribution).
+  retrieved passage) -> aggregate (three verdicts with evidence attribution). With
+  ``typed`` verifiers (``configs/detection/m1.yaml``; C2, T48) each claim's numbers and
+  dates are also checked against its best-matching evidence window, and a mismatch
+  overrides entailment with a token-level span (:mod:`detection.typed.fuse`).
 * Baseline **B1** = the same NLI model and thresholds, but sentence-level claims with no
   decomposition: :func:`b1_claims`. Comparing them isolates what decomposition adds.
 
@@ -11,20 +14,22 @@ The evidence is only the record's ``retrieved`` passages, never anything else
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import yaml
 
-from indichallu.data.schema import Record
+from indichallu.data.schema import PassageScores, Record
 from indichallu.detection.aggregate import Thresholds, decide
 from indichallu.detection.align import Aligner, HFNLIModel, NLIModel
 from indichallu.detection.decompose import TRAILING, decompose
 from indichallu.detection.refusal import inside, refusal_sentences
+from indichallu.detection.typed.fuse import check_claim
 from indichallu.text.sentseg import Segment, sentences
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DETECTION_CONFIGS = REPO_ROOT / "configs" / "detection"
+TYPED_SCOPES = ("window", "passage", "all")
 
 ClaimFn = Callable[[str, str], list[Segment]]
 
@@ -67,12 +72,17 @@ class Detector:
         ascii_digits: bool = True,
         window_stride: int = 1,
         refusals: str = "claims",
+        typed: Sequence[str] = (),
+        typed_scope: str = "window",
     ):
         if refusals not in ("claims", "separate"):
             raise ValueError(f"refusals must be 'claims' or 'separate', got {refusals!r}")
+        if typed_scope not in TYPED_SCOPES:
+            raise ValueError(f"typed_scope must be one of {TYPED_SCOPES}, got {typed_scope!r}")
         self.aligner = Aligner(nli, lang, window_sentences, ascii_digits, window_stride)
         self.lang, self.thresholds, self.claim_fn = lang, thresholds, claim_fn
         self.refusals = refusals  # from the evaluation protocol (D-028, D-029)
+        self.typed, self.typed_scope = tuple(typed), typed_scope  # C2 fusion (T48, D-030)
 
     @classmethod
     def from_config(
@@ -93,7 +103,23 @@ class Detector:
             cfg.get("normalize", {}).get("ascii_digits", True),
             cfg["nli"].get("window_stride", 1),
             refusals,
+            (cfg.get("typed") or {}).get("verifiers", ()),
+            (cfg.get("typed") or {}).get("scope", "window"),
         )
+
+    def _typed_evidence(
+        self, record: Record, row: Sequence[PassageScores], windows: Sequence[str]
+    ) -> list[str]:
+        """What the typed verifiers check a claim against (``typed.scope``): the most
+        entailing window of the most entailing passage (``window``, D-030), that whole
+        passage (``passage``) or every retrieved passage (``all``). Ties go to the first,
+        as in :func:`aggregate.decide`."""
+        if self.typed_scope == "all":
+            return [p.text for p in record.retrieved]
+        best = max(range(len(row)), key=lambda i: row[i].entail)
+        if self.typed_scope == "passage":
+            return [record.retrieved[best].text]
+        return [windows[best]]
 
     def detect(self, record: Record) -> Record:
         """A copy of ``record`` with ``claims`` filled in (labels untouched).
@@ -112,11 +138,16 @@ class Detector:
             refusal = bool(ref) and not segs
             if refusal:
                 return Record.model_validate({**record.model_dump(), "claims": [], "refusal": True})
-        matrix = self.aligner.score([s.text for s in segs], record.retrieved)
-        claims = [
-            decide(s.text, s.start, s.end, row, self.thresholds)
-            for s, row in zip(segs, matrix, strict=True)
-        ]
+        matrix, windows = self.aligner.score_with_windows([s.text for s in segs], record.retrieved)
+        claims = []
+        for s, row, wins in zip(segs, matrix, windows, strict=True):
+            checks, spans = None, ()
+            if self.typed:
+                typed = check_claim(
+                    s.text, s.start, self._typed_evidence(record, row, wins), self.lang, self.typed
+                )
+                checks, spans = typed.checks, typed.spans
+            claims.append(decide(s.text, s.start, s.end, row, self.thresholds, checks, spans))
         return Record.model_validate(
             {**record.model_dump(), "claims": [c.model_dump() for c in claims], "refusal": refusal}
         )
