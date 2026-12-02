@@ -143,7 +143,16 @@ def test_run_outputs_under_results_do_not_make_the_tree_dirty(repo):
 def test_changed_paths_reads_porcelain_z_with_renames():
     nul = chr(0)
     status = nul.join([" M a.txt", "R  new.txt", "old.txt", "?? results/x.json", ""])
-    assert changed_paths(status) == ["a.txt", "new.txt", "results/x.json"]
+    assert changed_paths(status) == ["a.txt", "new.txt", "old.txt", "results/x.json"]
+
+
+def test_moving_a_tracked_file_into_results_is_still_dirty(repo):
+    """Codex on #44: a staged rename of a.txt into results/ removes a tracked file outside
+    results/, so the tree is dirty even though the new path is an output."""
+    (repo / "results").mkdir()
+    repo.git("mv", "a.txt", "results/a.txt")
+    info = git_info(repo)
+    assert info["dirty"] is True and "results/a.txt" in info["changed_outputs"]
 
 
 def test_git_info_fails_outside_a_repo(tmp_path):

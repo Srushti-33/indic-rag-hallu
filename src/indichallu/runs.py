@@ -148,7 +148,9 @@ OUTPUT_PREFIXES = ("results/",)  # what runs write; changes there are not code c
 
 
 def changed_paths(status_z: str) -> list[str]:
-    """Paths in ``git status --porcelain -z`` output (a rename's old path is skipped)."""
+    """Paths in ``git status --porcelain -z`` output. A rename or copy contributes both its
+    new path and its old path (the next field), so moving a source file into ``results/``
+    still counts as a change outside it (Codex on #44)."""
     out, parts, i = [], status_z.split("\0"), 0
     while i < len(parts):
         entry = parts[i]
@@ -156,7 +158,8 @@ def changed_paths(status_z: str) -> list[str]:
         if len(entry) < 4:
             continue
         out.append(entry[3:])
-        if entry[0] in "RC":  # renamed / copied: the next field is the old path
+        if entry[0] in "RC" and i < len(parts) and parts[i]:  # the next field: the old path
+            out.append(parts[i])
             i += 1
     return out
 
