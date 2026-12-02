@@ -141,6 +141,12 @@ def metrics(decided: Sequence[Record]) -> dict:
     }
 
 
+def untyped(m: dict) -> dict:
+    """Metrics of a detector that predicts untyped spans (B2): span scores per error type are
+    undefined, so only ALL is kept and tables show — for the types (D-035, Codex on #45)."""
+    return {**m, "spans_by_type": {"ALL": m["spans_by_type"]["ALL"]}}
+
+
 def evaluate(records: Sequence[Record], objective: str, k: int) -> dict:
     """In-sample and cross-validated metrics of one system on val (D-032)."""
     scored = answered(records)
@@ -293,7 +299,10 @@ def main(argv: list[str] | None = None) -> int:
             decided = [b2_detect(r, b2, b2_cfg.get("threshold", 0.5)) for r in pilot]
             write_jsonl(decided, run.path("b2_lettucedetect.val.zero_shot.jsonl"))
             results["b2_lettucedetect"] = {
-                "zero_shot": {"threshold": b2_cfg.get("threshold", 0.5), **metrics(decided)},
+                "zero_shot": {
+                    "threshold": b2_cfg.get("threshold", 0.5),
+                    **untyped(metrics(decided)),
+                },
             }
             zs = results["b2_lettucedetect"]["zero_shot"]
             print(
