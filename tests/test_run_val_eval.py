@@ -149,3 +149,14 @@ def test_refusal_metrics_only_when_the_protocol_scores_refusals():
     assert rve.refusal_summary(c2, "separate")["n"] == 4
     plain = Detector(EntailAll(), "hi", Thresholds(0.5, 0.5), refusals="claims")
     assert rve.refusal_summary([plain.detect(r) for r in pilot(4)], "claims") is None
+
+
+def test_untyped_systems_keep_only_the_all_span_row():
+    """Codex on #45: B2 predicts no types, so its per-type span F1 is undefined, not 0."""
+    m = {
+        "response": {},
+        "spans": {},
+        "spans_by_type": {"ALL": {"span_f1": 0.3}, "NUMERICAL": {"span_f1": 0.0}},
+    }
+    assert rve.untyped(m)["spans_by_type"] == {"ALL": {"span_f1": 0.3}}
+    assert rve.untyped(m)["response"] == {}

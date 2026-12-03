@@ -58,7 +58,7 @@ Retrieval: `intfloat/multilingual-e5-small` over the Hindi IndicQA corpus (val q
 |---|---:|---:|---:|---:|---:|---:|
 | `me5-small` | 0.535 | 0.706 | 0.748 | 0.826 | 0.680 | 0.633 |
 
-| Detection (val, 5-fold CV) | Precision | Recall | Response F1 | Balanced acc. | AUROC | Span F1 | Token IoU | Exact-span F1 |
+| Detection (val; 5-fold CV unless zero-shot) | Precision | Recall | Response F1 | Balanced acc. | AUROC | Span F1 | Token IoU | Exact-span F1 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Ours + C2 (claims → NLI + typed number/date checks) | 0.692 | 0.988 | 0.814 | 0.774 | 0.775 | 0.402 | 0.285 | 0.408 |
 | Ours (claims → NLI) | 0.545 | 0.890 | 0.676 | 0.573 | 0.629 | 0.031 | 0.023 | 0.000 |
@@ -66,7 +66,7 @@ Retrieval: `intfloat/multilingual-e5-small` over the Hindi IndicQA corpus (val q
 
 Reference: flagging every answer as hallucinated gives response F1 0.667 (82 of 164 records hallucinated).
 
-| Span F1 by error type (val, 5-fold CV) | Ours + C2 (claims → NLI + typed number/date checks) | Ours (claims → NLI) | B1 sentence-level NLI |
+| Span F1 by error type (val; 5-fold CV unless zero-shot) | Ours + C2 (claims → NLI + typed number/date checks) | Ours (claims → NLI) | B1 sentence-level NLI |
 |---|---:|---:|---:|
 | NUMERICAL | 0.188 | 0.024 | 0.018 |
 | TEMPORAL | 0.202 | 0.030 | 0.023 |

@@ -33,6 +33,7 @@ M1_SYSTEMS = {
     "ours_c2": "Ours + C2 (claims → NLI + typed number/date checks)",
     "ours": "Ours (claims → NLI)",
     "b1_sentence_nli": "B1 sentence-level NLI",
+    "b2_lettucedetect": "B2 LettuceDetect v2 mmBERT (zero-shot)",
 }
 
 
@@ -109,6 +110,12 @@ def render(summary: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _block(system: dict) -> dict:
+    """A system's reported metrics: 5-fold CV (D-032), or zero-shot for a baseline that is
+    not tuned on our data (B2, D-035)."""
+    return system.get("cross_validated") or system["zero_shot"]
+
+
 def render_m1(val: dict, scope: dict | None) -> str:
     """The M1 val block: retrieval, detection with 5-fold grouped CV thresholds (D-032),
     span F1 by type, and the typed-check scope ablation (D-033) when it exists."""
@@ -134,14 +141,15 @@ def render_m1(val: dict, scope: dict | None) -> str:
         f"{f(ret.get('recall@5'))} | {f(ret.get('recall@10'))} | {f(ret.get('ndcg@10'))} | "
         f"{f(ret.get('mrr'))} |",
         "",
-        "| Detection (val, 5-fold CV) | Precision | Recall | Response F1 | Balanced acc. | AUROC "
+        "| Detection (val; 5-fold CV unless zero-shot) | Precision | Recall | Response F1 "
+        "| Balanced acc. | AUROC "
         "| Span F1 | Token IoU | Exact-span F1 |",
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for key, label in M1_SYSTEMS.items():
         if key not in det:
             continue
-        cv = det[key]["cross_validated"]
+        cv = _block(det[key])
         r, sp = cv["response"]["pooled"], cv["spans"]["pooled"]
         lines.append(
             f"| {label} | {f(r.get('precision'))} | {f(r.get('recall'))} | {f(r.get('f1'))} | "
@@ -154,14 +162,14 @@ def render_m1(val: dict, scope: dict | None) -> str:
         f"Reference: flagging every answer as hallucinated gives response F1 {f(fe.get('f1'))} "
         f"({fe.get('positives', '—')} of {fe.get('n', '—')} records hallucinated).",
         "",
-        "| Span F1 by error type (val, 5-fold CV) | "
+        "| Span F1 by error type (val; 5-fold CV unless zero-shot) | "
         + " | ".join(M1_SYSTEMS[k] for k in M1_SYSTEMS if k in det)
         + " |",
         "|---|" + "---:|" * sum(k in det for k in M1_SYSTEMS),
     ]
     for t in ("NUMERICAL", "TEMPORAL", "ENTITY", "LOCATION"):
         cells = [
-            f(det[k]["cross_validated"]["spans_by_type"].get(t, {}).get("span_f1"))
+            f(_block(det[k])["spans_by_type"].get(t, {}).get("span_f1"))
             for k in M1_SYSTEMS
             if k in det
         ]

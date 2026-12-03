@@ -35,6 +35,7 @@ from indichallu.data.schema import Record, ResponseLabel, Split, TypedChecks, wr
 from indichallu.data.split import split_dataset
 from indichallu.data.synth.pilot import build_pilot, candidate_sentences, entity_injector
 from indichallu.detection.aggregate import Thresholds, decide
+from indichallu.detection.baselines.lettuce import LettuceModel, b2_detect
 from indichallu.detection.detector import (
     Detector,
     b1_claims,
@@ -140,6 +141,12 @@ def metrics(decided: Sequence[Record]) -> dict:
     }
 
 
+def untyped(m: dict) -> dict:
+    """Metrics of a detector that predicts untyped spans (B2): span scores per error type are
+    undefined, so only ALL is kept and tables show — for the types (D-035, Codex on #45)."""
+    return {**m, "spans_by_type": {"ALL": m["spans_by_type"]["ALL"]}}
+
+
 def evaluate(records: Sequence[Record], objective: str, k: int) -> dict:
     """In-sample and cross-validated metrics of one system on val (D-032)."""
     scored = answered(records)
@@ -173,6 +180,11 @@ def main(argv: list[str] | None = None) -> int:
         help="typed: NUMERICAL/TEMPORAL injections (T50); entity: IndicNER name swaps (T49)",
     )
     p.add_argument("--require-clean", action="store_true", help="refuse a dirty git tree")
+    p.add_argument(
+        "--b2",
+        default=None,
+        help="also run baseline B2 zero-shot with configs/detection/<name>.yaml (T57, D-035)",
+    )
     args = p.parse_args(argv)
     config = {"seed": args.seed, **{k: v for k, v in vars(args).items() if k != "seed"}}
 
@@ -272,6 +284,34 @@ def main(argv: list[str] | None = None) -> int:
                 cv["response"]["pooled"]["auroc"],
                 "span F1",
                 cv["spans"]["pooled"]["span_f1"],
+                flush=True,
+            )
+
+        if args.b2:  # baseline B2: zero-shot, its own decision rule, no tuning (D-035)
+            b2_cfg = load_detection_config(args.b2)["b2"]
+            run.add_model("b2", b2_cfg["model_id"], revision=b2_cfg["revision"])
+            b2 = LettuceModel(
+                b2_cfg["model_id"],
+                b2_cfg["revision"],
+                device=b2_cfg.get("device"),
+                max_length=b2_cfg.get("max_length", 4096),
+            )
+            decided = [b2_detect(r, b2, b2_cfg.get("threshold", 0.5)) for r in pilot]
+            write_jsonl(decided, run.path("b2_lettucedetect.val.zero_shot.jsonl"))
+            results["b2_lettucedetect"] = {
+                "zero_shot": {
+                    "threshold": b2_cfg.get("threshold", 0.5),
+                    **untyped(metrics(decided)),
+                },
+            }
+            zs = results["b2_lettucedetect"]["zero_shot"]
+            print(
+                "b2_lettucedetect zero-shot | response F1",
+                zs["response"]["pooled"]["f1"],
+                "AUROC",
+                zs["response"]["pooled"]["auroc"],
+                "span F1",
+                zs["spans"]["pooled"]["span_f1"],
                 flush=True,
             )
 

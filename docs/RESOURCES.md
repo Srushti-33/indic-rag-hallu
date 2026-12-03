@@ -80,7 +80,7 @@ Every model and dataset this project plans to use. **Checked against the Hugging
 
 | HF ID | Revision | Licence | Gated | Params | 16 GB? | M0? | Notes |
 |---|---|---|---|---|---|---|---|
-| `KRLabsOrg/lettucedect-v2-mmbert-base` | `e4b105921ef7` | Apache-2.0 | no | 308M | yes | M1 (B2) | Card cites arXiv 2607.00895 (GroundLM 2026 @ EMNLP 2026). That matches the ID given in CLAUDE.md §4.1. Card says it is multilingual via PsiloQA (14 langs). |
+| `KRLabsOrg/lettucedect-v2-mmbert-base` | `e4b105921ef7` | Apache-2.0 | no | 308M | yes | M1 (B2, `configs/detection/b2_lettuce.yaml`, D-035) | Card cites arXiv 2607.00895 (GroundLM 2026 @ EMNLP 2026). That matches the ID given in CLAUDE.md §4.1. Card says it is multilingual via PsiloQA (14 langs). |
 | `KRLabsOrg/lettucedect-v2-qwen-2b` | `1833c76f4408` | Apache-2.0 | no | 2.27B | yes | M1 (optional B2b) | Larger LettuceDetect v2 variant. |
 
 ### 2.5 Indic tooling models
@@ -102,7 +102,7 @@ Every model and dataset this project plans to use. **Checked against the Hugging
 | `llama-index-core` *or* `langchain-core` | MIT | to check at T01 | Thin orchestration only (deck commitment) |
 | `scikit-learn`, `matplotlib`, `jupyter`, `pydantic`, `pyyaml`, `pytest`, `gradio` | BSD/MIT/Apache | to check at T01 | Metrics, plots, schema, tests, demo |
 | `lm-polygraph` | to check | M1 | Baseline B4 |
-| `lettucedetect` | to check | M1 | Baseline B2 runner |
+| `lettucedetect` | not used: B2 runs with plain transformers (D-035) | M1 | — |
 | Unicode CLDR release-49, `common/rbnf/hi.xml` (data, not a package) | Unicode-DFS-2016 | 2026-11-30 | Hindi number words for the NUMERICAL verifier (`configs/numbers/hi.yaml`, SHA-256 `0e36dbbb…` recorded there; D-030) |
 | Unicode CLDR release-49, `common/main/{hi,bn,ta,te,mr,kn,ml,gu,pa}.xml` (data, not a package) | Unicode-3.0 | 2026-11-30 | Month, weekday and era names for the TEMPORAL verifier (`configs/dates/<lang>.yaml`, SHA-256 and SPDX licence recorded there; D-030). Hindi ordinals come from `rbnf/hi.xml` (row above) |
 
