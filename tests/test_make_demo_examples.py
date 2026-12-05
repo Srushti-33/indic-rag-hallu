@@ -128,6 +128,8 @@ def test_one_example_of_each_kind_in_id_order():
     ]
     assert "Changed date" in out[0]["label"] and "“1804”" in out[0]["note"]
     assert "entailment 0.90" in out[0]["note"]
+    assert "any retrieved passage" in out[0]["note"]  # the default scope, "all" (D-033)
+    assert "best-matching" not in out[0]["note"]
     assert "Changed number" in out[1]["label"] and out[3]["label"] == "A miss (limitation)"
     for e in out:  # every example is a valid record again
         Record.model_validate(e["record"])
@@ -137,3 +139,24 @@ def test_kinds_without_a_record_are_skipped():
     same = "उत्खनन 1815 ई. में हुआ"
     out = mde.pick([rec(1, same, [claim(same, "SUPPORTED", 0.95)])], 0.5)
     assert [e["label"] for e in out] == ["Faithful answer: every claim supported"]
+
+
+def test_note_names_the_typed_scope_of_the_run():
+    year = "उत्खनन 1804 ई. में हुआ"
+    y = {"start": year.index("1804"), "end": year.index("1804") + 4}
+    r = rec(
+        5,
+        year,
+        [
+            claim(
+                year,
+                "UNSUPPORTED",
+                0.9,
+                [{**y, "type": "TEMPORAL", "verifier": "temporal"}],
+                {"temporal": "mismatch"},
+            )
+        ],
+        {**y, "type": "TEMPORAL"},
+    )
+    note = mde.pick([r], 0.5, scope="window")[0]["note"]
+    assert "the claim's best-matching evidence window" in note
