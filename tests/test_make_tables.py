@@ -79,6 +79,7 @@ def test_replace_block_and_check(tmp_path, monkeypatch):
     monkeypatch.setattr(mt, "README", r)
     monkeypatch.setattr(mt, "DATASET_CARD", card)
     monkeypatch.setattr(mt, "M1_VAL", tmp_path / "no-m1.json")  # M0-only document
+    monkeypatch.setattr(mt, "M1_ENTITY", tmp_path / "no-entity.json")
     assert mt.main(["--check"]) == 1  # stale
     assert mt.main([]) == 0
     assert mt.main(["--check"]) == 0
@@ -171,3 +172,22 @@ def test_m1_headings_name_both_protocols():
     assert "| Detection (val; 5-fold CV unless zero-shot) |" in block
     assert "| Span F1 by error type (val; 5-fold CV unless zero-shot) |" in block
     assert "B2 LettuceDetect v2 mmBERT (zero-shot)" in block
+
+
+def test_m1_entity_block_names_the_entity_pilot_and_the_name_check():
+    s = m1_summary()
+    s["run_id"], s["label"] = "r-ent", "val — synthetic Hindi entity/location errors"
+    s["typed"] = {"verifiers": ["numeric", "temporal", "entity"], "scope": "all"}
+    s["pilot_set"] = {"injected ENTITY": 3, "injected LOCATION": 2, "used (val)": 5}
+    s["detection_val"]["ours_c2"]["cross_validated"]["spans_by_type"] = {
+        "ENTITY": {"span_f1": 0.95},
+        "LOCATION": {"span_f1": 0.9},
+    }
+    block = mt.render_m1_entity(s)
+    assert "`results/m1/val_hi_entity.json` (run `r-ent`, commit `abcdef1`)" in block
+    assert "(injected: ENTITY 3, LOCATION 2)" in block
+    assert "numeric, temporal, entity against `all` evidence" in block
+    assert "| Ours + C2 (claims → NLI + typed number/date/name checks) | 0.800 |" in block
+    assert "| ENTITY | 0.950 | — |" in block and "| LOCATION | 0.900 | — |" in block
+    assert "NUMERICAL" not in block  # only the types this pilot injects
+    assert "Retrieval" not in block  # retrieval is the same run as the main M1 block
