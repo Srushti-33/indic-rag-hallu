@@ -280,7 +280,7 @@ STAGES = (
     ("Retrieve", "top-3 passages · multilingual-E5 + FAISS"),
     ("Decompose", "answer → atomic claims, with character offsets"),
     ("Align", "every claim × every passage · multilingual NLI"),
-    ("Check values", "numbers & dates vs the best-matching evidence"),
+    ("Check values", "numbers & dates vs the retrieved evidence"),
     ("Decide", "SUPPORTED / UNSUPPORTED / CONTRADICTED + spans"),
 )
 

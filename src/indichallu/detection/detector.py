@@ -3,8 +3,9 @@
 * :class:`Detector` = decompose (clause-level claims) -> align (every claim vs every
   retrieved passage) -> aggregate (three verdicts with evidence attribution). With
   ``typed`` verifiers (``configs/detection/m1.yaml``; C2, T48) each claim's numbers and
-  dates are also checked against its best-matching evidence window, and a mismatch
-  overrides entailment with a token-level span (:mod:`detection.typed.fuse`).
+  dates are also checked against its evidence (``typed.scope``: the best-matching
+  window, that passage, or all retrieved passages; D-033), and a mismatch overrides
+  entailment with a token-level span (:mod:`detection.typed.fuse`).
 * Baseline **B1** = the same NLI model and thresholds, but sentence-level claims with no
   decomposition: :func:`b1_claims`. Comparing them isolates what decomposition adds.
 

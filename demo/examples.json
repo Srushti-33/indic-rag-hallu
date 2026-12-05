@@ -7,13 +7,14 @@
    "contradict": 0.05,
    "entail": 0.1
   },
+  "typed_scope": "all",
   "label": "val — synthetic Hindi data (injected errors), M1 protocol (D-028, D-032)",
   "rule": "first record by id of each kind (scripts/make_demo_examples.py)"
  },
  "examples": [
   {
    "label": "Changed date caught by the typed check",
-   "note": "Injected error (the injector labels it TEMPORAL). NLI alone entails the claim (entailment 0.36, at or above the 0.10 threshold), but “नवंबर” is not in the best-matching evidence, so the claim is UNSUPPORTED and the span is that value.",
+   "note": "Injected error (the injector labels it TEMPORAL). NLI alone entails the claim (entailment 0.36, at or above the 0.10 threshold), but the date check finds no date in any retrieved passage that agrees with “नवंबर”, so the claim is UNSUPPORTED and the span is that value.",
    "record": {
     "id": "hi-q000013-h",
     "lang": "hi",
@@ -110,7 +111,7 @@
   },
   {
    "label": "Changed number caught by the typed check",
-   "note": "Injected error (the injector labels it TEMPORAL). NLI alone entails the claim (entailment 0.15, at or above the 0.10 threshold), but “988” is not in the best-matching evidence, so the claim is UNSUPPORTED and the span is that value.",
+   "note": "Injected error (the injector labels it TEMPORAL). NLI alone entails the claim (entailment 0.15, at or above the 0.10 threshold), but the number check finds no number in any retrieved passage that agrees with “988”, so the claim is UNSUPPORTED and the span is that value.",
    "record": {
     "id": "hi-q000002-h",
     "lang": "hi",

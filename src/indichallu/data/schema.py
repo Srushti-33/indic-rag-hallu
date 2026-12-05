@@ -152,7 +152,8 @@ class TypedChecks(_Strict):
 
 class TypedSpan(Span):
     """A value in a claim that a typed verifier (C2) found unsupported by the claim's
-    best-matching evidence: a token-level predicted span in answer offsets (T48, D-030)."""
+    evidence (per ``typed.scope``, D-033): a token-level predicted span in answer offsets
+    (T48, D-030)."""
 
     type: SpanType
     verifier: Literal["numeric", "temporal", "entity"]

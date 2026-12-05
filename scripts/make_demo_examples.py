@@ -29,15 +29,23 @@ from indichallu.data.schema import Record, ResponseLabel, Verdict, read_jsonl
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "demo" / "examples.json"
+# the evidence a typed check compares against, per ``typed.scope`` (D-030, D-033)
+SCOPE_TEXT = {
+    "window": "the claim's best-matching evidence window",
+    "passage": "the claim's best-matching passage",
+    "all": "any retrieved passage",
+}
 
 
 def _overlaps(a_start: int, a_end: int, b_start: int, b_end: int) -> bool:
     return a_start < b_end and b_start < a_end
 
 
-def caught_by(verifier: str, entail_threshold: float) -> Callable[[Record], dict | None]:
+def caught_by(
+    verifier: str, entail_threshold: float, scope: str = "all"
+) -> Callable[[Record], dict | None]:
     """A record whose injected span a ``verifier`` mismatch covers, in a claim that NLI alone
-    would have called SUPPORTED."""
+    would have called SUPPORTED. ``scope`` is the run's ``typed.scope``, named in the note."""
 
     def match(r: Record) -> dict | None:
         if r.labels is None or r.labels.response is not ResponseLabel.HALLUCINATED:
@@ -49,16 +57,16 @@ def caught_by(verifier: str, entail_threshold: float) -> Callable[[Record], dict
                 gold = [g for g in r.labels.spans if _overlaps(s.start, s.end, g.start, g.end)]
                 if s.verifier == verifier and gold:
                     value = r.answer[s.start : s.end]
+                    kind = "date" if verifier == "temporal" else "number"
                     return {
-                        "label": f"Changed {'date' if verifier == 'temporal' else 'number'} "
-                        "caught by the typed check",
+                        "label": f"Changed {kind} caught by the typed check",
                         "note": (
                             f"Injected error (the injector labels it {gold[0].type.value}). "
                             "NLI alone entails the claim "
                             f"(entailment {c.scores.entail:.2f}, at or above the "
-                            f"{entail_threshold:.2f} threshold), but “{value}” is not in the "
-                            f"best-matching evidence, so the claim is {c.verdict.value} and the "
-                            "span is that value."
+                            f"{entail_threshold:.2f} threshold), but the {kind} check finds "
+                            f"no {kind} in {SCOPE_TEXT[scope]} that agrees with “{value}”, so "
+                            f"the claim is {c.verdict.value} and the span is that value."
                         ),
                     }
         return None
@@ -98,10 +106,10 @@ def missed(r: Record) -> dict | None:
     return None
 
 
-def pick(records: Sequence[Record], entail_threshold: float) -> list[dict]:
+def pick(records: Sequence[Record], entail_threshold: float, scope: str = "all") -> list[dict]:
     kinds = [
-        caught_by("temporal", entail_threshold),
-        caught_by("numeric", entail_threshold),
+        caught_by("temporal", entail_threshold, scope),
+        caught_by("numeric", entail_threshold, scope),
         faithful_supported,
         missed,
     ]
@@ -124,13 +132,16 @@ def main(argv: list[str] | None = None) -> int:
     summary = json.loads((args.run / "summary.json").read_text("utf-8"))
     th = summary["detection_val"][args.system]["in_sample"]["thresholds"]
     records = list(read_jsonl(args.run / f"{args.system}.val.in_sample.jsonl"))
-    examples = pick(records, th["entail"])
+    # runs before D-033 have no recorded scope: they used the then-default window
+    scope = summary.get("typed", {}).get("scope", "window")
+    examples = pick(records, th["entail"], scope)
     doc = {
         "source": {
             "run_id": summary["run_id"],
             "git_commit": summary["git_commit"],
             "system": args.system,
             "thresholds": th,
+            "typed_scope": scope,
             "label": summary["label"],
             "rule": "first record by id of each kind (scripts/make_demo_examples.py)",
         },

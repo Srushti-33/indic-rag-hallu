@@ -88,7 +88,7 @@ def decide(
 ) -> Claim:
     """The claim's verdict from its NLI scores, fused with the typed verifiers (T48).
 
-    A typed mismatch (``typed_spans``: values the claim's best-matching evidence window
+    A typed mismatch (``typed_spans``: values the claim's evidence, per ``typed.scope``,
     does not support) overrides NLI entailment: the claim is UNSUPPORTED, not SUPPORTED.
     It does not turn CONTRADICTED into UNSUPPORTED. Whenever there is a typed mismatch the
     claim's error type is the type of its first mismatch (the verifier that found it), and
