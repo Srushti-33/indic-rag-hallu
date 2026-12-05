@@ -220,3 +220,40 @@ def test_injection_keeps_short_names_that_differ_in_their_vowels():
     names = ListNER({"राम": "PER"}).predict(["राम आए"])[0]
     out = inject_entity("राम आए", random.Random(0), names, pool, ["राम आए थे"])
     assert out is not None and out.replacement == "रोम" and out.type is SpanType.ENTITY
+
+
+def test_sub_word_pieces_become_whole_names():
+    """The first entity-pilot run: IndicNER's simple aggregation returned pieces such as स and
+    शील कोइरा for सुशील कोइराला, and a piece never matches a whole evidence word."""
+    text = "सुशील कोइराला ने माता जी से कहा"
+    i = text.index("शील")
+    found = [
+        {"entity_group": "PER", "start": 0, "end": 1},  # स
+        {"entity_group": "PER", "start": i, "end": i + 9},  # शील कोइरा
+        {"entity_group": "LOC", "start": text.index("माता"), "end": text.index("माता") + 2},  # मा
+    ]
+    spans = to_spans(text, found)
+    assert [(s.text, s.label) for s in spans] == [("सुशील कोइराला", "PER"), ("माता", "LOC")]
+    for s in spans:
+        assert text[s.start : s.end] == s.text
+    # a faithful sentence names nothing the evidence lacks once the names are whole words
+    assert check_entities(text, [text], names=spans).result == "match"
+
+
+def test_adjacent_names_merge_only_with_the_same_label_and_a_plain_gap():
+    text = "राम मोहन और पटना"
+    found = [
+        {"entity_group": "PER", "start": 0, "end": 3},
+        {"entity_group": "PER", "start": 4, "end": 9},
+        {"entity_group": "LOC", "start": text.index("पटना"), "end": len(text)},
+    ]
+    assert [(s.text, s.label) for s in to_spans(text, found)] == [
+        ("राम मोहन", "PER"),
+        ("पटना", "LOC"),
+    ]
+    # different labels side by side stay apart
+    found = [
+        {"entity_group": "PER", "start": 0, "end": 3},
+        {"entity_group": "LOC", "start": 4, "end": 9},
+    ]
+    assert [s.label for s in to_spans(text, found)] == ["PER", "LOC"]

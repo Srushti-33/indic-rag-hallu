@@ -119,22 +119,51 @@ def hf_token_classifier(model_id: str, revision: str, device: str):
     )
 
 
+def _word_char(ch: str) -> bool:
+    return ch.isalnum() or unicodedata.category(ch)[0] == "M"  # vowel signs, virama, nukta
+
+
 def to_spans(text: str, found: Sequence[dict]) -> list[NERSpan]:
-    """Pipeline output -> spans on ``text``; whitespace at the edges is trimmed and labels
-    other than PER/LOC/ORG are dropped."""
-    spans = []
+    """Pipeline output -> name spans on ``text``, on word boundaries.
+
+    The ``simple`` aggregation returns sub-word pieces when a word's tokens get different
+    tags (स and शील कोइरा for सुशील कोइराला). A piece never equals a whole evidence word, so
+    the first entity-pilot run flagged most faithful answers (PROGRESS 2026-12-05). Each piece
+    is therefore widened to the whole words it touches, and pieces that overlap, or that
+    have the same label with only whitespace between them, are merged into one name (the
+    label of the longest piece wins). Labels other than PER/LOC/ORG are dropped.
+    """
+    pieces = []
     for e in found:
         label = str(e.get("entity_group", "")).upper().removeprefix("B-").removeprefix("I-")
         if label not in LABEL_TYPES or e.get("start") is None:
             continue
         s, t = int(e["start"]), int(e["end"])
-        while s < t and text[s].isspace():
+        while s < t and not _word_char(text[s]):
             s += 1
-        while t > s and text[t - 1].isspace():
+        while t > s and not _word_char(text[t - 1]):
             t -= 1
-        if s < t:
-            spans.append(NERSpan(s, t, text[s:t], label))
-    return spans
+        if s >= t:
+            continue
+        while s > 0 and _word_char(text[s - 1]):
+            s -= 1
+        while t < len(text) and _word_char(text[t]):
+            t += 1
+        pieces.append((s, t, label))
+    merged: list[list] = []  # [start, end, {label: characters}]
+    for s, t, label in sorted(pieces):
+        if merged:
+            ps, pt, labels = merged[-1]
+            gap = text[pt:s]
+            if s <= pt or (gap.strip() == "" and label in labels):
+                merged[-1][1] = max(pt, t)
+                labels[label] = labels.get(label, 0) + (t - s)
+                continue
+        merged.append([s, t, {label: t - s}])
+    return [
+        NERSpan(s, t, text[s:t], max(labels, key=lambda k: (labels[k], k)))
+        for s, t, labels in merged
+    ]
 
 
 def _script_lang(text: str) -> str | None:
