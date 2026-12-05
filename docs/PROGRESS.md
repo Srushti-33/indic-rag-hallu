@@ -11,13 +11,16 @@ Dated log of what was done, what broke, and what's next. Newest first.
 - **M1 val results refreshed on the Kaggle T4** (run `20261204-180500-m1-val-63d3187a`, commit df1e9b5, `results/m1/val_hi.json`, typed scope `all`): ours + C2 F1 0.936 (P 0.986, R 0.890), AUROC 0.949, span F1 0.650 (5-fold CV); **B2 zero-shot** F1 0.969 (P 1.000, R 0.939), AUROC 0.987, span F1 0.501. README block, demo examples (picked from this run) and the four screenshots regenerated.
 
 - **Demo wording follows the typed scope.** Since D-033 numbers and dates are checked against all retrieved passages, but the demo's pipeline box and example notes still said "best-matching evidence". `make_demo_examples.py` now names the run's `typed.scope` in each note (recorded as `source.typed_scope`); the pipeline box says "vs the retrieved evidence"; docstrings updated; examples and screenshots regenerated (same records, wording only).
+- **Entity pilot evaluated (D-034 outcome)** after #47 (run `20261205-053221-m1-val-4693f585`, commit c23b3ac, `results/m1/val_hi_entity.json`, 272 records): ours + C2 with the entity check F1 0.974 (P 1.000, R 0.949), span F1 0.950 (5-fold CV); B2 zero-shot F1 0.775, span F1 0.677. New README block (`make_tables.py`: `m1-entity-results`). CodeRabbit now reviews PRs (Codex is out of quota).
+
 **Broke / learned**
 - B2, a published multilingual detector used zero-shot, is stronger than ours at the response level on this pilot; ours localises the changed value better (span F1, exact-span F1). On single-value edits of copied sentences the response task is easy for a strong general detector; the natural generations and the human gold set are where the comparison matters.
-- **First entity-pilot run (run `20261204-181435-m1-val-c1251ef1`) exposed a bug, so its numbers are not reported:** ours + C2 flagged 110 of 136 faithful answers, all from the entity check, because IndicNER's `simple` aggregation returns sub-word fragments (स, शील कोइरा from सुशील कोइराला, मा) that never equal a whole evidence word. The fix (names widened to whole words, overlapping pieces merged) comes in the next PR, then the entity command is re-run.
+- **First entity-pilot run (run `20261204-181435-m1-val-c1251ef1`) exposed a bug, so its numbers are not reported:** ours + C2 flagged 110 of 136 faithful answers, all from the entity check, because IndicNER's `simple` aggregation returns sub-word fragments (स, शील कोइरा from सुशील कोइराला, मा) that never equal a whole evidence word. Fixed in #47 (names widened to whole words, overlapping pieces merged); the re-run flags no faithful answer.
+- The entity pilot favours the entity check: the injected names are IndicNER's own tags, and the faithful answers are copied sentences. A strong result here says the verifier works mechanically, not that it handles natural name errors.
 
 **Next**
-- Entity names on word boundaries, then re-run the entity evaluation on the GPU (and B2 on it).
-- Refresh the report page with these numbers and screenshots.
+- Report page: add the entity results.
+- Phase B (all in-scope languages) or the remaining Phase C baselines; language set to be fixed with Yousuf (T51).
 
 ## 2026-12-02
 
