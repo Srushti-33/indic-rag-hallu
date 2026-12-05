@@ -4,6 +4,20 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 ---
 
+## 2026-12-05
+
+**Done**
+- #41–#45 merged: D-033 scope `all`, README M1 section, T49 entity verifier + injector + entity pilot and evaluation option, T57 baseline B2, provenance treats `results/` as run outputs.
+- **M1 val results refreshed on the Kaggle T4** (run `20261204-180500-m1-val-63d3187a`, commit df1e9b5, `results/m1/val_hi.json`, typed scope `all`): ours + C2 F1 0.936 (P 0.986, R 0.890), AUROC 0.949, span F1 0.650 (5-fold CV); **B2 zero-shot** F1 0.969 (P 1.000, R 0.939), AUROC 0.987, span F1 0.501. README block, demo examples (picked from this run) and the four screenshots regenerated.
+
+**Broke / learned**
+- B2, a published multilingual detector used zero-shot, is stronger than ours at the response level on this pilot; ours localises the changed value better (span F1, exact-span F1). On single-value edits of copied sentences the response task is easy for a strong general detector; the natural generations and the human gold set are where the comparison matters.
+- **First entity-pilot run (run `20261204-181435-m1-val-c1251ef1`) exposed a bug, so its numbers are not reported:** ours + C2 flagged 110 of 136 faithful answers, all from the entity check, because IndicNER's `simple` aggregation returns sub-word fragments (स, शील कोइरा from सुशील कोइराला, मा) that never equal a whole evidence word. The fix (names widened to whole words, overlapping pieces merged) comes in the next PR, then the entity command is re-run.
+
+**Next**
+- Entity names on word boundaries, then re-run the entity evaluation on the GPU (and B2 on it).
+- Refresh the report page with these numbers and screenshots.
+
 ## 2026-12-02
 
 **Done**
