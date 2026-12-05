@@ -114,7 +114,7 @@ Reference: flagging every answer as hallucinated gives response F1 0.667 (136 of
 
 **How to read the entity numbers** (prose only):
 
-- **What is tested:** the typed ENTITY/LOCATION verifier (D-034) tags the names in each claim with IndicNER and looks for each name in the retrieved evidence, with transliteration-aware matching; a name the evidence does not contain overrides NLI and becomes the predicted span.
+- **What is tested:** the typed ENTITY/LOCATION verifier (D-034) tags the names in each claim with IndicNER and looks for each name in the retrieved evidence, with transliteration-aware matching; a name the evidence does not contain overrides NLI entailment (SUPPORTED becomes UNSUPPORTED; a CONTRADICTED verdict stays) and becomes the predicted span.
 - **Why it is optimistic:** the swapped-in names are themselves names IndicNER found in other val answers, so the tagger that checks a claim is the one that chose the error. Faithful answers are sentences copied from the gold passage, so their names are always in the evidence. Natural generations and the human gold set (M2) are the real test.
 - **Against B2:** the same zero-shot LettuceDetect v2 as above, on the same records.
 
