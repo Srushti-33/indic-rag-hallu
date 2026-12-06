@@ -1,0 +1,8 @@
+# Side environment for IndicTrans2 (baseline B5, DECISIONS D-036). Its remote model code and
+# IndicTransToolkit need transformers 4.x; the main environment pins transformers 5.
+# Installed by scripts/setup_translate_env.sh into .venv-it2/ (gitignored), on top of the
+# platform's torch (--system-site-packages).
+transformers==4.57.1
+huggingface-hub==0.36.2
+IndicTransToolkit==1.1.1
+sentencepiece==0.2.1

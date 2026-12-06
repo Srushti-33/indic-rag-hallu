@@ -1,0 +1,239 @@
+"""Translate a JSONL file of requests with IndicTrans2 (baseline B5, DECISIONS D-036).
+
+    .venv-it2/bin/python scripts/it2_translate.py --model ai4bharat/indictrans2-indic-en-1B \
+        --revision <sha> --requests req.jsonl --out res.jsonl
+
+Runs in the IndicTrans2 side environment (transformers 4.x, IndicTransToolkit;
+``scripts/setup_translate_env.sh``), called as a subprocess by
+:class:`indichallu.translation.SubprocessTranslator`. Request lines are
+``{"key", "src_lang", "tgt_lang", "text"}`` with IndicTrans2 language tags (``hin_Deva``,
+``eng_Latn``); output lines are ``{"key", "translation", "pieces"}``, in request order.
+
+A text longer than ``--max-length`` tokens is not truncated: it is split at whitespace into
+consecutive pieces that fit (:func:`fit_pieces`), the pieces are translated and their
+translations joined with a space; ``pieces`` says how many there were (D-036). JSONL is read
+by newline characters only, never ``str.splitlines``, which also breaks at U+2028 inside a
+string.
+
+Only the standard library is imported at module level, so the main environment's tests can
+import the helpers; torch, transformers and IndicTransToolkit are imported in :func:`main`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import unicodedata
+from collections.abc import Callable, Iterator, Sequence
+from pathlib import Path
+
+
+def read_requests(path: Path) -> list[dict]:
+    lines = path.read_text("utf-8").split("\n")
+    rows = [json.loads(line) for line in lines if line.strip()]
+    for r in rows:
+        missing = {"key", "src_lang", "tgt_lang", "text"} - set(r)
+        if missing:
+            raise ValueError(f"request {r.get('key')!r} lacks {sorted(missing)}")
+    return rows
+
+
+def batches(rows: Sequence[dict], size: int) -> Iterator[list[dict]]:
+    """Batches of one language pair, longest texts first (less padding); every row once."""
+    if size < 1:
+        raise ValueError("batch size must be >= 1")
+    by_pair: dict[tuple[str, str], list[dict]] = {}
+    for r in rows:
+        by_pair.setdefault((r["src_lang"], r["tgt_lang"]), []).append(r)
+    for pair in sorted(by_pair):
+        group = sorted(by_pair[pair], key=lambda r: (-len(r["text"]), r["key"]))
+        for i in range(0, len(group), size):
+            yield group[i : i + size]
+
+
+ZW_JOINERS = (chr(0x200C), chr(0x200D))  # ZWNJ, ZWJ
+
+
+def _joins_next(ch: str) -> bool:
+    """A character that binds the next letter to the previous one: a virama (क्ष) or a
+    ZWJ/ZWNJ (क, virama, ZWJ, ष)."""
+    return ch in ZW_JOINERS or "VIRAMA" in unicodedata.name(ch, "")
+
+
+def _char_cut(word: str) -> int:
+    """A cut near the middle of ``word`` that keeps every letter with its combining marks
+    and every conjunct (a virama or ZWJ/ZWNJ and the letters it joins) whole; 0 if none."""
+    for mid in sorted(range(1, len(word)), key=lambda i: (abs(i - len(word) // 2), i)):
+        ch, before = word[mid], word[mid - 1]
+        if unicodedata.category(ch).startswith("M") or ch in ZW_JOINERS:
+            continue  # would separate a mark or joiner from its letter
+        if _joins_next(before):
+            continue  # would split a conjunct
+        return mid
+    return 0
+
+
+def fit_pieces(
+    text: str, n_tokens: Callable[[str], int], limit: int, name: str | None = None
+) -> list[str]:
+    """``text`` split into consecutive pieces of at most ``limit`` tokens, halving
+    recursively: at whitespace first, inside a single over-long word only between whole
+    letters and conjuncts (:func:`_char_cut`). A piece that still cannot fit raises an error
+    naming the request (``name``) and the piece, so input is never truncated silently."""
+    if n_tokens(text) <= limit:
+        return [text]
+    ws = text.split()
+    if len(ws) >= 2:
+        mid = len(ws) // 2
+        left, right = " ".join(ws[:mid]), " ".join(ws[mid:])
+    else:
+        cut = _char_cut(text.strip())
+        if not cut:
+            where = f"request {name!r}: " if name else ""
+            raise ValueError(f"{where}cannot split {text[:40]!r} to fit {limit} tokens")
+        left, right = text.strip()[:cut], text.strip()[cut:]
+    return fit_pieces(left, n_tokens, limit, name) + fit_pieces(right, n_tokens, limit, name)
+
+
+def translate_all(
+    rows: Sequence[dict],
+    translate_batch: Callable[[list[str], str, str], list[str]],
+    batch_size: int,
+    pieces: Callable[[dict], list[str]] = lambda row: [row["text"]],
+) -> list[dict]:
+    """``{"key", "translation", "pieces"}`` for every request, in request order. ``pieces``
+    splits a request's text into the pieces to translate (:func:`fit_pieces`)."""
+    parts = {r["key"]: pieces(r) for r in rows}
+    piece_rows = [
+        {**r, "key": f"{r['key']}#{i}", "text": t}
+        for r in rows
+        for i, t in enumerate(parts[r["key"]])
+    ]
+    out: dict[str, str] = {}
+    done = 0
+    for batch in batches(piece_rows, batch_size):
+        src, tgt = batch[0]["src_lang"], batch[0]["tgt_lang"]
+        texts = translate_batch([r["text"] for r in batch], src, tgt)
+        if len(texts) != len(batch):
+            raise RuntimeError(f"{len(batch)} texts in, {len(texts)} translations out")
+        out.update({r["key"]: t for r, t in zip(batch, texts, strict=True)})
+        done += len(batch)
+        print(f"translated {done}/{len(piece_rows)} pieces", file=sys.stderr, flush=True)
+    split = sum(len(p) > 1 for p in parts.values())
+    if split:
+        print(f"{split} texts were longer than the limit and split", file=sys.stderr)
+    return [
+        {
+            "key": r["key"],
+            "translation": " ".join(out[f"{r['key']}#{i}"] for i in range(len(parts[r["key"]]))),
+            "pieces": len(parts[r["key"]]),
+        }
+        for r in rows
+    ]
+
+
+def load_indictrans2(model_id: str, revision: str, device: str):
+    """Tokenizer and model at the pinned revision, adjusted for transformers 4.57 (D-036)."""
+    import torch
+    from transformers import (
+        AutoModelForSeq2SeqLM,
+        AutoTokenizer,
+        GenerationConfig,
+        GenerationMixin,
+    )
+
+    dtype = torch.float16 if device.startswith("cuda") else torch.float32
+    tok = AutoTokenizer.from_pretrained(model_id, revision=revision, trust_remote_code=True)
+    model = AutoModelForSeq2SeqLM.from_pretrained(
+        model_id, revision=revision, trust_remote_code=True, torch_dtype=dtype
+    )
+    if not hasattr(model, "generate"):  # remote code predates GenerationMixin's split
+        cls = model.__class__
+        model.__class__ = type(cls.__name__, (cls, GenerationMixin), {})
+    if getattr(model, "generation_config", None) is None:
+        model.generation_config = GenerationConfig.from_model_config(model.config)
+    return tok, model.to(device).eval()
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--model", required=True)
+    p.add_argument("--revision", required=True)
+    p.add_argument("--requests", type=Path, required=True)
+    p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--device", default=None, help="cuda / cpu (default: cuda if available)")
+    p.add_argument("--batch-size", type=int, default=16)
+    p.add_argument("--num-beams", type=int, default=5)
+    p.add_argument("--max-length", type=int, default=256)
+    p.add_argument("--seed", type=int, default=0)
+    args = p.parse_args(argv)
+
+    import random
+
+    import torch
+    from IndicTransToolkit.processor import IndicProcessor
+
+    # beam search is deterministic; seeded anyway, as every run step is (CLAUDE.md §2)
+    random.seed(args.seed)
+    torch.manual_seed(args.seed)
+    torch.cuda.manual_seed_all(args.seed)
+    try:
+        import numpy
+
+        numpy.random.seed(args.seed)
+    except ImportError:
+        pass
+
+    rows = read_requests(args.requests)
+    device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
+    tok, model = load_indictrans2(args.model, args.revision, device)
+    ip = IndicProcessor(inference=True)
+    hit_limit = 0
+
+    def n_tokens(text: str, src: str, tgt: str) -> int:
+        batch = ip.preprocess_batch([text], src_lang=src, tgt_lang=tgt)
+        return len(tok(batch, truncation=False)["input_ids"][0])
+
+    def translate_batch(texts: list[str], src: str, tgt: str) -> list[str]:
+        batch = ip.preprocess_batch(texts, src_lang=src, tgt_lang=tgt)
+        enc = tok(
+            batch,
+            truncation=True,
+            max_length=args.max_length,
+            padding="longest",
+            return_tensors="pt",
+            return_attention_mask=True,
+        ).to(device)
+        with torch.inference_mode():
+            out = model.generate(
+                **enc,
+                use_cache=False,  # the cached path of the remote code crashes on 4.57 (D-036)
+                min_length=0,
+                max_length=args.max_length,
+                num_beams=args.num_beams,
+                num_return_sequences=1,
+                do_sample=False,
+            )
+        nonlocal hit_limit
+        hit_limit += int(out.shape[1] >= args.max_length)  # a batch whose output hit the cap
+        decoded = tok.batch_decode(out, skip_special_tokens=True, clean_up_tokenization_spaces=True)
+        return ip.postprocess_batch(decoded, lang=tgt)
+
+    def pieces(row: dict) -> list[str]:
+        return fit_pieces(
+            row["text"],
+            lambda t: n_tokens(t, row["src_lang"], row["tgt_lang"]),
+            args.max_length,
+            name=row["key"],
+        )
+
+    results = translate_all(rows, translate_batch, args.batch_size, pieces)
+    if hit_limit:
+        print(f"warning: {hit_limit} batches reached --max-length", file=sys.stderr)
+    args.out.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in results), "utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

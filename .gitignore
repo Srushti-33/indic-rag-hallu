@@ -12,6 +12,7 @@ pip-wheel-metadata/
 
 # ---- Virtual environments ----
 .venv/
+.venv-it2/
 venv/
 env/
 .python-version

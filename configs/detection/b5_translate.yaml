@@ -1,0 +1,27 @@
+# Baseline B5 (CLAUDE.md §4.2, PLAN T60, DECISIONS D-036): translate-test. IndicTrans2 into
+# English, the English LettuceDetect zero-shot, spans projected back by word alignment.
+# Used by `scripts/run_val_eval.py --b5 b5_translate`; needs the side environment from
+# `scripts/setup_translate_env.sh` (IndicTrans2 needs transformers 4.x).
+b5:
+  translator:
+    model_id: ai4bharat/indictrans2-indic-en-1B
+    revision: ac3daf0ecd37be3b6957764a9179ab2b07fa9d6a
+    licence: MIT                 # gated "auto"; HF_TOKEN must be set
+    python: .venv-it2/bin/python # the side environment's interpreter, relative to the repo
+    num_beams: 5                 # the model card's decoding setting
+    max_length: 256
+    batch_size: 16
+    device: auto
+  detector:
+    model_id: KRLabsOrg/lettucedect-base-modernbert-en-v1
+    revision: bbd77832f52f9bd87546a3924c032467921f5c34
+    licence: MIT                 # not gated
+    max_length: 4096             # the library's default; only the prompt is truncated
+    threshold: 0.5               # argmax of the binary token classifier
+    device: auto
+  aligner:
+    model_id: google-bert/bert-base-multilingual-cased
+    revision: 3f076fdb1ab68d5b2880cb87a0886f315b8146f8
+    licence: Apache-2.0          # not gated
+    layer: 8                     # SimAlign's mBERT layer
+    device: auto

@@ -338,7 +338,7 @@ Proposed; becomes D-028 once Yousuf approves it:
 | T57 | B2: `KRLabsOrg/lettucedect-v2-mmbert-base` zero-shot (Apache-2.0); token spans mapped to original offsets | S | T44 | 29 Dec |
 | T58 | B3: LLM-as-judge with an open model on the T4 (no paid API); prompt fixed before evaluation | K | T44, Q14 | 2 Jan |
 | T59 | B4: LM-Polygraph token entropy and CCP from the generator's logits (needs the generator in HF transformers, not Ollama: D-031 on the Q4-vs-bf16 difference) | Y | T44 | 6 Jan |
-| T60 | B5: translate-test with IndicTrans2 (indic→en, needs HF access), an English detector, and span projection back to the source offsets | S | IndicTrans2 access | 12 Jan |
+| T60 | B5: translate-test with IndicTrans2 (indic→en, needs HF access), an English detector, and span projection back to the source offsets — **code done 2026-12-06 (D-036); GPU run pending** | S | IndicTrans2 access | 12 Jan |
 
 ### Phase D — data and aligner (13 – 31 Jan)
 | # | Task | Owner | Dep | Target |

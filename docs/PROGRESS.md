@@ -4,6 +4,16 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 ---
 
+## 2026-12-06
+
+**Done**
+- #48 (demo wording follows the typed scope) and #49 (entity-pilot results, D-034 outcome) merged; CodeRabbit installed on the repo and reviewing PRs.
+- **T60: baseline B5, translate-test (D-036).** IndicTrans2 1B into English sentence by sentence (cached), the English LettuceDetect zero-shot on its own QA prompt, spans projected back with SimAlign-style mBERT word alignment (whole sentence when nothing aligns, counted). IndicTrans2's remote code and IndicTransToolkit need transformers 4.x, so they run in a side environment (`scripts/setup_translate_env.sh`) called as a subprocess; the GPU notebook's main command now runs B2 and B5. Not measured yet.
+
+**Next**
+- Run B5 on the Kaggle T4 (setup command + main command with `--b5`), then report it beside B2.
+- Then: Phase B (all languages; needs the final language set, T51) or B3 (LLM judge).
+
 ## 2026-12-05
 
 **Done**
@@ -19,7 +29,7 @@ Dated log of what was done, what broke, and what's next. Newest first.
 - The entity pilot favours the entity check: the injected names are IndicNER's own tags, and the faithful answers are copied sentences. A strong result here says the verifier works mechanically, not that it handles natural name errors.
 
 **Next**
-- Report page: add the entity results.
+- Report page: add the entity results (done) and B5 once measured.
 - Phase B (all in-scope languages) or the remaining Phase C baselines; language set to be fixed with Yousuf (T51).
 
 ## 2026-12-02
