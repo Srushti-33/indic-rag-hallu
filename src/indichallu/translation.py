@@ -4,8 +4,9 @@ IndicTrans2 needs transformers 4.x, so it runs in a side environment
 (``scripts/setup_translate_env.sh``) and is called as a subprocess on JSONL files
 (``scripts/it2_translate.py``). :class:`SubprocessTranslator` sends only texts it has not
 translated before: every translation is cached on disk (one JSONL line per text, keyed by
-model, revision, language pair and text), so a translation is never recomputed
-(CLAUDE.md §2).
+model, revision, decoding settings, language pair and text), so a translation is never
+recomputed (CLAUDE.md §2). JSONL is split on newline characters only: ``str.splitlines``
+also breaks at U+2028/U+2029, which ``ensure_ascii=False`` writes literally inside strings.
 """
 
 from __future__ import annotations
@@ -43,22 +44,40 @@ class Translator(Protocol):
         ...
 
 
-def cache_key(model_id: str, revision: str, src: str, tgt: str, text: str) -> str:
-    payload = json.dumps([model_id, revision, src, tgt, text], ensure_ascii=False)
+def cache_key(
+    model_id: str, revision: str, src: str, tgt: str, text: str, decoding: dict | None = None
+) -> str:
+    """Hash of everything that changes a translation; ``decoding`` holds the settings that
+    affect the output (beams, length limit)."""
+    payload = json.dumps(
+        [model_id, revision, sorted((decoding or {}).items()), src, tgt, text], ensure_ascii=False
+    )
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 class TranslationCache:
-    """An append-only JSONL cache of translations."""
+    """An append-only JSONL cache of translations.
+
+    A run stopped in the middle of an append leaves an incomplete last line: it is dropped
+    (and the file rewritten without it), keeping every complete entry. An unreadable line
+    anywhere else is an error.
+    """
 
     def __init__(self, path: Path):
         self.path = path
         self.entries: dict[str, str] = {}
-        if path.exists():
-            for line in path.read_text("utf-8").splitlines():
-                if line.strip():
-                    row = json.loads(line)
-                    self.entries[row["key"]] = row["translation"]
+        if not path.exists():
+            return
+        lines = [x for x in path.read_text("utf-8").split("\n") if x.strip()]
+        for n, line in enumerate(lines):
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError:
+                if n != len(lines) - 1:
+                    raise
+                path.write_text("".join(x + "\n" for x in lines[:n]), "utf-8")
+                break
+            self.entries[row["key"]] = row["translation"]
 
     def __contains__(self, key: str) -> bool:
         return key in self.entries
@@ -97,6 +116,7 @@ class SubprocessTranslator:
         batch_size: int = 16,
         num_beams: int = 5,
         max_length: int = 256,
+        seed: int = 0,
         script: Path = SCRIPT,
         runner: Runner | None = None,
     ):
@@ -104,6 +124,8 @@ class SubprocessTranslator:
         self.python = str(python)
         self.device, self.batch_size = device, batch_size
         self.num_beams, self.max_length = num_beams, max_length
+        self.seed = seed
+        self.decoding = {"num_beams": num_beams, "max_length": max_length}
         self.script = script
         self.runner = runner or (lambda cmd: subprocess.run(cmd, check=True))
         name = f"{model_id.replace('/', '__')}@{revision[:12]}.jsonl"
@@ -113,7 +135,7 @@ class SubprocessTranslator:
     def translate(self, texts: Sequence[str], src: str, tgt: str = "en") -> list[str]:
         if src not in IT2_TAGS or tgt not in IT2_TAGS:
             raise ValueError(f"no IndicTrans2 tag for {src!r} -> {tgt!r}")
-        keys = [cache_key(self.model_id, self.revision, src, tgt, t) for t in texts]
+        keys = [cache_key(self.model_id, self.revision, src, tgt, t, self.decoding) for t in texts]
         todo = {}
         for k, t in zip(keys, texts, strict=True):
             if t.strip() and k not in self.cache and k not in todo:
@@ -139,21 +161,28 @@ class SubprocessTranslator:
             cmd = [self.python, str(self.script), "--model", self.model_id]
             cmd += ["--revision", self.revision, "--requests", str(req), "--out", str(out)]
             cmd += ["--batch-size", str(self.batch_size), "--num-beams", str(self.num_beams)]
-            cmd += ["--max-length", str(self.max_length)]
+            cmd += ["--max-length", str(self.max_length), "--seed", str(self.seed)]
             if self.device:
                 cmd += ["--device", self.device]
             self.runner(cmd)
             self.calls += 1
-            got = {
-                row["key"]: row["translation"]
-                for row in (json.loads(x) for x in out.read_text("utf-8").splitlines() if x.strip())
-            }
+            rows = [json.loads(x) for x in out.read_text("utf-8").split("\n") if x.strip()]
+        pieces = {row["key"]: row.get("pieces", 1) for row in rows}
+        got = {row["key"]: row["translation"] for row in rows}
         missing = set(todo) - set(got)
         if missing:
             raise RuntimeError(f"the translator returned no translation for {len(missing)} texts")
         self.cache.add(
             [
-                {"key": k, "translation": got[k], "src": src, "tgt": tgt, "text": t}
+                {
+                    "key": k,
+                    "translation": got[k],
+                    "pieces": pieces.get(k, 1),
+                    "src": src,
+                    "tgt": tgt,
+                    "text": t,
+                    **self.decoding,
+                }
                 for k, t in todo.items()
             ]
         )

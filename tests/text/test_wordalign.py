@@ -88,3 +88,11 @@ def test_hf_word_embedder_reads_the_chosen_layer():
 
     e = HFWordEmbedder("m", "r", layer=8, device="cpu", build=lambda *a: (Tok(), Model()))
     assert e.embed(["a", "b"]).tolist() == [[8.0, 8.0], [8.0, 8.0]]
+
+
+def test_words_are_compared_in_nfc():
+    """CodeRabbit on #50: U+0958 (क़ precomposed) and क + nukta must embed alike."""
+    lex = Lexicon([("क़", "qa")])  # the NFC form
+    src = ["क़"]  # precomposed; NFC decomposes it
+    assert align(src, ["qa"], lex) == {(0, 0)}
+    assert words("क़ x")[0].text == "क़"  # offsets and text stay original

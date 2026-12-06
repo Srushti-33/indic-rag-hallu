@@ -7,7 +7,13 @@ Runs in the IndicTrans2 side environment (transformers 4.x, IndicTransToolkit;
 ``scripts/setup_translate_env.sh``), called as a subprocess by
 :class:`indichallu.translation.SubprocessTranslator`. Request lines are
 ``{"key", "src_lang", "tgt_lang", "text"}`` with IndicTrans2 language tags (``hin_Deva``,
-``eng_Latn``); output lines are ``{"key", "translation"}``, in request order.
+``eng_Latn``); output lines are ``{"key", "translation", "pieces"}``, in request order.
+
+A text longer than ``--max-length`` tokens is not truncated: it is split at whitespace into
+consecutive pieces that fit (:func:`fit_pieces`), the pieces are translated and their
+translations joined with a space; ``pieces`` says how many there were (D-036). JSONL is read
+by newline characters only, never ``str.splitlines``, which also breaks at U+2028 inside a
+string.
 
 Only the standard library is imported at module level, so the main environment's tests can
 import the helpers; torch, transformers and IndicTransToolkit are imported in :func:`main`.
@@ -23,7 +29,8 @@ from pathlib import Path
 
 
 def read_requests(path: Path) -> list[dict]:
-    rows = [json.loads(line) for line in path.read_text("utf-8").splitlines() if line.strip()]
+    lines = path.read_text("utf-8").split("\n")
+    rows = [json.loads(line) for line in lines if line.strip()]
     for r in rows:
         missing = {"key", "src_lang", "tgt_lang", "text"} - set(r)
         if missing:
@@ -44,23 +51,54 @@ def batches(rows: Sequence[dict], size: int) -> Iterator[list[dict]]:
             yield group[i : i + size]
 
 
+def fit_pieces(text: str, n_tokens: Callable[[str], int], limit: int) -> list[str]:
+    """``text`` split at whitespace into consecutive pieces of at most ``limit`` tokens
+    (halving recursively). A single word over the limit stays one piece."""
+    if n_tokens(text) <= limit:
+        return [text]
+    ws = text.split()
+    if len(ws) < 2:
+        return [text]
+    mid = len(ws) // 2
+    left, right = " ".join(ws[:mid]), " ".join(ws[mid:])
+    return fit_pieces(left, n_tokens, limit) + fit_pieces(right, n_tokens, limit)
+
+
 def translate_all(
     rows: Sequence[dict],
     translate_batch: Callable[[list[str], str, str], list[str]],
     batch_size: int,
+    pieces: Callable[[dict], list[str]] = lambda row: [row["text"]],
 ) -> list[dict]:
-    """``{"key", "translation"}`` for every request, in request order."""
+    """``{"key", "translation", "pieces"}`` for every request, in request order. ``pieces``
+    splits a request's text into the pieces to translate (:func:`fit_pieces`)."""
+    parts = {r["key"]: pieces(r) for r in rows}
+    piece_rows = [
+        {**r, "key": f"{r['key']}#{i}", "text": t}
+        for r in rows
+        for i, t in enumerate(parts[r["key"]])
+    ]
     out: dict[str, str] = {}
     done = 0
-    for batch in batches(rows, batch_size):
+    for batch in batches(piece_rows, batch_size):
         src, tgt = batch[0]["src_lang"], batch[0]["tgt_lang"]
         texts = translate_batch([r["text"] for r in batch], src, tgt)
         if len(texts) != len(batch):
             raise RuntimeError(f"{len(batch)} texts in, {len(texts)} translations out")
         out.update({r["key"]: t for r, t in zip(batch, texts, strict=True)})
         done += len(batch)
-        print(f"translated {done}/{len(rows)}", file=sys.stderr, flush=True)
-    return [{"key": r["key"], "translation": out[r["key"]]} for r in rows]
+        print(f"translated {done}/{len(piece_rows)} pieces", file=sys.stderr, flush=True)
+    split = sum(len(p) > 1 for p in parts.values())
+    if split:
+        print(f"{split} texts were longer than the limit and split", file=sys.stderr)
+    return [
+        {
+            "key": r["key"],
+            "translation": " ".join(out[f"{r['key']}#{i}"] for i in range(len(parts[r["key"]]))),
+            "pieces": len(parts[r["key"]]),
+        }
+        for r in rows
+    ]
 
 
 def load_indictrans2(model_id: str, revision: str, device: str):
@@ -96,15 +134,34 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--batch-size", type=int, default=16)
     p.add_argument("--num-beams", type=int, default=5)
     p.add_argument("--max-length", type=int, default=256)
+    p.add_argument("--seed", type=int, default=0)
     args = p.parse_args(argv)
+
+    import random
 
     import torch
     from IndicTransToolkit.processor import IndicProcessor
+
+    # beam search is deterministic; seeded anyway, as every run step is (CLAUDE.md §2)
+    random.seed(args.seed)
+    torch.manual_seed(args.seed)
+    torch.cuda.manual_seed_all(args.seed)
+    try:
+        import numpy
+
+        numpy.random.seed(args.seed)
+    except ImportError:
+        pass
 
     rows = read_requests(args.requests)
     device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
     tok, model = load_indictrans2(args.model, args.revision, device)
     ip = IndicProcessor(inference=True)
+    hit_limit = 0
+
+    def n_tokens(text: str, src: str, tgt: str) -> int:
+        batch = ip.preprocess_batch([text], src_lang=src, tgt_lang=tgt)
+        return len(tok(batch, truncation=False)["input_ids"][0])
 
     def translate_batch(texts: list[str], src: str, tgt: str) -> list[str]:
         batch = ip.preprocess_batch(texts, src_lang=src, tgt_lang=tgt)
@@ -126,10 +183,21 @@ def main(argv: list[str] | None = None) -> int:
                 num_return_sequences=1,
                 do_sample=False,
             )
+        nonlocal hit_limit
+        hit_limit += int(out.shape[1] >= args.max_length)  # a batch whose output hit the cap
         decoded = tok.batch_decode(out, skip_special_tokens=True, clean_up_tokenization_spaces=True)
         return ip.postprocess_batch(decoded, lang=tgt)
 
-    results = translate_all(rows, translate_batch, args.batch_size)
+    def pieces(row: dict) -> list[str]:
+        return fit_pieces(
+            row["text"],
+            lambda t: n_tokens(t, row["src_lang"], row["tgt_lang"]),
+            args.max_length,
+        )
+
+    results = translate_all(rows, translate_batch, args.batch_size, pieces)
+    if hit_limit:
+        print(f"warning: {hit_limit} batches reached --max-length", file=sys.stderr)
     args.out.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in results), "utf-8")
     return 0
 

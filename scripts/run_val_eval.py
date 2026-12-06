@@ -275,6 +275,7 @@ def main(argv: list[str] | None = None) -> int:
                 batch_size=tcfg.get("batch_size", 16),
                 num_beams=tcfg.get("num_beams", 5),
                 max_length=tcfg.get("max_length", 256),
+                seed=args.seed,
             )
             texts = sorted({t for r in pilot for t in source_texts(r)})
             translator.translate(texts, ds.lang, "en")

@@ -22,7 +22,7 @@ def fake_runner(log):
         log.append(cmd)
         req = Path(cmd[cmd.index("--requests") + 1])
         out = Path(cmd[cmd.index("--out") + 1])
-        rows = [json.loads(x) for x in req.read_text("utf-8").splitlines()]
+        rows = [json.loads(x) for x in req.read_text("utf-8").split("\n") if x.strip()]
         assert {r["src_lang"] for r in rows} == {"hin_Deva"}
         assert {r["tgt_lang"] for r in rows} == {"eng_Latn"}
         out.write_text(
@@ -97,10 +97,11 @@ def test_real_subprocess_with_a_stand_in_script(tmp_path):
         "p = argparse.ArgumentParser()\n"
         "for a in ('--model', '--revision', '--requests', '--out', '--device'):\n"
         "    p.add_argument(a)\n"
-        "for a in ('--batch-size', '--num-beams', '--max-length'):\n"
+        "for a in ('--batch-size', '--num-beams', '--max-length', '--seed'):\n"
         "    p.add_argument(a, type=int)\n"
         "a = p.parse_args()\n"
-        "rows = [json.loads(x) for x in pathlib.Path(a.requests).read_text('utf-8').splitlines()]\n"
+        "lines = pathlib.Path(a.requests).read_text('utf-8').split(chr(10))\n"
+        "rows = [json.loads(x) for x in lines if x.strip()]\n"
         "pathlib.Path(a.out).write_text(''.join(json.dumps({'key': r['key'],"
         " 'translation': r['text'][::-1]}) + '\\n' for r in rows), 'utf-8')\n",
         "utf-8",
@@ -130,9 +131,9 @@ def test_runner_returns_request_order_and_checks_counts():
     ]
     out = it2.translate_all(rows, lambda texts, s, t: [x.upper() for x in texts], batch_size=2)
     assert out == [
-        {"key": "a", "translation": "X"},
-        {"key": "b", "translation": "YYYY"},
-        {"key": "c", "translation": "ZZ"},
+        {"key": "a", "translation": "X", "pieces": 1},
+        {"key": "b", "translation": "YYYY", "pieces": 1},
+        {"key": "c", "translation": "ZZ", "pieces": 1},
     ]
     with pytest.raises(RuntimeError):
         it2.translate_all(rows, lambda texts, s, t: texts[:1], batch_size=2)
@@ -156,3 +157,84 @@ def test_runner_imports_only_the_standard_library_at_module_level():
         elif isinstance(node, ast.ImportFrom):
             names.add((node.module or "").split(".")[0])
     assert names <= {"__future__", "argparse", "json", "sys", "collections", "pathlib"}
+
+
+def test_texts_with_line_separators_survive_the_round_trip(tmp_path):
+    """CodeRabbit on #50: str.splitlines breaks JSONL lines at U+2028 inside a string."""
+    log = []
+    text = "योजना राज्य की है।"
+    t = SubprocessTranslator("m", "r", "py", cache_dir=tmp_path, runner=fake_runner(log))
+    assert t.translate([text], "hi") == [f"EN({text})"]
+    again = SubprocessTranslator("m", "r", "py", cache_dir=tmp_path, runner=fake_runner(log))
+    assert again.translate([text], "hi") == [f"EN({text})"] and len(log) == 1
+    req = tmp_path / "req.jsonl"
+    req.write_text(
+        json.dumps({"key": "a", "src_lang": "x", "tgt_lang": "y", "text": text}, ensure_ascii=False)
+        + "\n",
+        "utf-8",
+    )
+    assert it2.read_requests(req)[0]["text"] == text
+
+
+def test_a_cut_off_last_cache_line_is_dropped_and_complete_entries_kept(tmp_path):
+    p = tmp_path / "c.jsonl"
+    p.write_text('{"key": "a", "translation": "A"}\n{"key": "b", "transl', "utf-8")
+    c = TranslationCache(p)
+    assert c["a"] == "A" and "b" not in c
+    assert p.read_text("utf-8") == '{"key": "a", "translation": "A"}\n'
+    c.add([{"key": "b", "translation": "B"}])
+    assert TranslationCache(p)["b"] == "B"
+    p.write_text('{"key": "a", "transl\n{"key": "b", "translation": "B"}\n', "utf-8")
+    with pytest.raises(json.JSONDecodeError):  # damage before the end is not a cut-off append
+        TranslationCache(p)
+
+
+def test_decoding_settings_are_part_of_the_cache_identity(tmp_path):
+    log = []
+    a = SubprocessTranslator("m", "r", "py", cache_dir=tmp_path, runner=fake_runner(log))
+    a.translate(["एक"], "hi")
+    b = SubprocessTranslator(
+        "m", "r", "py", cache_dir=tmp_path, num_beams=4, runner=fake_runner(log)
+    )
+    b.translate(["एक"], "hi")
+    c = SubprocessTranslator(
+        "m", "r", "py", cache_dir=tmp_path, max_length=512, runner=fake_runner(log)
+    )
+    c.translate(["एक"], "hi")
+    assert len(log) == 3
+    d = SubprocessTranslator("m", "r", "py", cache_dir=tmp_path, runner=fake_runner(log))
+    d.translate(["एक"], "hi")
+    assert len(log) == 3  # same settings: reused
+
+
+def test_the_run_seed_reaches_the_subprocess(tmp_path):
+    log = []
+    t = SubprocessTranslator("m", "r", "py", cache_dir=tmp_path, seed=7, runner=fake_runner(log))
+    t.translate(["एक"], "hi")
+    assert log[0][log[0].index("--seed") + 1] == "7"
+
+
+def test_fit_pieces_splits_long_texts_at_whitespace_in_order():
+    def n_tokens(text):
+        return len(text.split())
+
+    assert it2.fit_pieces("a b c", n_tokens, 3) == ["a b c"]
+    assert it2.fit_pieces("a b c d e", n_tokens, 2) == ["a b", "c", "d e"]
+    assert it2.fit_pieces("abcdef", lambda t: 99, 2) == ["abcdef"]  # one word: kept whole
+
+
+def test_long_texts_are_translated_in_pieces_and_joined():
+    rows = [
+        {"key": "a", "src_lang": "hin_Deva", "tgt_lang": "eng_Latn", "text": "x y z w"},
+        {"key": "b", "src_lang": "hin_Deva", "tgt_lang": "eng_Latn", "text": "q"},
+    ]
+    out = it2.translate_all(
+        rows,
+        lambda texts, s, t: [x.upper() for x in texts],
+        batch_size=8,
+        pieces=lambda r: it2.fit_pieces(r["text"], lambda x: len(x.split()), 2),
+    )
+    assert out == [
+        {"key": "a", "translation": "X Y Z W", "pieces": 2},
+        {"key": "b", "translation": "Q", "pieces": 1},
+    ]

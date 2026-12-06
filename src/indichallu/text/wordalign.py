@@ -16,6 +16,7 @@ from typing import Protocol
 
 import numpy as np
 
+from indichallu.text.normalize import nfc
 from indichallu.text.sentseg import Segment, tokens
 
 
@@ -44,10 +45,13 @@ def mutual_argmax(a: np.ndarray, b: np.ndarray) -> set[tuple[int, int]]:
 
 
 def align(src: Sequence[str], tgt: Sequence[str], embedder: WordEmbedder) -> set[tuple[int, int]]:
-    """Aligned (source word index, target word index) pairs."""
+    """Aligned (source word index, target word index) pairs. Words are compared in NFC
+    (CLAUDE.md §2); indices refer to the words as given, so callers keep original offsets."""
     if not src or not tgt:
         return set()
-    return mutual_argmax(embedder.embed(src), embedder.embed(tgt))
+    return mutual_argmax(
+        embedder.embed([nfc(w).text for w in src]), embedder.embed([nfc(w).text for w in tgt])
+    )
 
 
 class HFWordEmbedder:
