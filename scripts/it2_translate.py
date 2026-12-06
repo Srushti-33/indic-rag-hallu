@@ -55,21 +55,32 @@ def batches(rows: Sequence[dict], size: int) -> Iterator[list[dict]]:
 ZW_JOINERS = (chr(0x200C), chr(0x200D))  # ZWNJ, ZWJ
 
 
+def _joins_next(ch: str) -> bool:
+    """A character that binds the next letter to the previous one: a virama (क्ष) or a
+    ZWJ/ZWNJ (क, virama, ZWJ, ष)."""
+    return ch in ZW_JOINERS or "VIRAMA" in unicodedata.name(ch, "")
+
+
 def _char_cut(word: str) -> int:
-    """A cut near the middle of ``word`` that does not separate a base letter from its
-    combining marks (vowel signs, virama, nukta) or a ZWJ/ZWNJ; 0 if there is none."""
+    """A cut near the middle of ``word`` that keeps every letter with its combining marks
+    and every conjunct (a virama or ZWJ/ZWNJ and the letters it joins) whole; 0 if none."""
     for mid in sorted(range(1, len(word)), key=lambda i: (abs(i - len(word) // 2), i)):
-        ch = word[mid]
-        if not unicodedata.category(ch).startswith("M") and ch not in ZW_JOINERS:
-            return mid
+        ch, before = word[mid], word[mid - 1]
+        if unicodedata.category(ch).startswith("M") or ch in ZW_JOINERS:
+            continue  # would separate a mark or joiner from its letter
+        if _joins_next(before):
+            continue  # would split a conjunct
+        return mid
     return 0
 
 
-def fit_pieces(text: str, n_tokens: Callable[[str], int], limit: int) -> list[str]:
+def fit_pieces(
+    text: str, n_tokens: Callable[[str], int], limit: int, name: str | None = None
+) -> list[str]:
     """``text`` split into consecutive pieces of at most ``limit`` tokens, halving
-    recursively: at whitespace first, inside a single over-long word only at a character
-    boundary that keeps marks with their letter. A piece that still cannot fit (one letter
-    with its marks) raises, so input is never truncated silently."""
+    recursively: at whitespace first, inside a single over-long word only between whole
+    letters and conjuncts (:func:`_char_cut`). A piece that still cannot fit raises an error
+    naming the request (``name``) and the piece, so input is never truncated silently."""
     if n_tokens(text) <= limit:
         return [text]
     ws = text.split()
@@ -79,9 +90,10 @@ def fit_pieces(text: str, n_tokens: Callable[[str], int], limit: int) -> list[st
     else:
         cut = _char_cut(text.strip())
         if not cut:
-            raise ValueError(f"cannot split {text[:40]!r} to fit {limit} tokens")
+            where = f"request {name!r}: " if name else ""
+            raise ValueError(f"{where}cannot split {text[:40]!r} to fit {limit} tokens")
         left, right = text.strip()[:cut], text.strip()[cut:]
-    return fit_pieces(left, n_tokens, limit) + fit_pieces(right, n_tokens, limit)
+    return fit_pieces(left, n_tokens, limit, name) + fit_pieces(right, n_tokens, limit, name)
 
 
 def translate_all(
@@ -213,6 +225,7 @@ def main(argv: list[str] | None = None) -> int:
             row["text"],
             lambda t: n_tokens(t, row["src_lang"], row["tgt_lang"]),
             args.max_length,
+            name=row["key"],
         )
 
     results = translate_all(rows, translate_batch, args.batch_size, pieces)

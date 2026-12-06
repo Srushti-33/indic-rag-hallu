@@ -96,3 +96,7 @@ def test_words_are_compared_in_nfc():
     src = ["क़"]  # precomposed; NFC decomposes it
     assert align(src, ["qa"], lex) == {(0, 0)}
     assert words("क़ x")[0].text == "क़"  # offsets and text stay original
+    text = "x " + chr(0x0958) + " y"  # NFC would change the middle word (to ka + nukta)
+    word = words(text)[1]
+    assert (word.start, word.end) == (2, 3)
+    assert text[word.start : word.end] == chr(0x0958)

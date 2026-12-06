@@ -255,6 +255,19 @@ def test_an_over_long_single_word_is_split_between_letters_not_truncated():
         it2.fit_pieces("कि", len, 1)  # one letter with its mark cannot fit: an error, not a cut
 
 
+def test_conjuncts_are_never_split_and_errors_name_the_request():
+    """CodeRabbit on #50: no cut right after a virama or a ZWJ/ZWNJ."""
+    virama, zwj = chr(0x094D), chr(0x200D)
+    joined = "क" + virama + zwj + "ष"  # explicitly joined (ZWJ)
+    conjunct = "क" + virama + "ष"  # क्ष
+    with pytest.raises(ValueError, match="request 'r7': cannot split"):
+        it2.fit_pieces(joined, len, 3, name="r7")  # the only cuts would break the join
+    with pytest.raises(ValueError, match="cannot split"):
+        it2.fit_pieces(conjunct, len, 2)
+    assert it2.fit_pieces(conjunct + "क", len, 3) == [conjunct, "क"]
+    assert it2.fit_pieces("क" + joined, len, 4) == ["क", joined]
+
+
 def test_long_texts_are_translated_in_pieces_and_joined():
     rows = [
         {"key": "a", "src_lang": "hin_Deva", "tgt_lang": "eng_Latn", "text": "x y z w"},
