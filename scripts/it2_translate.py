@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import unicodedata
 from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 
@@ -51,16 +52,35 @@ def batches(rows: Sequence[dict], size: int) -> Iterator[list[dict]]:
             yield group[i : i + size]
 
 
+ZW_JOINERS = (chr(0x200C), chr(0x200D))  # ZWNJ, ZWJ
+
+
+def _char_cut(word: str) -> int:
+    """A cut near the middle of ``word`` that does not separate a base letter from its
+    combining marks (vowel signs, virama, nukta) or a ZWJ/ZWNJ; 0 if there is none."""
+    for mid in sorted(range(1, len(word)), key=lambda i: (abs(i - len(word) // 2), i)):
+        ch = word[mid]
+        if not unicodedata.category(ch).startswith("M") and ch not in ZW_JOINERS:
+            return mid
+    return 0
+
+
 def fit_pieces(text: str, n_tokens: Callable[[str], int], limit: int) -> list[str]:
-    """``text`` split at whitespace into consecutive pieces of at most ``limit`` tokens
-    (halving recursively). A single word over the limit stays one piece."""
+    """``text`` split into consecutive pieces of at most ``limit`` tokens, halving
+    recursively: at whitespace first, inside a single over-long word only at a character
+    boundary that keeps marks with their letter. A piece that still cannot fit (one letter
+    with its marks) raises, so input is never truncated silently."""
     if n_tokens(text) <= limit:
         return [text]
     ws = text.split()
-    if len(ws) < 2:
-        return [text]
-    mid = len(ws) // 2
-    left, right = " ".join(ws[:mid]), " ".join(ws[mid:])
+    if len(ws) >= 2:
+        mid = len(ws) // 2
+        left, right = " ".join(ws[:mid]), " ".join(ws[mid:])
+    else:
+        cut = _char_cut(text.strip())
+        if not cut:
+            raise ValueError(f"cannot split {text[:40]!r} to fit {limit} tokens")
+        left, right = text.strip()[:cut], text.strip()[cut:]
     return fit_pieces(left, n_tokens, limit) + fit_pieces(right, n_tokens, limit)
 
 

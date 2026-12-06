@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 import tempfile
 from collections.abc import Callable, Sequence
@@ -58,9 +59,12 @@ def cache_key(
 class TranslationCache:
     """An append-only JSONL cache of translations.
 
-    A run stopped in the middle of an append leaves an incomplete last line: it is dropped
-    (and the file rewritten without it), keeping every complete entry. An unreadable line
-    anywhere else is an error.
+    A run stopped in the middle of an append leaves an incomplete last line, possibly cut
+    inside a UTF-8 character. The file is read as bytes and split on b"\\n"; an unreadable
+    last line is dropped and the complete entries are written to a temporary file that
+    atomically replaces the cache, so a crash during recovery loses nothing. An unreadable
+    line anywhere else is an error. A complete last record without its newline is kept, and
+    :meth:`add` writes the missing newline before appending.
     """
 
     def __init__(self, path: Path):
@@ -68,16 +72,24 @@ class TranslationCache:
         self.entries: dict[str, str] = {}
         if not path.exists():
             return
-        lines = [x for x in path.read_text("utf-8").split("\n") if x.strip()]
+        lines = [x for x in path.read_bytes().split(b"\n") if x.strip()]
         for n, line in enumerate(lines):
             try:
-                row = json.loads(line)
-            except json.JSONDecodeError:
+                row = json.loads(line.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
                 if n != len(lines) - 1:
                     raise
-                path.write_text("".join(x + "\n" for x in lines[:n]), "utf-8")
+                self._replace(b"".join(x + b"\n" for x in lines[:n]))
                 break
             self.entries[row["key"]] = row["translation"]
+
+    def _replace(self, data: bytes) -> None:
+        tmp = self.path.with_name(self.path.name + ".tmp")
+        with tmp.open("wb") as fh:
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, self.path)
 
     def __contains__(self, key: str) -> bool:
         return key in self.entries
@@ -90,7 +102,14 @@ class TranslationCache:
         if not rows:
             return
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        needs_newline = False
+        if self.path.exists() and self.path.stat().st_size:
+            with self.path.open("rb") as fh:
+                fh.seek(-1, os.SEEK_END)
+                needs_newline = fh.read(1) != b"\n"
         with self.path.open("a", encoding="utf-8") as fh:
+            if needs_newline:  # a complete last record written without its newline
+                fh.write("\n")
             for row in rows:
                 fh.write(json.dumps(row, ensure_ascii=False) + "\n")
                 self.entries[row["key"]] = row["translation"]

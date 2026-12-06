@@ -27,7 +27,9 @@ def fake_runner(log):
         assert {r["tgt_lang"] for r in rows} == {"eng_Latn"}
         out.write_text(
             "".join(
-                json.dumps({"key": r["key"], "translation": f"EN({r['text']})"}) + "\n"
+                # unescaped, as the real runner writes it, so U+2028 reaches the reader raw
+                json.dumps({"key": r["key"], "translation": f"EN({r['text']})"}, ensure_ascii=False)
+                + "\n"
                 for r in rows
             ),
             "utf-8",
@@ -156,7 +158,8 @@ def test_runner_imports_only_the_standard_library_at_module_level():
             names |= {a.name.split(".")[0] for a in node.names}
         elif isinstance(node, ast.ImportFrom):
             names.add((node.module or "").split(".")[0])
-    assert names <= {"__future__", "argparse", "json", "sys", "collections", "pathlib"}
+    allowed = {"__future__", "argparse", "json", "sys", "unicodedata", "collections", "pathlib"}
+    assert names <= allowed
 
 
 def test_texts_with_line_separators_survive_the_round_trip(tmp_path):
@@ -187,6 +190,27 @@ def test_a_cut_off_last_cache_line_is_dropped_and_complete_entries_kept(tmp_path
     p.write_text('{"key": "a", "transl\n{"key": "b", "translation": "B"}\n', "utf-8")
     with pytest.raises(json.JSONDecodeError):  # damage before the end is not a cut-off append
         TranslationCache(p)
+
+
+def test_an_append_cut_inside_a_utf8_character_is_recovered(tmp_path):
+    p = tmp_path / "c.jsonl"
+    whole = b'{"key": "a", "translation": "A"}\n'
+    cut = '{"key": "b", "translation": "एक"}'.encode()[:-4]  # ends inside the क bytes
+    p.write_bytes(whole + cut)
+    c = TranslationCache(p)
+    assert c["a"] == "A" and "b" not in c
+    assert p.read_bytes() == whole
+    assert not list(tmp_path.glob("*.tmp"))  # replaced atomically, nothing left behind
+
+
+def test_a_last_record_without_its_newline_is_kept_and_not_glued_to_the_next(tmp_path):
+    p = tmp_path / "c.jsonl"
+    p.write_text('{"key": "a", "translation": "A"}', "utf-8")  # complete, no newline
+    c = TranslationCache(p)
+    assert c["a"] == "A"
+    c.add([{"key": "b", "translation": "B"}])
+    again = TranslationCache(p)
+    assert again["a"] == "A" and again["b"] == "B"
 
 
 def test_decoding_settings_are_part_of_the_cache_identity(tmp_path):
@@ -220,7 +244,15 @@ def test_fit_pieces_splits_long_texts_at_whitespace_in_order():
 
     assert it2.fit_pieces("a b c", n_tokens, 3) == ["a b c"]
     assert it2.fit_pieces("a b c d e", n_tokens, 2) == ["a b", "c", "d e"]
-    assert it2.fit_pieces("abcdef", lambda t: 99, 2) == ["abcdef"]  # one word: kept whole
+
+
+def test_an_over_long_single_word_is_split_between_letters_not_truncated():
+    """CodeRabbit on #50: a single word past the limit must not reach the tokenizer whole."""
+    assert it2.fit_pieces("abcdef", len, 2) == ["a", "bc", "d", "ef"]
+    # never between a letter and its vowel sign: कि = क + ि
+    assert it2.fit_pieces("किकिकि", len, 4) == ["कि", "किकि"]
+    with pytest.raises(ValueError, match="cannot split"):
+        it2.fit_pieces("कि", len, 1)  # one letter with its mark cannot fit: an error, not a cut
 
 
 def test_long_texts_are_translated_in_pieces_and_joined():
