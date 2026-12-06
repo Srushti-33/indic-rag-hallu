@@ -479,3 +479,21 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
   - `scripts/run_val_eval.py --b2 b2_lettuce` runs it on the same pilot records as ours and B1; the README table shows it with the label "zero-shot".
 - **Consequences:** B2 is an out-of-domain reference, not a tuned competitor. If it beats ours on some metric, that is reported as found. Fine-tuning a LettuceDetect-style model on our synthetic data is a separate experiment (C3/T63).
 - **Outcome** (run `20261204-180500-m1-val-63d3187a`, commit df1e9b5, val, 164 records): B2 zero-shot response F1 0.969 (P 1.000, R 0.939), AUROC 0.987, span F1 0.501; ours + C2 (5-fold CV) F1 0.936, AUROC 0.949, span F1 0.650. B2 is stronger at the response level, ours at locating the changed value. Reported as found; no setting of ours was changed after seeing B2.
+
+## D-036 · Baseline B5: translate-test with IndicTrans2 (2026-12-06, T60, before any B5 number)
+
+- **Context:** CLAUDE.md §4.2 requires B5: translate the input to English with IndicTrans2, run an English detector, and project its spans back onto the original answer. With B2 (a multilingual detector run directly on Hindi) it answers C6: is an Indic-native detector needed at all?
+- **Translation** (`translation.py`, `scripts/it2_translate.py`):
+  - `ai4bharat/indictrans2-indic-en-1B` at revision `ac3daf0e` (MIT, gated "auto"), beam search with 5 beams, at most 256 tokens, through `IndicTransToolkit` 1.1.1 (MIT) for its pre- and post-processing, as on the model card.
+  - **A separate environment.** IndicTrans2's remote model code and IndicTransToolkit import modules that transformers 5 removed (checked 2026-12-06: `transformers.onnx` and `transformers.tokenization_utils.PreTrainedTokenizerBase`). They run in a small virtual environment with transformers 4.57.1 (`envs/indictrans2.txt`, `scripts/setup_translate_env.sh`), and the main code calls it as a subprocess on JSONL files. The main environment stays on transformers 5. On 4.57.1 the remote code needs two adjustments, both checked on a randomly initialised model built from the GitHub copy of the code: `GenerationMixin` is added when the class lacks `generate`, and `use_cache=False` (the cached path crashes). Neither changes the output of beam search.
+  - `trust_remote_code=True` is used only at the pinned revision.
+  - Text is translated **sentence by sentence** (our `sentseg`): passages, the question and each answer sentence. Every translation is cached in `data/interim/translations/` by the hash of model, revision, languages and text, so it is never recomputed.
+- **English detector:** `KRLabsOrg/lettucedect-base-modernbert-en-v1` at revision `bbd77832` (MIT, not gated), the English LettuceDetect trained on RAGTruth. Its input is LettuceDetect's own QA prompt (the library's `qa_prompt_en.txt`, the format the model was trained on), followed by the translated answer. Like B2 it runs **zero-shot with its own argmax rule** (P(unsupported) > 0.5) and the maximum P(unsupported) as the response score. Nothing is tuned on our val records.
+- **Span projection** (`text/wordalign.py`):
+  - Each English answer sentence is aligned to its Hindi source sentence word by word, SimAlign-style: mBERT (`google-bert/bert-base-multilingual-cased`, rev `3f076fdb`, Apache-2.0) layer-8 word vectors (subwords averaged) and mutual argmax of cosine similarity (Jalili Sabet et al., Findings of EMNLP 2020, arXiv 2004.08728; verify before citing).
+  - The Hindi words aligned to a flagged English word form the predicted spans; neighbouring flagged words merge into one span.
+  - When a sentence has flagged English words but none of them aligns, the whole Hindi sentence is the span. How often this happens is reported with the result.
+- **Consequences:**
+  - B5 is reported as `zero_shot` beside B2.
+  - Its errors mix translation, alignment and detector errors. That mix is the point of a translate-test baseline, and the alignment fallback count shows how much of it comes from projection.
+  - The B5 run also re-runs ours, B1 and B2 on the same pilot. Their numbers should match the committed run; any difference is reported.

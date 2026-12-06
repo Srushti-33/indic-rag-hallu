@@ -1,5 +1,8 @@
 """M1 val evaluation: ours + C2 vs ours vs B1 under the M1 protocol (T50, D-028, D-032).
 
+Optional baselines on the same pilot records: ``--b2`` (LettuceDetect v2 zero-shot, D-035)
+and ``--b5`` (translate-test with IndicTrans2, D-036).
+
     python scripts/run_val_eval.py --embedder me5-small --detection m1 --require-clean
 
 1. Retrieve top-k for every val question of ``--lang`` (whole corpus) -> Recall@k, nDCG@k,
@@ -36,6 +39,7 @@ from indichallu.data.split import split_dataset
 from indichallu.data.synth.pilot import build_pilot, candidate_sentences, entity_injector
 from indichallu.detection.aggregate import Thresholds, decide
 from indichallu.detection.baselines.lettuce import LettuceModel, b2_detect
+from indichallu.detection.baselines.translate_test import B5Stats, b5_detect, source_texts
 from indichallu.detection.detector import (
     Detector,
     b1_claims,
@@ -53,6 +57,8 @@ from indichallu.eval.spans import span_metrics_by_type
 from indichallu.retrieval.embed import REPO_ROOT, Embedder, load_embedder_config
 from indichallu.retrieval.retrieve import Retriever
 from indichallu.runs import start_run
+from indichallu.text.wordalign import HFWordEmbedder
+from indichallu.translation import SubprocessTranslator
 
 EMBEDDING_CACHE = REPO_ROOT / "data" / "interim" / "embeddings"
 SUMMARY_DIR = REPO_ROOT / "results" / "m1"
@@ -185,6 +191,12 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="also run baseline B2 zero-shot with configs/detection/<name>.yaml (T57, D-035)",
     )
+    p.add_argument(
+        "--b5",
+        default=None,
+        help="also run baseline B5 (translate-test) with configs/detection/<name>.yaml "
+        "(T60, D-036); needs scripts/setup_translate_env.sh first",
+    )
     args = p.parse_args(argv)
     config = {"seed": args.seed, **{k: v for k, v in vars(args).items() if k != "seed"}}
 
@@ -250,6 +262,24 @@ def main(argv: list[str] | None = None) -> int:
         assert all(r.split is Split.VAL for r in pilot)
         print("pilot set (val):", dict(pilot_stats), len(pilot), "records", flush=True)
 
+        translator = None
+        if args.b5:  # translate first, so a broken side environment fails before the NLI work
+            b5_cfg = load_detection_config(args.b5)["b5"]
+            tcfg = b5_cfg["translator"]
+            run.add_model("b5_translator", tcfg["model_id"], revision=tcfg["revision"])
+            translator = SubprocessTranslator(
+                tcfg["model_id"],
+                tcfg["revision"],
+                python=REPO_ROOT / tcfg["python"],
+                device=None if tcfg.get("device") in (None, "auto") else tcfg["device"],
+                batch_size=tcfg.get("batch_size", 16),
+                num_beams=tcfg.get("num_beams", 5),
+                max_length=tcfg.get("max_length", 256),
+            )
+            texts = sorted({t for r in pilot for t in source_texts(r)})
+            translator.translate(texts, ds.lang, "en")
+            print(f"b5: {len(texts)} texts translated or cached", flush=True)
+
         # 3. score once per claim function; "ours" reuses the C2 run's NLI scores
         nli = load_nli(det_cfg)
         c2 = Detector.from_config(det_cfg, ds.lang, nli=nli, refusals=protocol.refusals, ner=ner)
@@ -312,6 +342,48 @@ def main(argv: list[str] | None = None) -> int:
                 zs["response"]["pooled"]["auroc"],
                 "span F1",
                 zs["spans"]["pooled"]["span_f1"],
+                flush=True,
+            )
+
+        if args.b5:  # baseline B5: translate-test, zero-shot, no tuning (D-036)
+            dcfg, acfg = b5_cfg["detector"], b5_cfg["aligner"]
+            run.add_model("b5_detector", dcfg["model_id"], revision=dcfg["revision"])
+            run.add_model("b5_aligner", acfg["model_id"], revision=acfg["revision"])
+            detector = LettuceModel(
+                dcfg["model_id"],
+                dcfg["revision"],
+                device=dcfg.get("device"),
+                max_length=dcfg.get("max_length", 4096),
+            )
+            embedder = HFWordEmbedder(
+                acfg["model_id"],
+                acfg["revision"],
+                layer=acfg.get("layer", 8),
+                device=acfg.get("device"),
+            )
+            stats = B5Stats()
+            threshold = dcfg.get("threshold", 0.5)
+            decided = [
+                b5_detect(r, translator, detector, embedder, threshold, stats) for r in pilot
+            ]
+            write_jsonl(decided, run.path("b5_translate_test.val.zero_shot.jsonl"))
+            run.path("b5_examples.json").write_text(
+                json.dumps(stats.examples, ensure_ascii=False, indent=1) + "\n", "utf-8"
+            )
+            results["b5_translate_test"] = {
+                "zero_shot": {"threshold": threshold, **untyped(metrics(decided))},
+                "projection": stats.as_dict(),
+            }
+            zs = results["b5_translate_test"]["zero_shot"]
+            print(
+                "b5_translate_test zero-shot | response F1",
+                zs["response"]["pooled"]["f1"],
+                "AUROC",
+                zs["response"]["pooled"]["auroc"],
+                "span F1",
+                zs["spans"]["pooled"]["span_f1"],
+                "| projection",
+                stats.as_dict(),
                 flush=True,
             )
 

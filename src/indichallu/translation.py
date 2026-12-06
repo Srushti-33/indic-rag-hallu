@@ -1,0 +1,159 @@
+"""Machine translation for the translate-test baseline B5 (PLAN T60, DECISIONS D-036).
+
+IndicTrans2 needs transformers 4.x, so it runs in a side environment
+(``scripts/setup_translate_env.sh``) and is called as a subprocess on JSONL files
+(``scripts/it2_translate.py``). :class:`SubprocessTranslator` sends only texts it has not
+translated before: every translation is cached on disk (one JSONL line per text, keyed by
+model, revision, language pair and text), so a translation is never recomputed
+(CLAUDE.md §2).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import subprocess
+import tempfile
+from collections.abc import Callable, Sequence
+from pathlib import Path
+from typing import Protocol
+
+from indichallu.retrieval.embed import REPO_ROOT
+
+# our language codes -> IndicTrans2 (FLORES-200) tags
+IT2_TAGS = {
+    "hi": "hin_Deva",
+    "mr": "mar_Deva",
+    "bn": "ben_Beng",
+    "ta": "tam_Taml",
+    "te": "tel_Telu",
+    "kn": "kan_Knda",
+    "ml": "mal_Mlym",
+    "gu": "guj_Gujr",
+    "pa": "pan_Guru",
+    "en": "eng_Latn",
+}
+SCRIPT = REPO_ROOT / "scripts" / "it2_translate.py"
+CACHE_DIR = REPO_ROOT / "data" / "interim" / "translations"
+
+
+class Translator(Protocol):
+    def translate(self, texts: Sequence[str], src: str, tgt: str = "en") -> list[str]:
+        """``texts`` from language ``src`` into ``tgt`` (our codes), in order."""
+        ...
+
+
+def cache_key(model_id: str, revision: str, src: str, tgt: str, text: str) -> str:
+    payload = json.dumps([model_id, revision, src, tgt, text], ensure_ascii=False)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+class TranslationCache:
+    """An append-only JSONL cache of translations."""
+
+    def __init__(self, path: Path):
+        self.path = path
+        self.entries: dict[str, str] = {}
+        if path.exists():
+            for line in path.read_text("utf-8").splitlines():
+                if line.strip():
+                    row = json.loads(line)
+                    self.entries[row["key"]] = row["translation"]
+
+    def __contains__(self, key: str) -> bool:
+        return key in self.entries
+
+    def __getitem__(self, key: str) -> str:
+        return self.entries[key]
+
+    def add(self, rows: Sequence[dict]) -> None:
+        """Store ``{"key", "translation", ...}`` rows (extra fields are kept on disk)."""
+        if not rows:
+            return
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.path.open("a", encoding="utf-8") as fh:
+            for row in rows:
+                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+                self.entries[row["key"]] = row["translation"]
+
+
+Runner = Callable[[list[str]], None]
+
+
+class SubprocessTranslator:
+    """IndicTrans2 in the side environment, behind a disk cache.
+
+    ``python`` is the side environment's interpreter; ``runner`` replaces
+    :func:`subprocess.run` in tests. Empty texts translate to empty strings without a call.
+    """
+
+    def __init__(
+        self,
+        model_id: str,
+        revision: str,
+        python: str | Path,
+        cache_dir: Path = CACHE_DIR,
+        device: str | None = None,
+        batch_size: int = 16,
+        num_beams: int = 5,
+        max_length: int = 256,
+        script: Path = SCRIPT,
+        runner: Runner | None = None,
+    ):
+        self.model_id, self.revision = model_id, revision
+        self.python = str(python)
+        self.device, self.batch_size = device, batch_size
+        self.num_beams, self.max_length = num_beams, max_length
+        self.script = script
+        self.runner = runner or (lambda cmd: subprocess.run(cmd, check=True))
+        name = f"{model_id.replace('/', '__')}@{revision[:12]}.jsonl"
+        self.cache = TranslationCache(cache_dir / name)
+        self.calls = 0  # subprocess calls made (tests; the run log)
+
+    def translate(self, texts: Sequence[str], src: str, tgt: str = "en") -> list[str]:
+        if src not in IT2_TAGS or tgt not in IT2_TAGS:
+            raise ValueError(f"no IndicTrans2 tag for {src!r} -> {tgt!r}")
+        keys = [cache_key(self.model_id, self.revision, src, tgt, t) for t in texts]
+        todo = {}
+        for k, t in zip(keys, texts, strict=True):
+            if t.strip() and k not in self.cache and k not in todo:
+                todo[k] = t
+        if todo:
+            self._run(todo, src, tgt)
+        return [self.cache[k] if t.strip() else "" for k, t in zip(keys, texts, strict=True)]
+
+    def _run(self, todo: dict[str, str], src: str, tgt: str) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            req, out = Path(tmp) / "requests.jsonl", Path(tmp) / "out.jsonl"
+            req.write_text(
+                "".join(
+                    json.dumps(
+                        {"key": k, "src_lang": IT2_TAGS[src], "tgt_lang": IT2_TAGS[tgt], "text": t},
+                        ensure_ascii=False,
+                    )
+                    + "\n"
+                    for k, t in todo.items()
+                ),
+                "utf-8",
+            )
+            cmd = [self.python, str(self.script), "--model", self.model_id]
+            cmd += ["--revision", self.revision, "--requests", str(req), "--out", str(out)]
+            cmd += ["--batch-size", str(self.batch_size), "--num-beams", str(self.num_beams)]
+            cmd += ["--max-length", str(self.max_length)]
+            if self.device:
+                cmd += ["--device", self.device]
+            self.runner(cmd)
+            self.calls += 1
+            got = {
+                row["key"]: row["translation"]
+                for row in (json.loads(x) for x in out.read_text("utf-8").splitlines() if x.strip())
+            }
+        missing = set(todo) - set(got)
+        if missing:
+            raise RuntimeError(f"the translator returned no translation for {len(missing)} texts")
+        self.cache.add(
+            [
+                {"key": k, "translation": got[k], "src": src, "tgt": tgt, "text": t}
+                for k, t in todo.items()
+            ]
+        )

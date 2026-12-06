@@ -82,13 +82,15 @@ Every model and dataset this project plans to use. **Checked against the Hugging
 |---|---|---|---|---|---|---|---|
 | `KRLabsOrg/lettucedect-v2-mmbert-base` | `e4b105921ef7` | Apache-2.0 | no | 308M | yes | M1 (B2, `configs/detection/b2_lettuce.yaml`, D-035) | Card cites arXiv 2607.00895 (GroundLM 2026 @ EMNLP 2026). That matches the ID given in CLAUDE.md §4.1. Card says it is multilingual via PsiloQA (14 langs). |
 | `KRLabsOrg/lettucedect-v2-qwen-2b` | `1833c76f4408` | Apache-2.0 | no | 2.27B | yes | M1 (optional B2b) | Larger LettuceDetect v2 variant. |
+| `KRLabsOrg/lettucedect-base-modernbert-en-v1` | `bbd77832f52f` | MIT | no | 150M; 0.60 GB | yes | M1 (B5 English detector, `configs/detection/b5_translate.yaml`, D-036) | English LettuceDetect v1 trained on RAGTruth; input = the library's QA prompt + answer. Checked 2026-12-06. |
 
 ### 2.5 Indic tooling models
 
 | HF ID | Revision | Licence | Gated | Params / download | 16 GB? | M0? | Notes |
 |---|---|---|---|---|---|---|---|
 | `ai4bharat/IndicNER` | `b56cb5e9bdf3` | MIT | **auto** | 0.67 GB | yes | **yes** (ENTITY/LOCATION verifier and injection, T49, `configs/detection/m1_entity.yaml`) | Accept terms on HF first. |
-| `ai4bharat/indictrans2-indic-en-1B` | `ac3daf0ecd37` | MIT | **auto** | 1.02B | yes | M1 (B5, C4) | Translate-test baseline. |
+| `ai4bharat/indictrans2-indic-en-1B` | `ac3daf0ecd37` | MIT | **auto** | 1.02B; repo 8.19 GB (PyTorch + safetensors copies; only one is loaded) | yes | M1 (B5, C4; `configs/detection/b5_translate.yaml`, D-036) | Translate-test baseline. Remote code (`trust_remote_code`, pinned revision) needs transformers 4.x: runs in the side environment `envs/indictrans2.txt`. |
+| `google-bert/bert-base-multilingual-cased` | `3f076fdb1ab6` | Apache-2.0 | no | 178M; 0.71 GB | yes | M1 (B5 word alignment, layer 8, D-036) | SimAlign-style mutual-argmax alignment for projecting B5's spans. Checked 2026-12-06. |
 | `ai4bharat/indictrans2-en-indic-1B` | `89cd0007fd7b` | MIT | **auto** | 1.12B | yes | M1 (translated RAGTruth) | |
 | `ai4bharat/indictrans2-indic-en-dist-200M` | `d66a2122ad6d` | MIT | **auto** | 228M | yes (CPU ok) | dev | Distilled; for quick tests. |
 
@@ -102,7 +104,8 @@ Every model and dataset this project plans to use. **Checked against the Hugging
 | `llama-index-core` *or* `langchain-core` | MIT | to check at T01 | Thin orchestration only (deck commitment) |
 | `scikit-learn`, `matplotlib`, `jupyter`, `pydantic`, `pyyaml`, `pytest`, `gradio` | BSD/MIT/Apache | to check at T01 | Metrics, plots, schema, tests, demo |
 | `lm-polygraph` | to check | M1 | Baseline B4 |
-| `lettucedetect` | not used: B2 runs with plain transformers (D-035) | M1 | — |
+| `lettucedetect` | not used: B2 and B5 run with plain transformers (D-035, D-036); B5 copies its English QA prompt (MIT) | M1 | — |
+| `IndicTransToolkit` 1.1.1 | MIT (PyPI) | 2026-12-06 | IndicTrans2 pre/post-processing for B5; **side environment only** (`envs/indictrans2.txt`: transformers 4.57.1, huggingface-hub 0.36.2, sentencepiece 0.2.1), because it imports a module transformers 5 removed (D-036) |
 | Unicode CLDR release-49, `common/rbnf/hi.xml` (data, not a package) | Unicode-DFS-2016 | 2026-11-30 | Hindi number words for the NUMERICAL verifier (`configs/numbers/hi.yaml`, SHA-256 `0e36dbbb…` recorded there; D-030) |
 | Unicode CLDR release-49, `common/main/{hi,bn,ta,te,mr,kn,ml,gu,pa}.xml` (data, not a package) | Unicode-3.0 | 2026-11-30 | Month, weekday and era names for the TEMPORAL verifier (`configs/dates/<lang>.yaml`, SHA-256 and SPDX licence recorded there; D-030). Hindi ordinals come from `rbnf/hi.xml` (row above) |
 
