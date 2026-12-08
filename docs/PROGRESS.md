@@ -4,6 +4,22 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 ---
 
+## 2026-12-08
+
+**Done**
+- **Demo: faster to first result (branch `perf/demo-preload-streaming`).** The models load when the demo starts (`DEMO_PRELOAD=0` skips it), so the first check is not slower than the rest. A check now fills the page in stages (retrieved passages, then the answer, then the verdicts) and shows how long each stage took. Timing labels corrected from the old "~10 min" / "20+ min".
+- Measured on one laptop CPU (Windows, no GPU, Docker): preload 4.3 s with warm caches; a detection-only check 19.6 s, all of it the NLI + typed-check stage; six Ollama generations (Qwen3-4B-Instruct-2507, cached in `data/interim/generations/`) took 48-202 s for 4.7k-11k-token prompts. These are single local measurements, not results for the paper.
+- Tests: four new in `tests/test_demo_app.py` (staged yields, generate path, empty inputs, preload). 2737 passed, ruff clean.
+
+**Learned**
+- The long generation time is prompt processing: Qwen's tokenizer spends about one token per Devanagari character, so three whole passages are 5k-11k tokens, on CPU.
+- Not done: token-by-token streaming of the answer (the Ollama backend uses `stream: false`), and cutting the NLI work (window selection, int8). Both can change results and need a val-set check first.
+
+**Next**
+- Measure NLI window pruning and int8 quantisation on val before adopting either.
+
+---
+
 ## 2026-12-06
 
 **Done**

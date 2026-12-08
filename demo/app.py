@@ -8,10 +8,12 @@ retrieved evidence supports, down to the number or date that it does not.
   git commit they came from). ``DEMO_EXAMPLE=N`` opens the page with example N shown.
 * **Check an answer** (live): paste any Hindi question and answer. The demo retrieves evidence
   from the Hindi IndicQA corpus and runs the M1 detector (``configs/detection/m1.yaml``:
-  claims, multilingual NLI, the typed number and date verifiers). About 10 minutes on a
-  laptop CPU (the NLI model is the slow part); seconds on a GPU.
+  claims, multilingual NLI, the typed number and date verifiers). About 20 seconds on a
+  laptop CPU once the models are loaded (one measurement; the demo shows the time each stage
+  took). The models load when the demo starts (``DEMO_PRELOAD=0`` skips that).
 * **Generate and check**: the local generator (Ollama) answers from the retrieved passages
-  first. 20+ minutes on a laptop CPU.
+  first. Six generations on a laptop CPU took 48-202 s, the prompt (4.7k-11k tokens) being
+  the cost; the page shows the passages, then the answer, then the verdicts as they arrive.
 
 The corpus is Hindi Wikipedia (IndicQA), so ask about topics it covers; for anything else the
 retrieved passages are unrelated and claims come out UNSUPPORTED. Thresholds are the
@@ -23,7 +25,9 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from functools import lru_cache
+from html import escape
 from pathlib import Path
 
 import gradio as gr
@@ -107,17 +111,60 @@ def show(record: Record):
     )
 
 
+def status(message: str) -> str:
+    """A one-line progress note shown in the summary slot while a stage is running."""
+    return f"<div style='color:#6b7280;padding:8px 0'>{escape(message)}</div>"
+
+
+def timing_line(seconds: dict[str, float]) -> str:
+    """How long each stage of this check took, shown above the result."""
+    parts = ", ".join(f"{name} {s:.1f} s" for name, s in seconds.items())
+    return f"<div style='color:#6b7280;font-size:0.85em;padding-bottom:6px'>Took {parts}.</div>"
+
+
 def check(question: str, answer: str, generate: bool):
+    """Runs the check in stages and yields after each, so the page fills in as results
+    arrive: the retrieved passages, then the answer (typed or generated), then the verdicts.
+    Gradio treats a generator as a streaming handler."""
     question = (question or "").strip()
     if not question:
         raise gr.Error("प्रश्न लिखें / enter a question")
+    seconds: dict[str, float] = {}
+    t0 = time.perf_counter()
+    yield status("Loading models (first check only)…"), "", "", ""
     retriever, detector = pipeline()
+    seconds["load"] = time.perf_counter() - t0
+
+    t0 = time.perf_counter()
     hits = retriever.retrieve([question], k=3)[0]
+    seconds["retrieve"] = time.perf_counter() - t0
+    preview = Record(
+        id="hi-demo",
+        lang=LANG,
+        split="test",
+        source="injected",
+        question=question,
+        retrieved=hits,
+        answer="",
+    )
+    next_step = "generating the answer…" if generate else "checking claims…"
+    yield status(f"Evidence retrieved; {next_step}"), "", "", render_passages(preview)
+
     if generate:
+        t0 = time.perf_counter()
         gen_cfg = load_generator_config("m0")
         answer = Generator(gen_cfg).generate(build_prompt(LANG, question, hits))[0].text
+        seconds["generate"] = time.perf_counter() - t0
     if not (answer or "").strip():
         raise gr.Error("उत्तर लिखें या 'Generate' चुनें / enter an answer or choose Generate")
+    yield (
+        status("Answer ready; checking claims against the evidence…"),
+        f"<div style='padding:10px;line-height:1.9'>{escape(answer.strip())}</div>",
+        "",
+        render_passages(preview),
+    )
+
+    t0 = time.perf_counter()
     record = Record(
         id="hi-demo",
         lang=LANG,
@@ -128,7 +175,9 @@ def check(question: str, answer: str, generate: bool):
         answer=answer.strip(),
         generator=load_generator_config("m0").record_info() if generate else None,
     )
-    return show(detector.detect(record))
+    summary, shown_answer, claims, passages = show(detector.detect(record))
+    seconds["check"] = time.perf_counter() - t0
+    yield timing_line(seconds) + summary, shown_answer, claims, passages
 
 
 SOURCE, CHECKED = load_examples()
@@ -178,8 +227,10 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
             q = gr.Textbox(label="प्रश्न (question)", value=START[1])
             a = gr.Textbox(label="उत्तर (answer to check)", lines=3, value=START[2])
             with gr.Row():
-                g = gr.Checkbox(label="Generate the answer with the local LLM (20+ min on CPU)")
-                btn = gr.Button("Check (live, ~10 min on CPU)", variant="primary")
+                g = gr.Checkbox(
+                    label="Generate the answer with the local LLM (1–4 min more on CPU)"
+                )
+                btn = gr.Button("Check (live, ~20 s on CPU)", variant="primary")
         with gr.Column(scale=2):
             pick = gr.Dropdown(LABELS, label="Checked examples (instant)", value=START[0])
             note = gr.Markdown(START[3])
@@ -195,5 +246,16 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
     btn.click(check, [q, a, g], outputs)
     pick.input(open_example, [pick], [q, a, note, *outputs])
 
+
+def preload() -> float:
+    """Builds the retrieval index and loads the NLI model now, so the first check is not
+    slower than the rest. Returns the seconds it took."""
+    t0 = time.perf_counter()
+    pipeline()
+    return time.perf_counter() - t0
+
+
 if __name__ == "__main__":
+    if os.environ.get("DEMO_PRELOAD", "1") != "0":  # DEMO_PRELOAD=0 starts instantly
+        print(f"Models ready in {preload():.0f} s", flush=True)
     demo.launch(server_name="0.0.0.0", server_port=7860)
