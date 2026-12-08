@@ -9,7 +9,9 @@ Dated log of what was done, what broke, and what's next. Newest first.
 **Done**
 - **Demo: faster to first result (branch `perf/demo-preload-streaming`).** The models load when the demo starts (`DEMO_PRELOAD=0` skips it), so the first check is not slower than the rest. A check now fills the page in stages (retrieved passages, then the answer, then the verdicts) and shows how long each stage took. Timing labels corrected from the old "~10 min" / "20+ min".
 - Measured on one laptop CPU (Windows, no GPU, Docker): preload 4.3 s with warm caches; a detection-only check 19.6 s, all of it the NLI + typed-check stage; six Ollama generations (Qwen3-4B-Instruct-2507, cached in `data/interim/generations/`) took 48-202 s for 4.7k-11k-token prompts. These are single local measurements, not results for the paper.
-- Tests: four new in `tests/test_demo_app.py` (staged yields, generate path, empty inputs, preload). 2737 passed, ruff clean.
+- **Live clock and "Worked for".** While a slow stage runs (loading, generating, checking) the status line counts its seconds and the whole check's total; the result then says "Worked for N s" with each stage's share. An answer served from the generation cache is marked as such, with what it cost when first generated (the stage time alone would read 0.0 s and mislead).
+- **Dark theme fix.** Gradio's dark theme colours `p`, `th`, `td`, `b` and `div` text directly, so the dark text colour set on the white cards was overridden and the result was pale on white. Every text element in `viz.py` now carries its own colour (checked in the browser: computed colour `#111827` in dark theme).
+- Tests: new in `tests/test_demo_app.py` (staged yields, live clock, generate path, cached-answer note, errors, empty inputs, preload) and `tests/test_viz.py` (explicit colour on every text element).
 
 **Learned**
 - The long generation time is prompt processing: Qwen's tokenizer spends about one token per Devanagari character, so three whole passages are 5k-11k tokens, on CPU.

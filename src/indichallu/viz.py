@@ -11,7 +11,10 @@
 * :func:`render_pipeline` and :func:`render_legend`: static explanations.
 
 Everything user-supplied is HTML-escaped. Styles are inline (no CSS classes), with explicit
-text and background colours so the page reads the same in light and dark themes.
+text and background colours so the page reads the same in light and dark themes. The text
+colour is set on every text element (``p``, ``th``, ``td``, ``b`` and the passage ``div``s),
+not only on the card: Gradio's dark theme colours those elements directly, so a colour
+inherited from the card is overridden and the text came out pale on the white card.
 """
 
 from __future__ import annotations
@@ -84,9 +87,18 @@ def render_answer(record: Record) -> str:
         pos = c.end
     out.append(escape(record.answer[pos:]))
     return (
-        f'<div style="{CARD}"><p style="font-size:1.25em;line-height:2;margin:0">'
+        f'<div style="{CARD}"><p style="color:{INK};font-size:1.25em;line-height:2;margin:0">'
         + "".join(out)
         + "</p></div>"
+    )
+
+
+def render_plain_answer(answer: str) -> str:
+    """The answer as plain text on the same card, for while its claims are still being
+    checked (the demo shows it as soon as it is typed or generated)."""
+    return (
+        f'<div style="{CARD}"><p style="color:{INK};font-size:1.25em;line-height:2;margin:0">'
+        f"{escape(answer)}</p></div>"
     )
 
 
@@ -208,17 +220,18 @@ def render_passages(record: Record) -> str:
                 marks.setdefault(span, []).append(i)
         if marks:
             body = (
-                f'<div style="line-height:1.9">{_snippet(p.text, marks)}</div>'
+                f'<div style="color:{INK};line-height:1.9">{_snippet(p.text, marks)}</div>'
                 f'<details style="margin-top:6px"><summary style="color:{MUTED};cursor:pointer">'
                 "show full passage</summary>"
-                f'<div style="line-height:1.8;margin-top:4px">{escape(p.text)}</div></details>'
+                f'<div style="color:{INK};line-height:1.8;margin-top:4px">{escape(p.text)}</div>'
+                "</details>"
             )
         else:
             short = p.text if len(p.text) <= 300 else p.text[:300].rsplit(" ", 1)[0] + " …"
-            body = f'<div style="line-height:1.8">{escape(short)}</div>' + (
+            body = f'<div style="color:{INK};line-height:1.8">{escape(short)}</div>' + (
                 f'<details style="margin-top:6px"><summary style="color:{MUTED};'
                 'cursor:pointer">show full passage</summary>'
-                f'<div style="line-height:1.8;margin-top:4px">{escape(p.text)}</div>'
+                f'<div style="color:{INK};line-height:1.8;margin-top:4px">{escape(p.text)}</div>'
                 "</details>"
                 if short != p.text
                 else ""
@@ -237,7 +250,7 @@ def render_passages(record: Record) -> str:
         items.append(
             f'<div style="{CARD};margin-bottom:10px">'
             '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">'
-            f"<b>[{p.rank}]</b>"
+            f"<b style='color:{INK}'>[{p.rank}]</b>"
             '<div style="flex:0 0 120px;height:8px;background:#e5e7eb;border-radius:4px">'
             f'<div style="width:{width:.0f}%;height:8px;background:#6366f1;border-radius:4px">'
             f"</div></div><small style='color:{MUTED}'>retrieval score {p.score:.3f}</small>"
@@ -253,7 +266,7 @@ def render_passages(record: Record) -> str:
 def render_claims_table(record: Record) -> str:
     """:func:`render_claims` as an HTML table (proportional font, verdict colours)."""
     head = "".join(
-        f'<th style="text-align:left;padding:6px 8px;border-bottom:2px solid #e5e7eb">'
+        f'<th style="color:{INK};text-align:left;padding:6px 8px;border-bottom:2px solid #e5e7eb">'
         f"{escape(h)}</th>"
         for h in ["#", *CLAIM_HEADERS]
     )
@@ -262,7 +275,9 @@ def render_claims_table(record: Record) -> str:
         cells = [str(i), *row]
         tds = []
         for k, v in enumerate(cells):
-            style = "padding:6px 8px;border-bottom:1px solid #f3f4f6;vertical-align:top"
+            style = (
+                f"color:{INK};padding:6px 8px;border-bottom:1px solid #f3f4f6;vertical-align:top"
+            )
             if k == 2:  # verdict
                 style += f";background:{COLOURS[c.verdict]};font-weight:700"
             if v == "mismatch":

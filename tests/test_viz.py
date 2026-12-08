@@ -137,3 +137,32 @@ def test_closest_sentence_is_found_by_shared_words_and_shown_with_the_full_passa
     r["claims"][0]["text"] = r["answer"][r["claims"][0]["start"] : r["claims"][0]["end"]]
     html = render_passages(Record.model_validate(r))
     assert "show full passage" in html and "claim 1" in html
+
+
+def test_every_text_element_has_its_own_colour():
+    """Dark theme (Gradio colours p, th, td, b and div text itself, which overrode the colour
+    inherited from the white card and left pale text on white): each text element carries an
+    explicit colour."""
+    import re
+    import sys
+    from pathlib import Path
+
+    from indichallu.viz import render_plain_answer
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "demo"))
+    import app  # noqa: PLC0415
+
+    record = app.CHECKED[0]["record"]
+    pages = [
+        render_answer(record),
+        render_plain_answer("उत्तर"),
+        render_summary(record),
+        render_claims_table(record),
+        render_passages(record),
+    ]
+    for html in pages:
+        for tag in re.findall(r"<(?:p|th|td|b)\b[^>]*>", html):
+            assert "color:" in tag, tag
+        # a text-holding div (passage body, snippet) must set its colour too
+        for tag in re.findall(r'<div style="[^"]*line-height[^"]*">', html):
+            assert "color:" in tag, tag

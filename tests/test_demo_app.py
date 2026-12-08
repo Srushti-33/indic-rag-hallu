@@ -52,35 +52,63 @@ class FakeRetriever:
         return [[passage] for _ in queries]
 
 
-def stub_pipeline(app, monkeypatch):
+class SlowDetector:
+    """Wraps a detector so ``detect`` takes ``delay`` seconds (for the live clock)."""
+
+    def __init__(self, inner, delay):
+        self.inner, self.delay = inner, delay
+
+    def detect(self, record):
+        import time
+
+        time.sleep(self.delay)
+        return self.inner.detect(record)
+
+
+def stub_pipeline(app, monkeypatch, delay=0.0):
     calls = []
 
     def fake():
         calls.append(1)
-        return FakeRetriever(), app.make_detector(nli=EntailAll())
+        detector = app.make_detector(nli=EntailAll())
+        return FakeRetriever(), SlowDetector(detector, delay) if delay else detector
 
     monkeypatch.setattr(app, "pipeline", fake)
     return calls
 
 
+QUESTION = "यह योजना कौन चलाता है?"
+ANSWER = "यह योजना राज्य सरकार द्वारा चलाई जाती है।"
+
+
 def test_check_fills_the_page_in_stages(monkeypatch):
     """Passages first, then the answer, then the verdicts: the page is never blank while the
-    slow stages run, and the final yield carries the per-stage timing."""
+    slow stages run, and the final yield says how long the whole check took."""
     app = load_app()
     stub_pipeline(app, monkeypatch)
-    stages = list(
-        app.check("यह योजना कौन चलाता है?", "यह योजना राज्य सरकार द्वारा चलाई जाती है।", False)
-    )
-    assert len(stages) == 4
-    assert "retrieval score" not in stages[0][3]  # nothing retrieved yet
-    assert "retrieval score" in stages[1][3] and stages[1][2] == ""  # passages, no verdicts
-    assert "राज्य सरकार" in stages[2][1] and stages[2][2] == ""  # answer, still no verdicts
-    summary, answer, claims, passages = stages[3]
-    assert "Took" in summary and "retrieve" in summary and "generate" not in summary
+    stages = list(app.check(QUESTION, ANSWER, False))
+    first_passages = next(i for i, st in enumerate(stages) if "retrieval score" in st[3])
+    first_answer = next(i for i, st in enumerate(stages) if "राज्य सरकार" in st[1])
+    assert first_passages < first_answer < len(stages) - 1
+    assert all(st[2] == "" for st in stages[:-1])  # no verdicts until the last yield
+    summary, answer, claims, passages = stages[-1]
+    assert "Worked for" in summary and "retrieve" in summary and "generate" not in summary
     assert "<table" in claims and "retrieval score" in passages
 
 
-def test_check_generates_the_answer_when_asked(monkeypatch):
+def test_status_line_counts_seconds_while_a_stage_runs(monkeypatch):
+    """The clock keeps moving through a slow stage, and shows the whole check's total."""
+    app = load_app()
+    monkeypatch.setattr(app, "TICK_SECONDS", 0.05)
+    stub_pipeline(app, monkeypatch, delay=0.4)
+    stages = list(app.check(QUESTION, ANSWER, False))
+    ticks = [st[0] for st in stages if "Checking claims against the evidence" in st[0]]
+    assert len(ticks) >= 3  # refreshed several times while detect() slept
+    assert all("total" in t for t in ticks)
+    assert "Worked for" in stages[-1][0]
+
+
+def test_check_generates_the_answer_and_reports_its_time(monkeypatch):
     from indichallu.generation.backends import Generation
 
     app = load_app()
@@ -91,12 +119,32 @@ def test_check_generates_the_answer_when_asked(monkeypatch):
             pass
 
         def generate(self, prompt):
-            return Generation(text="यह योजना राज्य सरकार द्वारा चलाई जाती है।", raw=""), False
+            return Generation(text=ANSWER, raw="", seconds=51.0), False
 
     monkeypatch.setattr(app, "Generator", FakeGenerator)
-    stages = list(app.check("यह योजना कौन चलाता है?", "", True))
-    assert "generate" in stages[-1][0]  # the generation time is reported
+    stages = list(app.check(QUESTION, "", True))
+    assert any("Generating the answer" in st[0] for st in stages)
+    assert any("Answer ready in" in st[0] for st in stages)
+    assert "generate" in stages[-1][0] and "from cache" not in stages[-1][0]
     assert "<table" in stages[-1][2]
+
+
+def test_a_cached_answer_says_so_and_what_it_cost_the_first_time(monkeypatch):
+    from indichallu.generation.backends import Generation
+
+    app = load_app()
+    stub_pipeline(app, monkeypatch)
+
+    class CachedGenerator:
+        def __init__(self, cfg):
+            pass
+
+        def generate(self, prompt):
+            return Generation(text=ANSWER, raw="", seconds=51.0), True
+
+    monkeypatch.setattr(app, "Generator", CachedGenerator)
+    summary = list(app.check(QUESTION, "", True))[-1][0]
+    assert "from cache; took 51 s when first generated" in summary
 
 
 def test_check_rejects_an_empty_question_and_an_empty_answer(monkeypatch):
@@ -109,6 +157,21 @@ def test_check_rejects_an_empty_question_and_an_empty_answer(monkeypatch):
         list(app.check("  ", "उत्तर", False))
     with pytest.raises(gr.Error):
         list(app.check("प्रश्न?", "  ", False))
+
+
+def test_an_error_inside_a_stage_reaches_the_user(monkeypatch):
+    import gradio as gr
+    import pytest
+
+    app = load_app()
+
+    def boom():
+        raise RuntimeError("model missing")
+
+    monkeypatch.setattr(app, "pipeline", boom)
+    with pytest.raises(RuntimeError, match="model missing"):
+        list(app.check(QUESTION, ANSWER, False))
+    assert gr.Error  # (the demo shows the exception text in Gradio's error toast)
 
 
 def test_preload_builds_the_pipeline_once(monkeypatch):

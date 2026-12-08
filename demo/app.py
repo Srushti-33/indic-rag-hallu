@@ -23,6 +23,7 @@ config's starting values.
 
 from __future__ import annotations
 
+import concurrent.futures
 import json
 import os
 import time
@@ -48,6 +49,7 @@ from indichallu.viz import (
     render_legend,
     render_passages,
     render_pipeline,
+    render_plain_answer,
     render_summary,
 )
 
@@ -111,28 +113,63 @@ def show(record: Record):
     )
 
 
+TICK_SECONDS = 1.0  # how often the page's elapsed-time line refreshes while a stage runs
+
+
 def status(message: str) -> str:
     """A one-line progress note shown in the summary slot while a stage is running."""
     return f"<div style='color:#6b7280;padding:8px 0'>{escape(message)}</div>"
 
 
-def timing_line(seconds: dict[str, float]) -> str:
-    """How long each stage of this check took, shown above the result."""
-    parts = ", ".join(f"{name} {s:.1f} s" for name, s in seconds.items())
-    return f"<div style='color:#6b7280;font-size:0.85em;padding-bottom:6px'>Took {parts}.</div>"
+def timing_line(seconds: dict[str, float], notes: dict[str, str] | None = None) -> str:
+    """How long this check took (``Worked for``) and each stage's share, shown above the
+    result. ``notes`` adds a remark to a stage, e.g. an answer served from the cache."""
+    notes = notes or {}
+    parts = ", ".join(f"{name} {s:.1f} s{notes.get(name, '')}" for name, s in seconds.items())
+    total = sum(seconds.values())
+    return (
+        "<div style='color:#6b7280;font-size:0.85em;padding-bottom:6px'>"
+        f"Worked for {total:.1f} s: {escape(parts)}.</div>"
+    )
+
+
+def run_with_ticker(fn, show, label: str):
+    """Runs ``fn`` in a worker thread and yields ``show(f"{label}… N s")`` about once a second
+    until it finishes, so the page's clock keeps moving through a slow stage. Returns ``fn``'s
+    result (use ``result = yield from run_with_ticker(...)``); an exception in ``fn`` is
+    raised here."""
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(fn)
+        start = time.perf_counter()
+        yield show(f"{label}… 0 s")
+        while True:
+            try:
+                return future.result(timeout=TICK_SECONDS)
+            except concurrent.futures.TimeoutError:
+                yield show(f"{label}… {time.perf_counter() - start:.0f} s")
 
 
 def check(question: str, answer: str, generate: bool):
     """Runs the check in stages and yields after each, so the page fills in as results
     arrive: the retrieved passages, then the answer (typed or generated), then the verdicts.
-    Gradio treats a generator as a streaming handler."""
+    While a slow stage runs (loading, generating, checking) the status line counts its
+    seconds; at the end the result says how long the whole check took. Gradio treats a
+    generator as a streaming handler."""
     question = (question or "").strip()
     if not question:
         raise gr.Error("प्रश्न लिखें / enter a question")
     seconds: dict[str, float] = {}
+    notes: dict[str, str] = {}
+    t_all = time.perf_counter()
+
+    def view(message: str, answer_html: str = "", passages_html: str = ""):
+        total = time.perf_counter() - t_all
+        return status(f"{message} · total {total:.0f} s"), answer_html, "", passages_html
+
     t0 = time.perf_counter()
-    yield status("Loading models (first check only)…"), "", "", ""
-    retriever, detector = pipeline()
+    retriever, detector = yield from run_with_ticker(
+        lambda: pipeline(), view, "Loading models (first check only)"
+    )
     seconds["load"] = time.perf_counter() - t0
 
     t0 = time.perf_counter()
@@ -147,22 +184,30 @@ def check(question: str, answer: str, generate: bool):
         retrieved=hits,
         answer="",
     )
-    next_step = "generating the answer…" if generate else "checking claims…"
-    yield status(f"Evidence retrieved; {next_step}"), "", "", render_passages(preview)
+    passages_html = render_passages(preview)
+    yield view("Evidence retrieved", passages_html=passages_html)
 
     if generate:
         t0 = time.perf_counter()
         gen_cfg = load_generator_config("m0")
-        answer = Generator(gen_cfg).generate(build_prompt(LANG, question, hits))[0].text
+        generation, from_cache = yield from run_with_ticker(
+            lambda: Generator(gen_cfg).generate(build_prompt(LANG, question, hits)),
+            lambda m: view(m, passages_html=passages_html),
+            "Generating the answer",
+        )
+        answer = generation.text
         seconds["generate"] = time.perf_counter() - t0
+        if from_cache:  # the answer was stored by an earlier run: say what it cost then
+            first = (
+                f"; took {generation.seconds:.0f} s when first generated"
+                if generation.seconds
+                else ""
+            )
+            notes["generate"] = f" (from cache{first})"
     if not (answer or "").strip():
         raise gr.Error("उत्तर लिखें या 'Generate' चुनें / enter an answer or choose Generate")
-    yield (
-        status("Answer ready; checking claims against the evidence…"),
-        f"<div style='padding:10px;line-height:1.9'>{escape(answer.strip())}</div>",
-        "",
-        render_passages(preview),
-    )
+    spent = f" in {seconds['generate']:.1f} s" if "generate" in seconds else ""
+    yield view(f"Answer ready{spent}", render_plain_answer(answer.strip()), passages_html)
 
     t0 = time.perf_counter()
     record = Record(
@@ -175,9 +220,14 @@ def check(question: str, answer: str, generate: bool):
         answer=answer.strip(),
         generator=load_generator_config("m0").record_info() if generate else None,
     )
-    summary, shown_answer, claims, passages = show(detector.detect(record))
+    detected = yield from run_with_ticker(
+        lambda: detector.detect(record),
+        lambda m: view(m, render_plain_answer(answer.strip()), passages_html),
+        "Checking claims against the evidence",
+    )
+    summary, shown_answer, claims, passages = show(detected)
     seconds["check"] = time.perf_counter() - t0
-    yield timing_line(seconds) + summary, shown_answer, claims, passages
+    yield timing_line(seconds, notes) + summary, shown_answer, claims, passages
 
 
 SOURCE, CHECKED = load_examples()
