@@ -39,6 +39,15 @@ def test_checked_examples_load_and_render():
 
 
 class FakeRetriever:
+    warmed = 0  # how many times the question encoder was warmed up
+
+    def __init__(self):
+        type(self).warmed = 0
+        self.embedder = self
+
+    def warm_up(self):
+        type(self).warmed += 1
+
     def retrieve(self, queries, k):
         from indichallu.data.schema import RetrievedPassage
 
@@ -174,8 +183,46 @@ def test_an_error_inside_a_stage_reaches_the_user(monkeypatch):
     assert gr.Error  # (the demo shows the exception text in Gradio's error toast)
 
 
-def test_preload_builds_the_pipeline_once(monkeypatch):
+def test_preload_builds_the_pipeline_once_and_warms_the_encoder(monkeypatch):
     app = load_app()
     calls = stub_pipeline(app, monkeypatch)
     assert app.preload() >= 0
     assert calls == [1]
+    assert FakeRetriever.warmed == 1  # the question encoder is loaded now, not on the first query
+
+
+def test_a_worker_that_raises_timeout_error_is_reported_not_ticked_forever():
+    """On Python 3.11 concurrent.futures.TimeoutError is the builtin TimeoutError, so a worker
+    that fails with a socket timeout used to look like "still running" and the generator
+    never ended (CodeRabbit on #51)."""
+    import pytest
+
+    app = load_app()
+
+    def worker():
+        raise TimeoutError("read timed out")
+
+    ticker = app.run_with_ticker(worker, lambda message: message, "Generating")
+    with pytest.raises(TimeoutError, match="read timed out"):
+        for _ in range(50):  # bounded: the old code never raised, it ticked without end
+            next(ticker)
+
+
+def test_a_slow_worker_still_ticks_and_then_returns_its_result(monkeypatch):
+    import time
+
+    app = load_app()
+    monkeypatch.setattr(app, "TICK_SECONDS", 0.05)
+
+    def worker():
+        time.sleep(0.3)
+        return "done"
+
+    ticker = app.run_with_ticker(worker, lambda message: message, "Working")
+    ticks = []
+    try:
+        while True:
+            ticks.append(next(ticker))
+    except StopIteration as stop:
+        assert stop.value == "done"
+    assert len(ticks) >= 3

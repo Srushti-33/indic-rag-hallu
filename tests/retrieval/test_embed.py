@@ -101,6 +101,20 @@ def test_cache_avoids_recomputation(tmp_path):
     assert len(list((tmp_path / "fake").glob("*.npy"))) == 1
 
 
+def test_warm_up_reaches_the_encoder_even_when_everything_is_cached(tmp_path):
+    """Preload must load the model. A cache hit never calls the encoder, and a fixed
+    warm-up text would itself be cached after the first start, so warm_up bypasses the cache."""
+    enc = FakeEncoder(8)
+    e = Embedder(CFG, enc, cache_dir=tmp_path)
+    e.embed_passages(["क", "ख"])
+    e.embed_passages(["क", "ख"])  # served from the cache
+    assert len(enc.calls) == 1
+    e.warm_up()
+    e.warm_up()  # a second start: still reaches the encoder
+    assert enc.calls[1:] == [["query: warm-up"], ["query: warm-up"]]
+    assert len(list((tmp_path / "fake").glob("*.npy"))) == 1  # nothing new was cached
+
+
 @pytest.mark.parametrize(
     "change",
     [

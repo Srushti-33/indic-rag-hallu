@@ -162,7 +162,7 @@ docker compose build                                            # Python 3.11, C
 docker compose run --rm dev pytest                              # test suite (CPU, no downloads)
 docker compose run --rm dev python scripts/download_indicqa.py  # Hindi IndicQA, pinned + verified
 docker compose run --rm dev python scripts/make_tables.py       # regenerate the table above
-docker compose run --rm -p 7860:7860 dev python demo/app.py     # demo at http://localhost:7860 (CPU: ~20 s per check, +1-4 min if it generates the answer)
+docker compose run --rm -p 7860:7860 dev python demo/app.py     # demo at http://localhost:7860 (CPU: the page shows how long each stage takes)
 ```
 
 **The pilot run needs a GPU.** `scripts/run_pilot_eval.py --embedder me5-small` scores about

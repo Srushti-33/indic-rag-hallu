@@ -142,11 +142,15 @@ def run_with_ticker(fn, show, label: str):
         future = pool.submit(fn)
         start = time.perf_counter()
         yield show(f"{label}… 0 s")
+        # Wait first, fetch the result after: ``future.result(timeout=...)`` raises
+        # TimeoutError both when the wait runs out and when the worker itself raised one
+        # (the same class on Python 3.11), so a worker's timeout would be mistaken for
+        # "still running" and the page would tick forever instead of showing the error.
         while True:
-            try:
-                return future.result(timeout=TICK_SECONDS)
-            except concurrent.futures.TimeoutError:
-                yield show(f"{label}… {time.perf_counter() - start:.0f} s")
+            done, _ = concurrent.futures.wait([future], timeout=TICK_SECONDS)
+            if done:
+                return future.result()
+            yield show(f"{label}… {time.perf_counter() - start:.0f} s")
 
 
 def check(question: str, answer: str, generate: bool):
@@ -298,10 +302,15 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
 
 
 def preload() -> float:
-    """Builds the retrieval index and loads the NLI model now, so the first check is not
-    slower than the rest. Returns the seconds it took."""
+    """Builds the retrieval index, loads the NLI model and the question encoder now, so the
+    first check is not slower than the rest. Returns the seconds it took.
+
+    Building the index can be served from the passage-embedding cache without touching the
+    encoder, so the encoder is warmed up explicitly (a cached warm-up question would skip
+    it too)."""
     t0 = time.perf_counter()
-    pipeline()
+    retriever, _ = pipeline()
+    retriever.embedder.warm_up()
     return time.perf_counter() - t0
 
 

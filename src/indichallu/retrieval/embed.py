@@ -179,6 +179,12 @@ class Embedder:
             os.replace(tmp, path)
         return vectors
 
+    def warm_up(self) -> None:
+        """Runs the encoder once on a throwaway text, so a lazily loaded model is in memory
+        before the first real query. Goes straight to the encoder: the disk cache would
+        answer a fixed warm-up text without loading anything. Nothing is cached or returned."""
+        self.encoder.encode(self._inputs(["warm-up"], "query"), 1)
+
     def embed_queries(self, texts: list[str]) -> np.ndarray:
         return self.embed(texts, "query")
 
