@@ -174,6 +174,9 @@ class Claim(Span):
     # hallucinated spans instead of the whole claim (T48).
     typed_spans: list[TypedSpan] = Field(default_factory=list)
     type: SpanType | None = None
+    # IDF-weighted share of the claim's words found in the retrieved passages (T65, D-038);
+    # None = not computed. Below ``thresholds.overlap`` the claim cannot be SUPPORTED.
+    evidence_overlap: Prob | None = None
 
     @model_validator(mode="after")
     def _contract(self) -> Claim:

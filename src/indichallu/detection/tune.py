@@ -46,10 +46,18 @@ def redecide(record: Record, th: Thresholds) -> Record:
     for c in record.claims:
         if not c.passage_scores:
             raise ValueError(f"{record.id}: claims need passage_scores to be re-decided")
-        # typed results are threshold-independent: carried over as they are (T48)
+        # typed results and the evidence overlap are threshold-independent: carried over
+        # as they are (T48, T65)
         claims.append(
             decide(
-                c.text, c.start, c.end, c.passage_scores, th, c.typed_checks, c.typed_spans
+                c.text,
+                c.start,
+                c.end,
+                c.passage_scores,
+                th,
+                c.typed_checks,
+                c.typed_spans,
+                c.evidence_overlap,
             ).model_dump()
         )
     return Record.model_validate({**record.model_dump(), "claims": claims})
@@ -60,8 +68,11 @@ def tune_thresholds(
     entail_grid: Sequence[float] = DEFAULT_GRID,
     contradict_grid: Sequence[float] = DEFAULT_GRID,
     objective: str = "span_f1",
+    overlap: float = 0.0,
 ) -> tuple[Thresholds, list[dict]]:
-    """Best thresholds on validation records under ``objective``, and every grid point."""
+    """Best thresholds on validation records under ``objective``, and every grid point.
+    The evidence-overlap threshold is not searched: ``overlap`` is used at every grid point
+    and returned unchanged (its value is chosen by the rule of D-038)."""
     if objective not in OBJECTIVES:
         raise ValueError(f"unknown objective {objective!r}; expected one of {OBJECTIVES}")
     bad = sorted({r.split.value for r in records if r.split is not Split.VAL})
@@ -72,7 +83,7 @@ def tune_thresholds(
     table = []
     for e in entail_grid:
         for c in contradict_grid:
-            th = Thresholds(entail=e, contradict=c)
+            th = Thresholds(entail=e, contradict=c, overlap=overlap)
             decided = [redecide(r, th) for r in records]
             table.append(
                 {
@@ -86,4 +97,4 @@ def tune_thresholds(
                 }
             )
     best = max(table, key=lambda r: _rank(r, objective))
-    return Thresholds(entail=best["entail"], contradict=best["contradict"]), table
+    return Thresholds(entail=best["entail"], contradict=best["contradict"], overlap=overlap), table

@@ -59,9 +59,13 @@ DIGIT = re.compile(r"\d")
 class Thresholds:
     entail: float = 0.5
     contradict: float = 0.5
+    # evidence-overlap guard (T65, D-038): a claim whose overlap is below this cannot be
+    # SUPPORTED; 0 turns the guard off. Not tuned on the NLI grid (tune.tune_thresholds
+    # carries it through unchanged).
+    overlap: float = 0.0
 
     def __post_init__(self) -> None:
-        for name in ("entail", "contradict"):
+        for name in ("entail", "contradict", "overlap"):
             if not 0.0 <= getattr(self, name) <= 1.0:
                 raise ValueError(f"{name} threshold must be in [0, 1]")
 
@@ -85,16 +89,20 @@ def decide(
     th: Thresholds,
     typed_checks: TypedChecks | None = None,
     typed_spans: Sequence[TypedSpan] = (),
+    overlap: float | None = None,
 ) -> Claim:
-    """The claim's verdict from its NLI scores, fused with the typed verifiers (T48).
+    """The claim's verdict from its NLI scores, fused with the typed verifiers (T48) and the
+    evidence-overlap guard (T65).
 
     A typed mismatch (``typed_spans``: values the claim's evidence, per ``typed.scope``,
     does not support) overrides NLI entailment: the claim is UNSUPPORTED, not SUPPORTED.
     It does not turn CONTRADICTED into UNSUPPORTED. Whenever there is a typed mismatch the
     claim's error type is the type of its first mismatch (the verifier that found it), and
     the mismatches, not the whole claim, are its predicted spans (:mod:`eval.spans`).
-    The typed results do not depend on the thresholds, so :func:`tune.redecide` passes
-    them back in unchanged.
+    Likewise a claim whose evidence ``overlap`` (:mod:`detection.overlap`) is below
+    ``th.overlap`` is UNSUPPORTED instead of SUPPORTED; its span stays the whole claim.
+    The typed results and the overlap do not depend on the thresholds, so
+    :func:`tune.redecide` passes them back in unchanged.
     """
     if not scores:
         raise ValueError("a claim needs scores against at least one passage")
@@ -108,6 +116,10 @@ def decide(
         verdict, best = Verdict.UNSUPPORTED, by_entail
     if typed_spans and verdict is Verdict.SUPPORTED:
         verdict = Verdict.UNSUPPORTED  # best stays the most entailing passage
+    if overlap is None and th.overlap > 0:  # the guard is on but was never scored
+        raise ValueError("an overlap threshold needs the claim's evidence overlap (T65)")
+    if overlap is not None and overlap < th.overlap and verdict is Verdict.SUPPORTED:
+        verdict = Verdict.UNSUPPORTED  # off-topic evidence (D-038)
     if verdict is Verdict.SUPPORTED:
         error_type = None
     elif typed_spans:
@@ -125,4 +137,5 @@ def decide(
         typed_checks=typed_checks or TypedChecks(),
         typed_spans=list(typed_spans),
         type=error_type,
+        evidence_overlap=overlap,
     )

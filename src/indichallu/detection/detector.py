@@ -6,6 +6,8 @@
   dates are also checked against its evidence (``typed.scope``: the best-matching
   window, that passage, or all retrieved passages; D-033), and a mismatch overrides
   entailment with a token-level span (:mod:`detection.typed.fuse`).
+* With an IDF table (``overlap_idf``; T65, D-038) each claim also gets its evidence
+  overlap (:mod:`detection.overlap`); below ``thresholds.overlap`` it cannot be SUPPORTED.
 * Baseline **B1** = the same NLI model and thresholds, but sentence-level claims with no
   decomposition: :func:`b1_claims`. Comparing them isolates what decomposition adds.
 
@@ -24,6 +26,7 @@ from indichallu.data.schema import PassageScores, Record
 from indichallu.detection.aggregate import Thresholds, decide
 from indichallu.detection.align import Aligner, HFNLIModel, NLIModel
 from indichallu.detection.decompose import TRAILING, decompose
+from indichallu.detection.overlap import IdfTable, evidence_overlap
 from indichallu.detection.refusal import inside, refusal_sentences
 from indichallu.detection.typed.entity import HFNERModel, NERModel
 from indichallu.detection.typed.fuse import check_claim
@@ -87,6 +90,7 @@ class Detector:
         typed: Sequence[str] = (),
         typed_scope: str = "window",
         ner: NERModel | None = None,
+        overlap_idf: IdfTable | None = None,
     ):
         if refusals not in ("claims", "separate"):
             raise ValueError(f"refusals must be 'claims' or 'separate', got {refusals!r}")
@@ -99,6 +103,9 @@ class Detector:
         if "entity" in self.typed and ner is None:
             raise ValueError("the entity verifier needs a NER model (T49)")
         self.ner = ner
+        if thresholds.overlap > 0 and overlap_idf is None:
+            raise ValueError("an overlap threshold needs an IDF table (overlap_idf; T65)")
+        self.overlap_idf = overlap_idf  # evidence-overlap guard (T65, D-038)
 
     @classmethod
     def from_config(
@@ -110,6 +117,7 @@ class Detector:
         thresholds: Thresholds | None = None,
         refusals: str = "claims",
         ner: NERModel | None = None,
+        overlap_idf: IdfTable | None = None,
     ) -> Detector:
         verifiers = tuple((cfg.get("typed") or {}).get("verifiers", ()))
         if "entity" in verifiers and ner is None:
@@ -126,6 +134,7 @@ class Detector:
             (cfg.get("typed") or {}).get("verifiers", ()),
             (cfg.get("typed") or {}).get("scope", "window"),
             ner,
+            overlap_idf,
         )
 
     def _typed_evidence(
@@ -176,7 +185,13 @@ class Detector:
                     names=found,
                 )
                 checks, spans = typed.checks, typed.spans
-            claims.append(decide(s.text, s.start, s.end, row, self.thresholds, checks, spans))
+            overlap = None
+            if self.overlap_idf is not None:  # against every retrieved passage (D-038)
+                evidence = [p.text for p in record.retrieved]
+                overlap = evidence_overlap(s.text, evidence, self.overlap_idf).score
+            claims.append(
+                decide(s.text, s.start, s.end, row, self.thresholds, checks, spans, overlap)
+            )
         return Record.model_validate(
             {**record.model_dump(), "claims": [c.model_dump() for c in claims], "refusal": refusal}
         )

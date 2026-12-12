@@ -3,6 +3,11 @@
 Optional baselines on the same pilot records: ``--b2`` (LettuceDetect v2 zero-shot, D-035)
 and ``--b5`` (translate-test with IndicTrans2, D-036).
 
+``--guard`` adds the evidence-overlap guard (T65, D-038): IDF from the TRAIN passages, the
+off-topic set (every pilot answer with another question's passages, :mod:`eval.offtopic`),
+the guard threshold by D-038's rule, the system **ours + C2 + guard** on the pilot, and the
+share of off-topic records each system flags (thresholds as tuned in-sample on the pilot).
+
     python scripts/run_val_eval.py --embedder me5-small --detection m1 --require-clean
 
 1. Retrieve top-k for every val question of ``--lang`` (whole corpus) -> Recall@k, nDCG@k,
@@ -31,6 +36,7 @@ import json
 import sys
 from collections.abc import Sequence
 from dataclasses import asdict
+from typing import NamedTuple
 
 from indichallu.data.download import load_pinned_dataset, verified_local_path
 from indichallu.data.loaders.indicqa import load_indicqa
@@ -47,9 +53,11 @@ from indichallu.detection.detector import (
     load_ner,
     load_nli,
 )
+from indichallu.detection.overlap import IdfTable
 from indichallu.detection.tune import redecide, tune_thresholds
 from indichallu.eval.detection import response_level_metrics
 from indichallu.eval.fairness import by_language
+from indichallu.eval.offtopic import choose_overlap, flagged, offtopic_records, overlap_only
 from indichallu.eval.protocol import load_protocol
 from indichallu.eval.refusals import answered, refusal_metrics
 from indichallu.eval.retrieval import Query, retrieval_metrics
@@ -98,10 +106,40 @@ def fold_of(record: Record, k: int) -> int:
     return int(hashlib.sha256(gold_passage(record).encode("utf-8")).hexdigest(), 16) % k
 
 
+def source_id(record: Record) -> str:
+    """The pilot record an off-topic record was made from (``<id>-off``, T65)."""
+    return record.id.removesuffix("-off")
+
+
+class Guard(NamedTuple):
+    """How the evidence-overlap guard is calibrated under CV (T65, D-038)."""
+
+    idf: IdfTable
+    seed: int
+
+
+def fold_overlap(rest: Sequence[Record], guard: Guard) -> tuple[float, str]:
+    """D-038's threshold for one CV fold, from that fold's training records alone: off-topic
+    pairs are built among them and re-scored for overlap (:func:`overlap_only`), so neither
+    a held-out record nor a held-out passage shapes it (CodeRabbit on #57, #58). A fold with
+    no disjoint pair or no faithful answer cannot calibrate the guard: it is off (0)."""
+    pairs = overlap_only(rest, guard.idf, guard.seed)
+    try:
+        return choose_overlap(pairs, rest)[0], "chosen"
+    except ValueError:
+        return 0.0, "off: no off-topic pair or no faithful answer in the training folds"
+
+
 def cross_validated(
-    records: Sequence[Record], k: int, objective: str
+    records: Sequence[Record],
+    k: int,
+    objective: str,
+    overlap: float = 0.0,
+    guard: Guard | None = None,
 ) -> tuple[list[Record], list[dict]]:
-    """Each fold decided with thresholds tuned on the other folds (D-032)."""
+    """Each fold decided with thresholds tuned on the other folds (D-032). With a ``guard``
+    (T65), the evidence-overlap threshold is also chosen per fold by D-038's rule from the
+    training folds alone (:func:`fold_overlap`); otherwise it is the fixed ``overlap``."""
     if k < 2:
         raise ValueError("cross-validation needs k >= 2")
     out: list[Record] = []
@@ -113,9 +151,15 @@ def cross_validated(
             continue
         if not rest:
             raise ValueError(f"fold {f} holds every record; use more folds or more data")
-        th, _ = tune_thresholds(rest, objective=objective)
+        tau, how = overlap, None
+        if guard is not None:
+            tau, how = fold_overlap(rest, guard)
+        th, _ = tune_thresholds(rest, objective=objective, overlap=tau)
         out += [redecide(r, th) for r in held]
-        folds.append({"fold": f, "n_held_out": len(held), "thresholds": asdict(th)})
+        info = {"fold": f, "n_held_out": len(held), "thresholds": asdict(th)}
+        if how is not None:
+            info["guard"] = how
+        folds.append(info)
     order = {r.id: i for i, r in enumerate(records)}
     return sorted(out, key=lambda r: order[r.id]), folds
 
@@ -153,18 +197,51 @@ def untyped(m: dict) -> dict:
     return {**m, "spans_by_type": {"ALL": m["spans_by_type"]["ALL"]}}
 
 
-def evaluate(records: Sequence[Record], objective: str, k: int) -> dict:
-    """In-sample and cross-validated metrics of one system on val (D-032)."""
+def evaluate(
+    records: Sequence[Record],
+    objective: str,
+    k: int,
+    overlap: float = 0.0,
+    offtopic: Sequence[Record] | None = None,
+    guard: Guard | None = None,
+) -> dict:
+    """In-sample and cross-validated metrics of one system on val (D-032). ``overlap`` is a
+    fixed evidence-overlap threshold (0 = off). With ``offtopic`` records and a ``guard``
+    the threshold is chosen by D-038's rule instead: in-sample from all of val and its
+    off-topic records, under CV per training fold (:func:`fold_overlap`)."""
+    if (offtopic is None) != (guard is None):
+        raise ValueError("the guard needs both its off-topic records and its calibration")
     scored = answered(records)
-    th, grid = tune_thresholds(scored, objective=objective)
+    if offtopic is not None:
+        overlap, _ = choose_overlap(answered(offtopic), scored)
+    th, grid = tune_thresholds(scored, objective=objective, overlap=overlap)
     in_sample = [redecide(r, th) for r in scored]
-    cv, folds = cross_validated(scored, k, objective)
+    cv, folds = cross_validated(scored, k, objective, overlap, guard)
     return {
         "in_sample": {"thresholds": asdict(th), **metrics(in_sample)},
         "cross_validated": {"k": k, "folds": folds, **metrics(cv)},
         "val_grid_size": len(grid),
         "_decided": {"in_sample": in_sample, "cross_validated": cv},
     }
+
+
+def offtopic_report(
+    offtopic: Sequence[Record], pilot: Sequence[Record], res: dict, k: int
+) -> tuple[dict, list[Record]]:
+    """Share of off-topic records a system flags, per language and pooled (CodeRabbit on #57):
+    in-sample (the system's in-sample thresholds) and cross-validated (each record decided
+    with the thresholds of the fold its pilot record was held out in)."""
+    records = answered(offtopic)
+    th = Thresholds(**res["in_sample"]["thresholds"])
+    in_sample = [redecide(r, th) for r in records]
+    fold_th = {f["fold"]: Thresholds(**f["thresholds"]) for f in res["cross_validated"]["folds"]}
+    fold = {r.id: fold_of(r, k) for r in pilot}
+    cv = [redecide(r, fold_th[fold[source_id(r)]]) for r in records]
+    report = {
+        "in_sample": by_language(in_sample, flagged),
+        "cross_validated": by_language(cv, flagged),
+    }
+    return report, cv
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -196,6 +273,12 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="also run baseline B5 (translate-test) with configs/detection/<name>.yaml "
         "(T60, D-036); needs scripts/setup_translate_env.sh first",
+    )
+    p.add_argument(
+        "--guard",
+        action="store_true",
+        help="also evaluate the evidence-overlap guard on the pilot and an off-topic set "
+        "(T65, D-038)",
     )
     args = p.parse_args(argv)
     config = {"seed": args.seed, **{k: v for k, v in vars(args).items() if k != "seed"}}
@@ -281,9 +364,20 @@ def main(argv: list[str] | None = None) -> int:
             translator.translate(texts, ds.lang, "en")
             print(f"b5: {len(texts)} texts translated or cached", flush=True)
 
+        idf = offtopic = off_stats = None
+        if args.guard:  # T65, D-038: IDF from TRAIN passages only; the off-topic set
+            train = [x.text for x in ds.passages if split.of_passage(x.passage_id) is Split.TRAIN]
+            idf = IdfTable.from_texts(train)
+            offtopic, off_stats = offtopic_records(pilot, seed=args.seed)
+            print(
+                "off-topic set:", off_stats, f"| IDF from {idf.n_docs} train passages", flush=True
+            )
+
         # 3. score once per claim function; "ours" reuses the C2 run's NLI scores
         nli = load_nli(det_cfg)
-        c2 = Detector.from_config(det_cfg, ds.lang, nli=nli, refusals=protocol.refusals, ner=ner)
+        c2 = Detector.from_config(
+            det_cfg, ds.lang, nli=nli, refusals=protocol.refusals, ner=ner, overlap_idf=idf
+        )
         scored_c2 = [c2.detect(r) for r in pilot]
         b1 = Detector.from_config(
             plain_cfg, ds.lang, nli=nli, claim_fn=b1_claims, refusals=protocol.refusals
@@ -294,11 +388,38 @@ def main(argv: list[str] | None = None) -> int:
             "ours": [strip_typed(r, start_th) for r in scored_c2],
             "b1_sentence_nli": [b1.detect(r) for r in pilot],
         }
+        guard_offtopic = {}
+        guard = None
+        if args.guard:  # the guard threshold by D-038's rule, from overlap scores alone
+            off_c2 = [c2.detect(r) for r in offtopic]
+            off_scored = {
+                "ours_c2": off_c2,
+                "ours": [strip_typed(r, start_th) for r in off_c2],
+                "b1_sentence_nli": [b1.detect(r) for r in offtopic],
+                "ours_c2_guard": off_c2,
+            }
+            # in-sample diagnostic on all of val; CV chooses it per training fold (evaluate)
+            tau, table = choose_overlap(answered(off_c2), answered(scored_c2))
+            guard = {
+                "rule": "D-038",
+                "idf": {"split": "train", "passages": idf.n_docs},
+                "overlap_in_sample": tau,
+                "grid_in_sample": table,
+            }
+            systems["ours_c2_guard"] = scored_c2
+            guard_offtopic["ours_c2_guard"] = off_c2
+            print("guard threshold (D-038, in-sample):", tau, flush=True)
 
         # 4. thresholds and metrics
         results = {}
         for name, records in systems.items():
-            res = evaluate(records, protocol.threshold_objective, args.folds)
+            res = evaluate(
+                records,
+                protocol.threshold_objective,
+                args.folds,
+                offtopic=guard_offtopic.get(name),
+                guard=Guard(idf, args.seed) if name in guard_offtopic else None,
+            )
             decided = res.pop("_decided")
             write_jsonl(decided["cross_validated"], run.path(f"{name}.val.cv.jsonl"))
             write_jsonl(decided["in_sample"], run.path(f"{name}.val.in_sample.jsonl"))
@@ -317,6 +438,20 @@ def main(argv: list[str] | None = None) -> int:
                 cv["spans"]["pooled"]["span_f1"],
                 flush=True,
             )
+
+        off_results = None
+        if args.guard:  # every off-topic record should be flagged
+            off_results = {"set": off_stats, "systems": {}}
+            for name, records in off_scored.items():
+                report, decided = offtopic_report(records, pilot, results[name], args.folds)
+                write_jsonl(decided, run.path(f"{name}.offtopic.cv.jsonl"))
+                off_results["systems"][name] = report
+                print(
+                    name,
+                    "off-topic flagged (CV)",
+                    report["cross_validated"]["pooled"],
+                    flush=True,
+                )
 
         if args.b2:  # baseline B2: zero-shot, its own decision rule, no tuning (D-035)
             b2_cfg = load_detection_config(args.b2)["b2"]
@@ -413,6 +548,9 @@ def main(argv: list[str] | None = None) -> int:
             "flag_everything": by_language(answered(pilot), flag_everything),
             "detection_val": results,
         }
+        if args.guard:
+            summary["guard"] = guard
+            summary["offtopic"] = off_results
         text = json.dumps(summary, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
         run.path("summary.json").write_text(text, "utf-8")
         SUMMARY_DIR.mkdir(parents=True, exist_ok=True)

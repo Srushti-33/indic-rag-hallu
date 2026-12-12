@@ -18,8 +18,10 @@ Dated log of what was done, what broke, and what's next. Newest first.
   - "Google के CEO Sundar Pichai हैं।": 0.926 / 0.994 / 0.979.
 - The false claim scores as high as the true ones, so the NLI model is not answering from world knowledge. It gives high entailment when the claim and the passage have nothing in common. The pilots never show this, because there every claim is about its retrieved gold passage. These are four single local checks, not results for the paper.
 
+- **T65 code (branch `feat/t65-evidence-guard`, D-038).** `detection/overlap.py` scores each claim's IDF-weighted word overlap with the retrieved passages (IDF from train passages; words matched across spelling, inflection, Indic digits and scripts). Below `thresholds.overlap` a claim cannot be SUPPORTED; the default 0 leaves every existing result unchanged. `eval/offtopic.py` builds the off-topic set (each pilot answer with another question's passages) and applies D-038's threshold rule, written before any guard number. `run_val_eval.py --guard` adds "ours + C2 + guard" and the off-topic flag rates. A sanity check on the demo's three Facebook passages (no NLI): overlap 0.018 for the three Facebook/Google sentences and 0.0 for "Mark Zuckerburg", with exactly the names, "CEO" and the company missing.
+
 **Next**
-- T65: evidence-overlap guard, measured on an off-topic-evidence set and on the existing pilots.
+- T65 GPU run: `run_val_eval.py --embedder me5-small --detection m1 --b2 b2_lettuce --b5 b5_translate --guard --require-clean` on Kaggle (B2 and B5 must stay in the command, because the summary file is rewritten).
 - Then Phase B (T52–T56) for all nine languages.
 
 ## 2026-12-09

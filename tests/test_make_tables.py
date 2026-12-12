@@ -191,3 +191,17 @@ def test_m1_entity_block_names_the_entity_pilot_and_the_name_check():
     assert "| ENTITY | 0.950 | — |" in block and "| LOCATION | 0.900 | — |" in block
     assert "NUMERICAL" not in block  # only the types this pilot injects
     assert "Retrieval" not in block  # retrieval is the same run as the main M1 block
+
+
+def test_guard_results_carry_their_limits_and_others_do_not():
+    det = {
+        "cross_validated": {
+            "response": {"pooled": {}},
+            "spans": {"pooled": {}},
+            "spans_by_type": {},
+        }
+    }
+    with_guard = mt._detection_tables({"detection_val": {"ours_c2": det, "ours_c2_guard": det}}, ())
+    without = mt._detection_tables({"detection_val": {"ours_c2": det}}, ())
+    assert mt.GUARD_NOTE in with_guard and mt.GUARD_NOTE not in without
+    assert "romanisation" in mt.GUARD_NOTE and "copied" in mt.GUARD_NOTE

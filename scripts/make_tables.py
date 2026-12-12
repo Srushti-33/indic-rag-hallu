@@ -37,6 +37,7 @@ M1_ENTITY_END = "<!-- END AUTO: m1-entity-results -->"
 M1_C2_ENTITY = "Ours + C2 (claims → NLI + typed number/date/name checks)"
 M1_SYSTEMS = {
     "ours_c2": "Ours + C2 (claims → NLI + typed number/date checks)",
+    "ours_c2_guard": "Ours + C2 + evidence-overlap guard (T65)",
     "ours": "Ours (claims → NLI)",
     "b1_sentence_nli": "B1 sentence-level NLI",
     "b2_lettucedetect": "B2 LettuceDetect v2 mmBERT (zero-shot)",
@@ -117,6 +118,15 @@ def render(summary: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+GUARD_NOTE = (
+    "Evidence-overlap guard (T65, D-038), limits: the faithful pilot answers are copied "
+    "passage sentences, so their overlap is near 1 and the guard's threshold is easier to "
+    "choose than it will be for natural, paraphrased answers; Latin-script words match only "
+    'Latin text (no romanisation, so "ISRO" does not match "इसरो"); and the off-topic '
+    "pairs are presumed unsupported, but a few may share a topic with the answer."
+)
+
+
 def _block(system: dict) -> dict:
     """A system's reported metrics: 5-fold CV (D-032), or zero-shot for a baseline that is
     not tuned on our data (B2, D-035)."""
@@ -161,6 +171,8 @@ def _detection_tables(val: dict, types: tuple[str, ...], labels: dict | None = N
             f(_block(det[k])["spans_by_type"].get(t, {}).get("span_f1")) for k in names if k in det
         ]
         lines.append(f"| {t} | " + " | ".join(cells) + " |")
+    if "ours_c2_guard" in det:
+        lines += ["", GUARD_NOTE]
     return lines
 
 
