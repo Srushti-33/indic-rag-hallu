@@ -12,7 +12,11 @@ compare by value:
 
 Words are compared after :func:`fold` (no nukta, chandrabindu → anusvara, nasal consonant
 + virama → anusvara) so CLDR's पाँच / हज़ार / पन्द्रह also match पांच / हजार / पंद्रह.
-A bare "एक" is not a number: it is usually the article "a" (एक व्यक्ति); "एक लाख" is.
+A bare word for one is not a number: it is usually the article "a" (एक व्यक्ति); "एक लाख"
+is. This holds in every language with a lexicon (the lexicon's word for 1: এক, એક, ਇੱਕ).
+
+Lexicons exist for hi, bn, mr, gu and pa (T54). :func:`fold` only folds Devanagari
+spelling variants, so Bengali, Gujarati and Gurmukhi words must match the CLDR spelling.
 
 :func:`check_numbers` lists the claim's numbers whose value appears in none of the evidence
 texts. Every mention keeps its offsets into the original claim, for token-level spans.
@@ -177,8 +181,8 @@ def _parse_amount(
             if fraction:
                 current = (current or Decimal(0)) + Decimal(f"0.{fraction}")
                 j, words = k, True
-    if not signed and j == i + 1 and lex and fold(toks[i].text) == fold("एक"):
-        return None  # bare "एक" is the article "a", not the number one
+    if not signed and j == i + 1 and lex and lex.units.get(fold(toks[i].text)) == 1:
+        return None  # a bare word for one (एक, এক, એક, ਇੱਕ) is the article "a", not a number
     return j - i, total + (current if current is not None else Decimal(0)), words
 
 
