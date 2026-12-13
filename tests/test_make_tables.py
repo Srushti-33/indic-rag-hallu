@@ -205,3 +205,33 @@ def test_guard_results_carry_their_limits_and_others_do_not():
     without = mt._detection_tables({"detection_val": {"ours_c2": det}}, ())
     assert mt.GUARD_NOTE in with_guard and mt.GUARD_NOTE not in without
     assert "romanisation" in mt.GUARD_NOTE and "copied" in mt.GUARD_NOTE
+
+
+def test_offtopic_table_reports_flagged_share_and_guard_thresholds():
+    def system(flagged, share, folds=()):
+        return {
+            "cross_validated": {
+                "response": {"pooled": {}},
+                "spans": {"pooled": {}},
+                "spans_by_type": {},
+                "folds": list(folds),
+                "pooled": {"flagged": flagged, "n": 4, "share": share},
+            }
+        }
+
+    folds = [{"thresholds": {"overlap": t}} for t in (0.55, 0.45, 0.5)]
+    val = {
+        "detection_val": {"ours_c2": system(3, 0.75), "ours_c2_guard": system(4, 1.0, folds)},
+        "offtopic": {
+            "set": {"records": 4},
+            "systems": {"ours_c2": system(3, 0.75), "ours_c2_guard": system(4, 1.0)},
+        },
+        "guard": {"idf": {"passages": 9, "split": "train"}, "overlap_in_sample": 0.5},
+    }
+    text = "\n".join(mt._detection_tables(val, ()))
+    assert "each of the 4 val answers" in text
+    assert "| Ours + C2 (claims → NLI + typed number/date checks) | 3 / 4 | 0.750 |" in text
+    assert f"| {mt.M1_SYSTEMS['ours_c2_guard']} | 4 / 4 | 1.000 |" in text
+    assert "IDF from 9 train passages): 0.50 on all of val; 0.45–0.55 across the CV" in text
+    del val["offtopic"]
+    assert "Off-topic" not in "\n".join(mt._detection_tables(val, ()))
