@@ -128,19 +128,27 @@ GUARD_NOTE = (
 
 
 def _block(system: dict) -> dict:
-    """A system's reported metrics: 5-fold CV (D-032), or zero-shot for a baseline that is
+    """A system's reported metrics: k-fold CV (D-032), or zero-shot for a baseline that is
     not tuned on our data (B2, D-035)."""
     return system.get("cross_validated") or system["zero_shot"]
 
 
+def _cv(det: dict) -> str:
+    """The CV protocol as the results record it: "5-fold CV" from the systems' stored fold
+    count, or "CV" if it is missing or differs between systems (CodeRabbit on #60)."""
+    ks = {s["cross_validated"].get("k") for s in det.values() if "cross_validated" in s}
+    return f"{ks.pop()}-fold CV" if len(ks) == 1 and None not in ks else "CV"
+
+
 def _detection_tables(val: dict, types: tuple[str, ...], labels: dict | None = None) -> list[str]:
     """Detection table (one row per system), the flag-everything reference, and span F1 by
-    error type: 5-fold CV for our systems and B1 (D-032), zero-shot for B2 (D-035).
+    error type: k-fold CV for our systems and B1 (D-032), zero-shot for B2 (D-035).
     ``labels`` overrides a system's row label."""
     det = val["detection_val"]
     names = {**M1_SYSTEMS, **(labels or {})}
+    cv_name = _cv(det)
     lines = [
-        "| Detection (val; 5-fold CV unless zero-shot) | Precision | Recall | Response F1 "
+        f"| Detection (val; {cv_name} unless zero-shot) | Precision | Recall | Response F1 "
         "| Balanced acc. | AUROC "
         "| Span F1 | Token IoU | Exact-span F1 |",
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
@@ -161,7 +169,7 @@ def _detection_tables(val: dict, types: tuple[str, ...], labels: dict | None = N
         f"Reference: flagging every answer as hallucinated gives response F1 {f(fe.get('f1'))} "
         f"({fe.get('positives', '—')} of {fe.get('n', '—')} records hallucinated).",
         "",
-        "| Span F1 by error type (val; 5-fold CV unless zero-shot) | "
+        f"| Span F1 by error type (val; {cv_name} unless zero-shot) | "
         + " | ".join(names[k] for k in names if k in det)
         + " |",
         "|---|" + "---:|" * sum(k in det for k in names),
@@ -187,7 +195,8 @@ def _offtopic_table(val: dict, names: dict) -> list[str]:
         "against another question's retrieved passages, none shared with its own; no claim "
         "should be SUPPORTED, so every answer should be flagged.",
         "",
-        "| Off-topic evidence (val; 5-fold CV unless zero-shot) | Flagged | Share flagged |",
+        f"| Off-topic evidence (val; {_cv(val['detection_val'])} unless zero-shot) "
+        "| Flagged | Share flagged |",
         "|---|---:|---:|",
     ]
     for key, label in names.items():
@@ -239,7 +248,7 @@ def render_m1_entity(ent: dict) -> str:
 
 
 def render_m1(val: dict, scope: dict | None) -> str:
-    """The M1 val block: retrieval, detection with 5-fold grouped CV thresholds (D-032),
+    """The M1 val block: retrieval, detection with grouped k-fold CV thresholds (D-032),
     span F1 by type, and the typed-check scope ablation (D-033) when it exists."""
     ret = val["retrieval_val"]["pooled"]
     typed = val.get("typed") or {}
@@ -253,8 +262,8 @@ def render_m1(val: dict, scope: dict | None) -> str:
         f"questions, n = {ret['n_queries']}). NLI: `{val['nli']['model_id']}` (device: "
         f"{val['nli'].get('device') or '—'}). Typed checks: "
         f"{', '.join(typed.get('verifiers', [])) or '—'} against `{typed.get('scope', '—')}` "
-        f"evidence. Val pilot set: {val['pilot_records']} records. Thresholds: 5-fold grouped "
-        "cross-validation on val (D-032); test is untouched until M3.",
+        f"evidence. Val pilot set: {val['pilot_records']} records. Thresholds: grouped "
+        f"{_cv(val['detection_val'])} on val (D-032); test is untouched until M3.",
         "",
         "| Retrieval (val) | Recall@1 | Recall@3 | Recall@5 | Recall@10 | nDCG@10 | MRR |",
         "|---|---:|---:|---:|---:|---:|---:|",

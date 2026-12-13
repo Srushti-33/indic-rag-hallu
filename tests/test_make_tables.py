@@ -112,7 +112,7 @@ def m1_summary():
             "spans": {"pooled": {"span_f1": 0.4, "token_iou": 0.3, "exact_f1": 0.2}},
             "spans_by_type": {"NUMERICAL": {"span_f1": 0.5}, "TEMPORAL": {"span_f1": None}},
         }
-        return {"cross_validated": cv, "in_sample": cv}
+        return {"cross_validated": {**cv, "k": 5}, "in_sample": cv}
 
     return {
         "run_id": "r-m1",
@@ -235,3 +235,15 @@ def test_offtopic_table_reports_flagged_share_and_guard_thresholds():
     assert "IDF from 9 train passages): 0.50 on all of val; 0.45–0.55 across the CV" in text
     del val["offtopic"]
     assert "Off-topic" not in "\n".join(mt._detection_tables(val, ()))
+
+
+def test_cv_headings_read_the_fold_count_from_the_results():
+    """CodeRabbit on #60: "5-fold" must come from results, not be typed."""
+    s = m1_summary()
+    for system in s["detection_val"].values():
+        system["cross_validated"]["k"] = 3
+    block = mt.render_m1(s, None)
+    assert "| Detection (val; 3-fold CV unless zero-shot) |" in block
+    assert "Thresholds: grouped 3-fold CV on val" in block and "5-fold" not in block
+    del next(iter(s["detection_val"].values()))["cross_validated"]["k"]
+    assert "| Detection (val; CV unless zero-shot) |" in mt.render_m1(s, None)
