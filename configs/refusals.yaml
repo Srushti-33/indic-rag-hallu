@@ -10,3 +10,27 @@ hi:
   - '(दिए गए|दिये गये|इन|उपरोक्त|उपर्युक्त|प्रदत्त) अनुच्छेद\S*.*(उत्तर|जानकारी|उल्लेख|विवरण|चर्चा)\S*.*नहीं'
   # "Therefore (this question's) answer is not ..."
   - '^इसलिए\s.*उत्तर\s+(नहीं|देना संभव नहीं)'
+# The languages below (T52, D-041) start with one pattern each: a reference to the
+# passages shown, then "answer"/"information" followed directly (at most one word between)
+# by a negation. A negative factual answer that only cites the passages ("according to the
+# passages' information, X is not Y") does not match (CodeRabbit on #63). Each matches its
+# template's fixed refusal sentence (tested). They are provisional until T56's generations
+# are checked for the refusals models actually write.
+mr:
+  - '(दिलेल्या|दिलेले|या|वरील) उताऱ्\S*.*(उत्तर|माहिती|उल्लेख)\S*(\s+\S+)?\s+(नाही|नाहीत)'
+bn:
+  - '(প্রদত্ত|দেওয়া|এই|উপরের) অনুচ্ছেদ\S*.*(উত্তর|তথ্য|উল্লেখ)\S*(\s+\S+)?\s+(নেই|নাই)'
+gu:
+  - '(આપેલા|આપેલ|આ|ઉપરના) ફકરા\S*.*(જવાબ|માહિતી|ઉલ્લેખ)\S*(\s+\S+)?\s+નથી'
+pa:
+  - '(ਦਿੱਤੇ ਗਏ|ਦਿੱਤੇ|ਇਨ੍ਹਾਂ|ਉਪਰੋਕਤ) ਪੈਰਿਆਂ\S*.*(ਜਵਾਬ|ਜਾਣਕਾਰੀ|ਜ਼ਿਕਰ)\S*(\s+\S+)?\s+ਨਹੀਂ'
+ta:
+  - '(கொடுக்கப்பட்ட|கொடுக்கப்பட்டுள்ள|இந்தப்|இந்த|மேலே உள்ள) பத்தி\S*.*(பதில்|தகவல்|குறிப்பு)\S*(\s+\S+)?\s+இல்லை'
+te:
+  - '(ఇచ్చిన|ఈ|పై) పేరా\S*.*(సమాధాన|సమాచార|ప్రస్తావన)\S*(\s+\S+)?\s+(లేదు|లేవు)'
+kn:
+  # ಉತ್ತರವಿಲ್ಲ joins "answer" and "is not" in one word
+  - '(ನೀಡಿರುವ|ಈ|ಮೇಲಿನ) ಪ್ಯಾರಾ\S*.*(ಉತ್ತರ|ಮಾಹಿತಿ|ಉಲ್ಲೇಖ)(\S*ವಿಲ್ಲ|\S*(\s+\S+)?\s+ಇಲ್ಲ)'
+ml:
+  # ഉത്തരമില്ല joins "answer" and "is not" in one word
+  - '(നൽകിയിരിക്കുന്ന|നൽകിയ|ഈ|മുകളിലെ) ഖണ്ഡിക\S*.*(ഉത്തര|വിവര|പരാമർശ)(\S*മില്ല|\S*(\s+\S+)?\s+ഇല്ല)'

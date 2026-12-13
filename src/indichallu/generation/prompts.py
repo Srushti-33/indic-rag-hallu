@@ -3,7 +3,8 @@
 One template per language lives in ``generation/prompts/<lang>.txt`` with ``{passages}``
 and ``{question}`` placeholders. Templates are reviewed by a native speaker before use
 (CLAUDE.md §3 row 5). The Hindi template was approved by the maintainer on
-2026-11-20 (DECISIONS D-023).
+2026-11-20 (DECISIONS D-023); the other eight follow its layout and wording (T52, D-041),
+and their review status is in ``configs/generation/prompt_review.yaml``.
 
 Passages are numbered ``[1] ... [k]`` in retrieval-rank order, so an answer can be
 traced back to the passages the model actually saw.

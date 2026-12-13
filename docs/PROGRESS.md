@@ -23,8 +23,11 @@ Dated log of what was done, what broke, and what's next. Newest first.
 - On val, the NLI model alone already flags most off-topic answers; the demo's Facebook case is the 5.5% (9 of 164) that slip through, and the guard closes that gap.
 - The guard costs nothing on the pilot only because its faithful answers are copied sentences. Its real cost on paraphrased answers is unknown until the natural generations (T56) and the gold set (M2).
 
+- **T52 drafts (branch `feat/t52-prompts`, D-041).** Prompt templates for Marathi, Bengali, Gujarati, Punjabi, Tamil, Telugu, Kannada and Malayalam, line for line from the approved Hindi one. Review status per language is in `configs/generation/prompt_review.yaml` (mr, gu, pa, ta, te pending; bn, kn, ml unreviewed). Reviewers' sheet: `docs/prompt_review.md`. Each language has a provisional refusal pattern that matches its template's refusal sentence.
+
 **Next**
 - T55 GPU run on Kaggle; then the results PR with the README table and the chosen embedder.
+- T52 review: send `docs/prompt_review.md` and the five templates to their reviewers (target 20–22 Dec).
 - Enable the guard (overlap 0.50) in the demo config after T56 shows its cost on natural answers, not before.
 - Phase B: T52 prompts (native review 20–22 Dec), T53 decomposition rules.
 
