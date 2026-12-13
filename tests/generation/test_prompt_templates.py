@@ -66,6 +66,20 @@ def test_the_template_refusal_sentence_is_detected_as_a_refusal(lang):
     assert not is_refusal_sentence(first_line, lang)
 
 
+@pytest.mark.parametrize(
+    "lang,sentence",
+    [
+        # "According to the given passages' information, Surat is not Gujarat's capital."
+        ("gu", "આપેલા ફકરાઓની માહિતી મુજબ સુરત ગુજરાતની રાજધાની નથી."),
+        # "According to the information in the given passages, Pune is not Maharashtra's capital."
+        ("mr", "दिलेल्या उताऱ्यांमधील माहितीनुसार पुणे ही महाराष्ट्राची राजधानी नाही."),
+    ],
+)
+def test_a_negative_answer_citing_the_passages_is_not_a_refusal(lang, sentence):
+    """CodeRabbit on #63: the negation must belong to "answer"/"information", not to a fact."""
+    assert not is_refusal_sentence(sentence, lang)
+
+
 @pytest.mark.parametrize("lang", LANGS)
 def test_prompt_is_built_in_every_language(lang):
     passages = [

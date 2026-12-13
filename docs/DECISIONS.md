@@ -569,7 +569,7 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
 - **Decision:**
   - `generation/prompts/{mr,bn,gu,pa,ta,te,kn,ml}.txt` are drafted from the approved Hindi template, line for line. Each says to read the passages, answer only from them, in the language, in one or two sentences, or write one fixed refusal sentence. The layout is the same, so prompts differ across languages only in language.
   - `configs/generation/prompt_review.yaml` records each template's status (`approved`, `pending` or `unreviewed`) and reviewer. `docs/prompt_review.md` is the reviewers' sheet: the English version, five questions, and how changes come back.
-  - `configs/refusals.yaml` gets one pattern per language, built like the first Hindi pattern (a reference to the passages + answer/information + a negation). Tests check that each pattern matches its template's refusal sentence and not the instruction line.
+  - `configs/refusals.yaml` gets one pattern per language: a reference to the passages, then answer/information followed directly by a negation (at most one word between). A negative factual answer that only cites the passages, such as "according to the passages' information, Surat is not Gujarat's capital", therefore stays an answer (CodeRabbit on #63). Tests check that each pattern matches its template's refusal sentence and not the instruction line, and that Gujarati and Marathi negative answers are not refusals.
   - Tests also check the Hindi layout line by line, that every letter is in the language's own script, and that the prompt is built in every language.
 - **Not changed:** the Hindi template, so the M0/M1 generation cache keys stay the same.
 - **Known limits:**
