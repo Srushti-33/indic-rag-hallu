@@ -29,9 +29,17 @@ def by_language(records: Sequence[Record], metric_fn: MetricFn) -> dict[str, Any
     for r in records:
         groups[r.lang].append(r)
     per_language = {lang: metric_fn(rs) for lang, rs in sorted(groups.items())}
+    return summarize_languages(per_language, metric_fn(list(records)))
+
+
+def summarize_languages(per_language: dict[str, dict], pooled: dict) -> dict[str, Any]:
+    """Per-language and pooled metrics already computed (e.g. retrieval, where each language
+    has its own corpus), with the macro average and worst language added as in
+    :func:`by_language`."""
+    per_language = dict(sorted(per_language.items()))
     out: dict[str, Any] = {
         "per_language": per_language,
-        "pooled": metric_fn(list(records)),
+        "pooled": pooled,
         "macro": {},
         "macro_n": {},
         "worst": {},

@@ -15,14 +15,16 @@ Dated log of what was done, what broke, and what's next. Newest first.
   - Guard threshold by the D-038 rule: 0.50 on all of val, 0.45–0.65 across the CV training folds. Balanced accuracy is 1.0 for every grid value from 0.50 up, because no faithful pilot answer has overlap below 0.95 (the pilot's faithful answers copy passage sentences).
   - Ours, B1, B2 and B5 reproduce the committed numbers exactly.
 - `make_tables.py` renders the off-topic table and the guard thresholds into the README M1 block.
+- #59 (T65 results) and #60 (Dravidian number lexicons) merged.
+- **T54 second part (#60, D-039).** Number lexicons for Tamil, Telugu, Kannada and Malayalam. Their CLDR words are joined from pieces, so the lexicons carry the CLDR spell-out rules, run by the new `text/rbnf.py`. A number phrase is read only if CLDR spells that value exactly so. Round trip: 0–2999 and 2000 seeded values up to 10^9, both rule sets, four languages, no misreads. A 400-word passage with 200 number words takes about 0.3 s in the worst case. Number lexicons now exist for all nine languages.
+- **T55 prepared (branch `feat/t55-embedder-choice`, D-040).** `scripts/run_retrieval_eval.py` compares embedders on val retrieval for all nine languages: per language, pooled, macro and worst-language, with the choice rule (macro Recall@3) fixed before any number. `eval/fairness.summarize_languages` gives macro and worst for metrics computed per language (each language has its own corpus). A laptop smoke run with `me5-small` on Hindi reproduces the committed M1 retrieval numbers exactly (Recall@3 0.706, n = 282). The GPU notebook now downloads all nine IndicQA files and runs it.
 
 **Broke / learned**
 - On val, the NLI model alone already flags most off-topic answers; the demo's Facebook case is the 5.5% (9 of 164) that slip through, and the guard closes that gap.
 - The guard costs nothing on the pilot only because its faithful answers are copied sentences. Its real cost on paraphrased answers is unknown until the natural generations (T56) and the gold set (M2).
 
-- **T54 second part (branch `feat/t54-number-lexicons-dravidian`, D-039).** Number lexicons for Tamil, Telugu, Kannada and Malayalam. Their CLDR words are joined from pieces, so the lexicons carry the CLDR spell-out rules, run by the new `text/rbnf.py`. A number phrase is read only if CLDR spells that value exactly so. Round trip: 0–2999 and 2000 seeded values up to 10^9, both rule sets, four languages, no misreads. A 400-word passage with 200 number words takes about 0.3 s in the worst case. Number lexicons now exist for all nine languages.
-
 **Next**
+- T55 GPU run on Kaggle; then the results PR with the README table and the chosen embedder.
 - Enable the guard (overlap 0.50) in the demo config after T56 shows its cost on natural answers, not before.
 - Phase B: T52 prompts (native review 20–22 Dec), T53 decomposition rules.
 
