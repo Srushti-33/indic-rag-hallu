@@ -56,7 +56,7 @@ def parse_cardinal(xml: str) -> dict:
 
 
 RULESETS = ("%spellout-cardinal", "%spellout-numbering")
-SCALES = (100, 1000, 100_000, 10_000_000)
+SCALES = (100, 1000, 100_000, 10_000_000, 10**9, 10**11)  # ..., crore, arab, kharab
 
 
 def spellout_rules(xml: str) -> str:
@@ -69,9 +69,10 @@ def spellout_rules(xml: str) -> str:
 def parse_rbnf(xml: str) -> dict:
     """Units, scales and special words derived from the rules, plus the rules themselves.
 
-    Units: every value 0-99 that a rule set spells as one word. Scales: the last word of
-    "2 x scale" when the words before it spell 2 (Telugu రెండు వేల -> వేల), and "1 x scale"
-    when it is one word (Tamil ஆயிரம்), so "5 லட்சம்" with digits still reads as 500000.
+    Units: every value 0-99 that a rule set spells as one word. Scales (hundred to kharab):
+    the last word of "2 x scale" when the words before it spell 2 (Telugu రెండు వేల -> వేల),
+    and the last word of "1 x scale" when it is one word (Tamil ஆயிரம்) or follows one word
+    for "one" (Telugu ఒక లక్ష -> లక్ష), so "5 லட்சம்" with digits still reads as 500000.
     The words are written as CLDR writes them (NFC), not as folded keys.
     """
     import unicodedata
@@ -93,7 +94,9 @@ def parse_rbnf(xml: str) -> dict:
         for s in SCALES:
             for k in (1, 2):
                 words = nfc(sp.format(k * s, rs)).split(" ")
-                if (len(words) == 1 and k == 1) or (
+                # one x scale: the scale word alone, or after the rules' word for "one", which
+                # need not be the standalone one (Telugu ఒక లక్ష, ఒకటి; CodeRabbit on #60)
+                if (k == 1 and len(words) <= 2) or (
                     len(words) > 1 and " ".join(words[:-1]) == nfc(sp.format(k, rs))
                 ):
                     if words[-1] not in units:

@@ -159,7 +159,10 @@ def _parse_amount(
     while j < len(toks):
         digits = _whole_number(toks[j])
         w = fold(toks[j].text) if lex else ""
-        if digits is None and prev != "unit" and lex and lex.speller:
+        # a scale word after a pending coefficient multiplies it ("5 ನೂರು ಸಾವಿರ" = 500000), so
+        # the rules do not read it as a number of its own (CodeRabbit on #60)
+        pending_scale = current is not None and lex is not None and w in lex.scales
+        if digits is None and prev != "unit" and lex and lex.speller and not pending_scale:
             # a whole spelled amount, scales included ("இரண்டு லட்சத்து ஐம்பதாயிரம்")
             spelled = lex.speller.longest(
                 [t.text for t in toks[j : j + MAX_SPELLED_WORDS]], lex.rulesets

@@ -84,6 +84,34 @@ def test_digits_followed_by_a_scale_word(lang):
 
 
 @pytest.mark.parametrize("lang", LANGS)
+def test_every_scale_word_multiplies_digits(lang):
+    """Singular and plural scale words, up to kharab (CodeRabbit on #60)."""
+    scales = yaml.safe_load((NUMBERS / f"{lang}.yaml").read_text("utf-8"))["scales"]
+    assert {100, 1000, 10**5, 10**7, 10**9, 10**11} <= set(scales.values())
+    for word, value in scales.items():
+        assert [m.value for m in extract_numbers(f"5 {word}", lang)] == [Decimal(5 * value)], word
+
+
+def test_telugu_singular_and_plural_lakh_and_crore():
+    scales = yaml.safe_load((NUMBERS / "te.yaml").read_text("utf-8"))["scales"]
+    lakh = [w for w, v in scales.items() if v == 10**5]
+    crore = [w for w, v in scales.items() if v == 10**7]
+    assert len(lakh) == 2 and len(crore) == 2  # లక్ష / లక్షల, కోటి / కోట్ల
+    for word in lakh:
+        assert [m.value for m in extract_numbers(f"1 {word}", "te")] == [Decimal(10**5)]
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_a_scale_after_a_hundred_coefficient_multiplies_it(lang):
+    scales = yaml.safe_load((NUMBERS / f"{lang}.yaml").read_text("utf-8"))["scales"]
+    hundred = next(w for w, v in scales.items() if v == 100)
+    thousand = next(w for w, v in scales.items() if v == 1000)
+    assert [m.value for m in extract_numbers(f"5 {hundred} {thousand}", lang)] == [500000]
+    five = spell(lang, 5)
+    assert [m.value for m in extract_numbers(f"5 {hundred} {five}", lang)] == [505]
+
+
+@pytest.mark.parametrize("lang", LANGS)
 def test_a_bare_word_for_one_is_the_article(lang):
     one = spell(lang, 1)
     assert extract_numbers(one, lang) == []
