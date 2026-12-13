@@ -15,8 +15,14 @@ Words are compared after :func:`fold` (no nukta, chandrabindu → anusvara, nasa
 A bare word for one is not a number: it is usually the article "a" (एक व्यक्ति); "एक लाख"
 is. This holds in every language with a lexicon (the lexicon's word for 1: এক, એક, ਇੱਕ).
 
-Lexicons exist for hi, bn, mr, gu and pa (T54). :func:`fold` only folds Devanagari
+Lexicons exist for all nine languages (T54). :func:`fold` only folds Devanagari
 spelling variants, so Bengali, Gujarati and Gurmukhi words must match the CLDR spelling.
+
+Tamil, Telugu, Kannada and Malayalam number words are joined from pieces (Malayalam
+ഇരുപത്തിയഞ്ച് = 25), so their lexicons carry CLDR's spell-out rules, which are run
+(:mod:`indichallu.text.rbnf`, D-039): a phrase is read as a number only if CLDR spells that
+number exactly so. Spellings CLDR does not produce (Tamil இருபத்தைந்து, where CLDR writes
+இருபத்து ஐந்து) are not read.
 
 :func:`check_numbers` lists the claim's numbers whose value appears in none of the evidence
 texts. Every mention keeps its offsets into the original claim, for token-level spans.
@@ -35,6 +41,7 @@ from pathlib import Path
 import yaml
 
 from indichallu.text.numerals import to_ascii_digits
+from indichallu.text.rbnf import Speller
 from indichallu.text.sentseg import Segment, tokens
 
 NUMBERS = Path(__file__).resolve().parents[4] / "configs" / "numbers"
@@ -51,6 +58,11 @@ _DIGIT_RUN = re.compile(
 _NASALS = "ङञणनम"
 _VIRAMA, _NUKTA, _ANUSVARA, _CHANDRABINDU = "्", "़", "ं", "ँ"
 _JOINERS = str.maketrans("", "", chr(0x200C) + chr(0x200D))  # ZWNJ, ZWJ
+# Malayalam atomic chillu letters -> consonant + virama, the older encoding of the same
+# letters (CLDR writes അൻപത്; older text ന + virama + ZWJ, whose ZWJ is dropped above)
+_CHILLUS = {"ൺ": "ണ്", "ൻ": "ന്", "ർ": "ര്", "ൽ": "ല്", "ൾ": "ള്", "ൿ": "ക്"}
+_CHILLU = str.maketrans(_CHILLUS)
+MAX_SPELLED_WORDS = 24  # longest number phrase tried with CLDR rules (10 digits in words)
 
 
 def fold(word: str) -> str:
@@ -58,9 +70,11 @@ def fold(word: str) -> str:
 
     Zero-width (non-)joiners only change how a word is rendered and are written
     inconsistently (Malayalam CLDR has ഒക്<ZWNJ>ടോബർ, running text often has none), so they
-    are dropped; the rest folds Devanagari variants.
+    are dropped, and Malayalam chillu letters are written as consonant + virama; the rest
+    folds Devanagari variants.
     """
-    w = unicodedata.normalize("NFC", word).translate(_JOINERS).replace(_NUKTA, "")
+    w = unicodedata.normalize("NFC", word).translate(_JOINERS).translate(_CHILLU)
+    w = w.replace(_NUKTA, "")
     w = unicodedata.normalize("NFD", w).replace(_NUKTA, "")  # NFC may precompose nukta
     w = w.replace(_CHANDRABINDU, _ANUSVARA)
     return re.sub(f"[{_NASALS}]{_VIRAMA}(?=[क-ह])", _ANUSVARA, w)
@@ -72,6 +86,8 @@ class Lexicon:
     scales: dict[str, int]
     decimal: str | None = None  # folded CLDR decimal word, e.g. दशमलव
     negative: str | None = None  # folded CLDR negative word, e.g. ऋण
+    speller: Speller | None = None  # CLDR spell-out rules (ta, te, kn, ml; D-039)
+    rulesets: tuple[str, ...] = ()
 
 
 @lru_cache(maxsize=16)
@@ -85,6 +101,8 @@ def lexicon(lang: str, root: str = str(NUMBERS)) -> Lexicon | None:
         scales={fold(w): v for w, v in raw["scales"].items()},
         decimal=fold(raw["decimal"]) if raw.get("decimal") else None,
         negative=fold(raw["negative"]) if raw.get("negative") else None,
+        speller=Speller(raw["rbnf"]["rules"], fold) if raw.get("rbnf") else None,
+        rulesets=tuple(raw["rbnf"]["rulesets"]) if raw.get("rbnf") else (),
     )
 
 
@@ -141,6 +159,16 @@ def _parse_amount(
     while j < len(toks):
         digits = _whole_number(toks[j])
         w = fold(toks[j].text) if lex else ""
+        if digits is None and prev != "unit" and lex and lex.speller:
+            # a whole spelled amount, scales included ("இரண்டு லட்சத்து ஐம்பதாயிரம்")
+            spelled = lex.speller.longest(
+                [t.text for t in toks[j : j + MAX_SPELLED_WORDS]], lex.rulesets
+            )
+            if spelled:
+                used, v = spelled
+                current = Decimal(v) if current is None else current + Decimal(v)
+                words, prev, j = True, "unit", j + used
+                continue
         if digits is not None or (lex and w in lex.units):
             if prev == "unit":
                 break  # "दो तीन" / "2 3" are two numbers (or an approximation), not 23

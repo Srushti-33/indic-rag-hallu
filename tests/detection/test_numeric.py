@@ -148,8 +148,11 @@ def test_adjacent_unit_words_are_separate_numbers():
 
 
 def test_languages_without_a_lexicon_still_read_digits():
-    assert lexicon("ta") is None
-    assert values("௨௦௨௬ ஆம் ஆண்டு", "ta") == [("௨௦௨௬", 2026)]
+    # all nine languages have a number lexicon since T54; Odia (not in scope) has none
+    assert lexicon("or") is None
+    odia = "".join(chr(0x0B66 + d) for d in (2, 0, 2, 6))
+    assert values(f"{odia} x", "or") == [(odia, 2026)]
+    assert values("௨௦௨௬ ஆம் ஆண்டு", "ta") == [("௨௦௨௬", 2026)]  # native digits, with a lexicon
 
 
 def test_check_flags_a_changed_number_with_its_span():

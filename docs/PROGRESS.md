@@ -20,9 +20,11 @@ Dated log of what was done, what broke, and what's next. Newest first.
 - On val, the NLI model alone already flags most off-topic answers; the demo's Facebook case is the 5.5% (9 of 164) that slip through, and the guard closes that gap.
 - The guard costs nothing on the pilot only because its faithful answers are copied sentences. Its real cost on paraphrased answers is unknown until the natural generations (T56) and the gold set (M2).
 
+- **T54 second part (branch `feat/t54-number-lexicons-dravidian`, D-039).** Number lexicons for Tamil, Telugu, Kannada and Malayalam. Their CLDR words are joined from pieces, so the lexicons carry the CLDR spell-out rules, run by the new `text/rbnf.py`. A number phrase is read only if CLDR spells that value exactly so. Round trip: 0–2999 and 2000 seeded values up to 10^9, both rule sets, four languages, no misreads. A 400-word passage with 200 number words takes about 0.3 s in the worst case. Number lexicons now exist for all nine languages.
+
 **Next**
 - Enable the guard (overlap 0.50) in the demo config after T56 shows its cost on natural answers, not before.
-- T54 second part: CLDR compound forms for Tamil, Telugu, Kannada and Malayalam number lexicons.
+- Phase B: T52 prompts (native review 20–22 Dec), T53 decomposition rules.
 
 ## 2026-12-12
 
