@@ -544,3 +544,15 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
   - Off-topic records flagged (CV): ours + C2 + guard 164 / 164; ours + C2 155 / 164; B1 147 / 164.
   - On the pilot, ours + C2 + guard equals ours + C2 in every metric; no faithful answer was guarded.
   - The guard stays off (`overlap: 0`) in the detection and demo configs until its cost on natural, paraphrased answers is measured (T56, then the M2 gold set). It is then switched on with the value the same rule picks on those answers, not with 0.50.
+
+## D-039 · Number words in Tamil, Telugu, Kannada and Malayalam: run CLDR's spell-out rules (2026-12-13, T54)
+
+- **Context:** The numeric verifier reads number words from a table of single words plus scale words (D-030), which fits Hindi, Bengali, Marathi, Gujarati and Punjabi. In the four Dravidian languages, CLDR builds number words by joining pieces: Malayalam 25 is ഇരുപത്തിയഞ്ച്, Kannada ಇಪ್ಪತ್ತೈದು, Tamil 2000 இரண்டாயிரம். No table of single words holds them, and typing one by hand would break D-030's "generated, never typed" rule.
+- **Decision:**
+  - `scripts/build_number_lexicon.py --rbnf` stores the CLDR release-49 spell-out rules verbatim in `configs/numbers/<lang>.yaml`, with the file's SHA-256. From the rules it also derives the single words for 0–99, the scale words, and the decimal and negative words.
+  - `text/rbnf.py` is a small interpreter for the subset of the RBNF syntax these files use. It spells a value out, and it reads the longest number phrase at a position back into a value, accepting a value only if spelling it out again gives exactly the phrase.
+  - The numeric verifier tries the rules (`%spellout-cardinal`, then `%spellout-numbering`) on up to 24 words wherever a number word could start. Digits with a scale word ("5 லட்சம்"), decimals, signs and the bare-"one" article rule work as for the other languages.
+  - Malayalam atomic chillu letters are folded to consonant + virama, the older encoding of the same letters, in `fold` (number, month and weekday words).
+- **Checked:** round trip on every value 0–2999 and 2000 seeded values up to 10^9, in both rule sets, for all four languages: no value is misread. Hindi and the other table-based lexicons are unchanged.
+- **Limits:** only spellings CLDR produces are read. CLDR writes Tamil 25 as இருபத்து ஐந்து; the everyday glued form இருபத்தைந்து is not read, A number CLDR does not spell is either not read at all (இருபத்தைந்து: not checked, so a NUMERICAL error there is missed) or read in part: Telugu "రెండు వేలు" (CLDR: రెండు వేల) is read as 2, which can flag a correct claim against evidence that says 2,000. How often either happens is measured on the natural generations (T56) and the gold set (M2). Native speakers reviewing T52's prompts will be asked for common variants; any additions will come from a cited source, never typed from memory.
+
