@@ -9,8 +9,9 @@ all languages, macro-averaged and worst-language (CLAUDE.md §3 row 16).
 
 The embedder is then chosen by D-040's rule, fixed before any number existed: the highest
 macro Recall@3 (3 = the passages the generator and the detector see), then the higher
-worst-language Recall@3, then the higher macro MRR, then the order given on the command
-line. Retrieval only: no generation or detection, so it does not wait for T52-T54.
+worst-language Recall@3, then the higher macro MRR, then bge-m3 (D-020's primary), then the
+order given on the command line. Retrieval only: no generation or detection, so it does not
+wait for T52-T54.
 
 Writes ``results/runs/<run_id>/retrieval.json`` and the summary
 ``results/m1/retrieval_val.json``.
@@ -41,8 +42,10 @@ EMBEDDING_CACHE = REPO_ROOT / "data" / "interim" / "embeddings"
 SUMMARY = REPO_ROOT / "results" / "m1" / "retrieval_val.json"
 RULE = (
     "D-040: highest macro Recall@3 over languages; ties: higher worst-language Recall@3, "
-    "then higher macro MRR, then command-line order"
+    "then higher macro MRR, then bge-m3 (D-020's primary), then command-line order"
 )
+PRIMARY = "bge-m3"
+SELECTION_K = 3  # Recall@3 decides, so at least 3 passages must be retrieved
 
 
 def report_cutoffs(k: int) -> tuple[int, ...]:
@@ -93,18 +96,16 @@ def evaluate_embedder(
 
 
 def choose(results: dict[str, dict]) -> str:
-    """D-040's rule over the embedders, in their given order."""
+    """D-040's rule over the embedders. Every result must have Recall@3 (``--k`` >= 3), so
+    the rule never falls back to another metric silently (CodeRabbit on #62)."""
     order = list(results)
 
     def key(name: str):
         r = results[name]
-        worst = (r["worst"].get("recall@3") or {}).get("value")
-        return (
-            r["macro"].get("recall@3") or 0.0,
-            worst or 0.0,
-            r["macro"].get("mrr") or 0.0,
-            -order.index(name),
-        )
+        macro, worst = r["macro"].get("recall@3"), (r["worst"].get("recall@3") or {}).get("value")
+        if macro is None or worst is None:
+            raise ValueError(f"{name}: no Recall@3 to choose by (retrieve at least 3 passages)")
+        return (macro, worst, r["macro"].get("mrr") or 0.0, name == PRIMARY, -order.index(name))
 
     return max(order, key=key)
 
@@ -135,6 +136,10 @@ def main(argv: list[str] | None = None) -> int:
         p.error(f"unknown languages: {sorted(unknown)}")
     if len(set(args.embedders)) != len(args.embedders):
         p.error("each embedder once")
+    if len(set(langs)) != len(langs):  # a repeated language would count twice when pooled
+        p.error("each language once")
+    if args.k < SELECTION_K:
+        p.error(f"--k must be at least {SELECTION_K}: D-040 chooses by Recall@{SELECTION_K}")
     load_protocol(args.protocol).check_split(Split.VAL)
     config = {"seed": args.seed, **{k: v for k, v in vars(args).items() if k != "seed"}}
     config["langs"] = langs

@@ -104,6 +104,18 @@ def test_d040_rule_prefers_macro_recall_at_3_then_worst_language_then_mrr():
     assert rre.choose({"a": result(0.9, 0.6, 0.3), "b": result(0.9, 0.6, 0.3)}) == "a"
 
 
+def test_d040_exact_tie_goes_to_bge_m3_in_any_order():
+    tie = result(0.9, 0.6, 0.3)
+    assert rre.choose({"me5-large": tie, "bge-m3": tie}) == "bge-m3"
+    assert rre.choose({"bge-m3": tie, "me5-large": tie}) == "bge-m3"
+
+
+def test_d040_refuses_results_without_recall_at_3():
+    missing = {"macro": {"mrr": 0.5}, "worst": {}}
+    with pytest.raises(ValueError, match="Recall@3"):
+        rre.choose({"bge-m3": missing, "me5-large": result(0.9, 0.6, 0.3)})
+
+
 def test_report_cutoffs_never_exceed_k():
     assert rre.report_cutoffs(10) == (1, 3, 5, 10)
     assert rre.report_cutoffs(4) == (1, 3, 4)
@@ -124,3 +136,8 @@ def test_main_rejects_unknown_languages_and_repeated_embedders():
         rre.main(["--langs", "xx"])
     with pytest.raises(SystemExit):
         rre.main(["--embedders", "bge-m3", "bge-m3"])
+    with pytest.raises(SystemExit):
+        rre.main(["--langs", "hi", "hi", "ta"])  # would count Hindi twice when pooled
+    for k in ("1", "2"):
+        with pytest.raises(SystemExit):
+            rre.main(["--k", k])
