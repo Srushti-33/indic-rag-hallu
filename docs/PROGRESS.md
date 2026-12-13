@@ -4,6 +4,26 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 ---
 
+## 2026-12-13
+
+**Done**
+- #57 (T65 evidence-overlap guard) and #58 (number lexicons bn/mr/gu/pa) merged.
+- **T65 evaluated (D-038 outcome)** on the Kaggle T4. Run `20261213-082113-m1-val-25a0d69a`, commit af4d3af, `results/m1/val_hi.json`, 30 min.
+  - Off-topic set: 164 records in 76 passage groups, none unpaired.
+  - Share of off-topic records flagged (5-fold CV): ours + C2 + guard 164 / 164 (1.000); ours + C2 155 / 164 (0.945); ours 155 / 164 (0.945); B1 147 / 164 (0.896).
+  - Pilot detection with the guard is identical to ours + C2 in every column (response F1 0.936, span F1 0.650): the guard flagged no faithful answer.
+  - Guard threshold by the D-038 rule: 0.50 on all of val, 0.45–0.65 across the CV training folds. Balanced accuracy is 1.0 for every grid value from 0.50 up, because no faithful pilot answer has overlap below 0.95 (the pilot's faithful answers copy passage sentences).
+  - Ours, B1, B2 and B5 reproduce the committed numbers exactly.
+- `make_tables.py` renders the off-topic table and the guard thresholds into the README M1 block.
+
+**Broke / learned**
+- On val, the NLI model alone already flags most off-topic answers; the demo's Facebook case is the 5.5% (9 of 164) that slip through, and the guard closes that gap.
+- The guard costs nothing on the pilot only because its faithful answers are copied sentences. Its real cost on paraphrased answers is unknown until the natural generations (T56) and the gold set (M2).
+
+**Next**
+- Enable the guard (overlap 0.50) in the demo config after T56 shows its cost on natural answers, not before.
+- T54 second part: CLDR compound forms for Tamil, Telugu, Kannada and Malayalam number lexicons.
+
 ## 2026-12-12
 
 **Done**

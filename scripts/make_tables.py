@@ -171,8 +171,46 @@ def _detection_tables(val: dict, types: tuple[str, ...], labels: dict | None = N
             f(_block(det[k])["spans_by_type"].get(t, {}).get("span_f1")) for k in names if k in det
         ]
         lines.append(f"| {t} | " + " | ".join(cells) + " |")
+    if "offtopic" in val:
+        lines += ["", *_offtopic_table(val, names)]
     if "ours_c2_guard" in det:
         lines += ["", GUARD_NOTE]
+    return lines
+
+
+def _offtopic_table(val: dict, names: dict) -> list[str]:
+    """Off-topic evidence (T65, D-038): each pilot answer paired with another question's
+    passages, so every one should be flagged; and the guard thresholds the rule chose."""
+    off = val["offtopic"]
+    lines = [
+        f"Off-topic evidence (T65): each of the {off['set']['records']} val answers checked "
+        "against another question's retrieved passages, none shared with its own; no claim "
+        "should be SUPPORTED, so every answer should be flagged.",
+        "",
+        "| Off-topic evidence (val; 5-fold CV unless zero-shot) | Flagged | Share flagged |",
+        "|---|---:|---:|",
+    ]
+    for key, label in names.items():
+        if key not in off["systems"]:
+            continue
+        p = _block(off["systems"][key])["pooled"]
+        lines.append(
+            f"| {label} | {p.get('flagged', '—')} / {p.get('n', '—')} | {f(p.get('share'))} |"
+        )
+    guard = val.get("guard") or {}
+    folds = (
+        val["detection_val"].get("ours_c2_guard", {}).get("cross_validated", {}).get("folds", [])
+    )
+    taus = sorted(fo["thresholds"]["overlap"] for fo in folds if "thresholds" in fo)
+    if guard:
+        lines += [
+            "",
+            f"Guard threshold (D-038 rule, IDF from {guard['idf']['passages']} "
+            f"{guard['idf']['split']} passages): {f(guard.get('overlap_in_sample'), 2)} on all "
+            "of val"
+            + (f"; {f(taus[0], 2)}–{f(taus[-1], 2)} across the CV training folds" if taus else "")
+            + ".",
+        ]
     return lines
 
 

@@ -539,3 +539,8 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
   - The faithful pilot answers are copied passage sentences, so their overlap is near 1 and the separation is easier than it will be for natural, paraphrased answers. The threshold is re-checked on natural generations (T56) and the gold set (M2).
   - Latin-script words only match Latin text (no romanisation yet): an answer writing "ISRO" against a passage writing "इसरो" loses that word.
   - The off-topic passages come from other val questions, and a few may share a topic with the answer. That would make a flag look wrong when it is right; it never makes the guard look better than it is.
+- **Outcome (2026-12-13, run `20261213-082113-m1-val-25a0d69a`):**
+  - The rule chose overlap 0.50 on all of val, and 0.45–0.65 in the CV training folds.
+  - Off-topic records flagged (CV): ours + C2 + guard 164 / 164; ours + C2 155 / 164; B1 147 / 164.
+  - On the pilot, ours + C2 + guard equals ours + C2 in every metric; no faithful answer was guarded.
+  - The guard stays off (`overlap: 0`) in the detection and demo configs until its cost on natural, paraphrased answers is measured (T56, then the M2 gold set). It is then switched on with the value the same rule picks on those answers, not with 0.50.
