@@ -563,3 +563,17 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
 - **Rule, fixed now:** the embedder with the highest **macro Recall@3** over the nine languages, since 3 is the number of passages the generator and the detector see (`--context-passages 3`). Ties go to the higher worst-language Recall@3, then the higher macro MRR, then bge-m3 (D-020's primary). Macro rather than pooled, so that no language counts more because IndicQA has more questions in it (CLAUDE.md §3 row 16).
 - **Known limits:** mE5-large truncates passages at 512 tokens, while bge-m3 reads up to 2048 (configured); long passages favour bge-m3, and that is part of what is compared. IndicQA questions were written from their passage, so recall here is higher than it would be for questions asked without seeing the passage.
 
+## D-041 · Prompt templates for the other eight languages (2026-12-13, T52)
+
+- **Context:** CLAUDE.md §3 row 5 needs one prompt template per language, in the source language, reviewed by a native speaker. Only Hindi existed (D-023). D-037 fixed the review plan: Marathi by the team; Gujarati, Punjabi, Tamil and Telugu by the maintainer's native-speaker contacts around 20–22 Dec; Bengali, Kannada and Malayalam have no reviewer and are reported as unreviewed.
+- **Decision:**
+  - `generation/prompts/{mr,bn,gu,pa,ta,te,kn,ml}.txt` are drafted from the approved Hindi template, line for line. Each says to read the passages, answer only from them, in the language, in one or two sentences, or write one fixed refusal sentence. The layout is the same, so prompts differ across languages only in language.
+  - `configs/generation/prompt_review.yaml` records each template's status (`approved`, `pending` or `unreviewed`) and reviewer. `docs/prompt_review.md` is the reviewers' sheet: the English version, five questions, and how changes come back.
+  - `configs/refusals.yaml` gets one pattern per language, built like the first Hindi pattern (a reference to the passages + answer/information + a negation). Tests check that each pattern matches its template's refusal sentence and not the instruction line.
+  - Tests also check the Hindi layout line by line, that every letter is in the language's own script, and that the prompt is built in every language.
+- **Not changed:** the Hindi template, so the M0/M1 generation cache keys stay the same.
+- **Known limits:**
+  - The eight drafts were written without a native speaker. Until review they may read stiffly or choose a less natural word for "passage".
+  - The refusal patterns are checked only against the template's sentence; the refusals models actually write are checked on T56's generations, and patterns are added then.
+  - A reviewed template changes the prompt, and so the cache key, of every generation in that language. Review therefore finishes before T56 generates in that language; the PLAN dates already order it so.
+

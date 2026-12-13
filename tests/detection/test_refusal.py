@@ -87,7 +87,7 @@ def test_the_m0_mode_is_unchanged():
 
 
 def test_languages_without_patterns_never_detect_refusals():
-    assert refusal_sentences("any text at all.", "ta") == []
+    assert refusal_sentences("any text at all.", "or") == []  # Odia: not in scope, no patterns
     with pytest.raises(ValueError, match="refusals must be"):
         Detector(CountingNLI(), "hi", Thresholds(0.5, 0.5), refusals="drop")
 

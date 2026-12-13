@@ -1,0 +1,21 @@
+# Native-speaker review of the prompt templates in src/indichallu/generation/prompts/
+# (CLAUDE.md §3 row 5, PLAN T52, DECISIONS D-037, D-041). Every template asks for the same
+# thing as the Hindi one: answer only from the numbered passages, in the language, in one or
+# two sentences, or reply with one fixed refusal sentence.
+#
+# status:
+#   approved    reviewed by a native speaker; any changes they asked for are in the file
+#   pending     drafted from the Hindi template, waiting for its named reviewer
+#   unreviewed  no native reviewer available; reported as unreviewed in the paper (D-037)
+#
+# A template's text changes only together with this file (new date, reviewer, status), and
+# a changed template changes every generation's cache key, so cached answers are never mixed.
+hi: {status: approved, reviewer: maintainer, date: 2026-11-20, decision: D-023}
+mr: {status: pending, reviewer: team}
+gu: {status: pending, reviewer: maintainer's native-speaker contact}
+pa: {status: pending, reviewer: maintainer's native-speaker contact}
+ta: {status: pending, reviewer: maintainer's native-speaker contact}
+te: {status: pending, reviewer: maintainer's native-speaker contact}
+bn: {status: unreviewed}
+kn: {status: unreviewed}
+ml: {status: unreviewed}
