@@ -33,13 +33,20 @@ ROWS = [
 
 
 class FakeTranslator:
-    """'Translates' by upper-casing; drops the markers of any text containing 'BIG'."""
+    """'Translates' by upper-casing; drops the markers of any text containing 'BIG'; a text
+    containing 'LONG' comes back cut at the length limit; fails for languages in ``fail``."""
 
     def __init__(self):
         self.calls = []
+        self.fail = set()
+
+    def capped(self, texts, src, tgt):
+        return ["LONG" in t.upper() for t in texts]
 
     def translate(self, texts, src, tgt):
         self.calls.append((len(texts), src, tgt))
+        if tgt in self.fail:
+            raise RuntimeError(f"translator failed for {tgt}")
         out = []
         for t in texts:
             u = t.upper()
@@ -73,8 +80,24 @@ def test_pilot_reports_survival_and_chooses_by_the_rule(env, monkeypatch):
     assert s["response_ids"] == ["1"] and s["responses"] == 1
     # the fake keeps "{", "[" and "<h>" markers alike, except in the sentence with BIG (no span)
     assert s["pooled_survival"] == {"curly": 1.0, "square": 1.0, "tag": 1.0}
-    assert s["chosen_style"] == "curly"  # tie -> first listed
+    assert s["chosen_style"] is None  # D-047 pools all nine languages: two choose nothing
     assert {c[1:] for c in fake.calls} == {("en", "hi"), ("en", "mr")}
+
+
+def test_a_complete_pilot_chooses_and_skips_mixed_and_cut_responses(env, monkeypatch):
+    tmp, _ = env
+    rows = [
+        *ROWS,
+        rt("6", "It is red and big.", [("red", "conflict"), ("big", "baseless")]),
+        rt("7", "It is long.", [("long", "baseless")]),
+    ]
+    monkeypatch.setattr(trt, "responses", lambda cfg: rows)
+    assert trt.main(["pilot"]) == 0  # all nine languages
+    s = json.loads((tmp / "pilot.json").read_text("utf-8"))
+    assert s["response_ids"] == ["1", "7"]  # 6 mixes both relations in one sentence
+    assert s["chosen_style"] == "curly"  # tie -> first listed
+    hi = s["per_language"]["hi"]["styles"]["curly"]
+    assert hi["kept"] == 1 and hi["dropped"] == {trt.CAPPED: 1}
 
 
 def test_choose_style_prefers_survival_then_order():
@@ -134,6 +157,34 @@ def test_prevalence_shows_the_cap_over_sampling():
     p = trt.prevalence(rows, trt.select(rows, 4, seed=13))["train"]
     assert p["available"] == {"responses": 10, "hallucinated": 2, "share": 0.2}
     assert p["selected"] == {"responses": 4, "hallucinated": 2, "share": 0.5}
+
+
+def test_run_drops_responses_with_a_cut_translation(env, monkeypatch):
+    tmp, _ = env
+    long_passage = RTResponse(
+        "8", "9", "train", "good", "m", "Why?", ("A long passage.",), "It is fine.", ()
+    )
+    rows = [ROWS[0], rt("7", "It is long.", [("long", "baseless")]), long_passage]
+    monkeypatch.setattr(trt, "responses", lambda cfg: rows)
+    cfg = trt.load_config()
+    cfg["style"] = "curly"
+    monkeypatch.setattr(trt, "load_config", lambda: cfg)
+    assert trt.main(["run", "--langs", "hi"]) == 0
+    assert [r.id for r in read_jsonl(tmp / "out" / "hi.jsonl")] == ["hi-rt1"]
+    s = json.loads((tmp / "run.json").read_text("utf-8"))["per_language"]["hi"]
+    assert s[f"dropped: {trt.CAPPED}"] == 2
+
+
+def test_run_writes_the_summary_after_each_language(env, monkeypatch):
+    tmp, fake = env
+    fake.fail = {"mr"}
+    cfg = trt.load_config()
+    cfg["style"] = "curly"
+    monkeypatch.setattr(trt, "load_config", lambda: cfg)
+    with pytest.raises(RuntimeError):
+        trt.main(["run", "--langs", "hi", "mr"])
+    s = json.loads((tmp / "run.json").read_text("utf-8"))["per_language"]
+    assert set(s) == {"hi"} and (tmp / "out" / "hi.jsonl").exists()
 
 
 def test_select_caps_with_hallucinated_first():

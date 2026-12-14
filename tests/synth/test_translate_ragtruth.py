@@ -14,6 +14,8 @@ from indichallu.data.loaders.ragtruth import (
 from indichallu.data.schema import ResponseLabel, Split
 from indichallu.data.synth.translate_ragtruth import (
     assemble,
+    has_mixed_sentence,
+    is_refusal,
     join_translations,
     mark_sentences,
     parse_marked,
@@ -192,3 +194,39 @@ def test_plain_text_is_translated_sentence_by_sentence():
     assert join_translations(sents, {sents[0]: "ओवन गरम करें। ", sents[1]: "चुकंदर धोएँ।"}) == (
         "ओवन गरम करें। चुकंदर धोएँ।"
     )
+
+
+def test_a_refusal_opens_the_response():
+    assert is_refusal("Unable to answer based on given passages.")
+    assert is_refusal("Based on the given passages, I am unable to answer. They cover X only.")
+    # RAGTruth 12137: an answer that quotes the refusal in a negation
+    assert not is_refusal('Bake it. Therefore, the answer is not "Unable to answer."')
+    # an answer that ends by refusing a part of the question
+    assert not is_refusal("Wash the beets. Unable to answer based on given passages.")
+    assert not is_refusal("")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "{क}ि है।",  # the vowel sign left outside its consonant
+        "क्{ष} है।",  # a conjunct split after the virama
+        "{ক}্ষ আছে।",  # a Bengali conjunct split before the virama
+        "{e}́ x.",  # removing the marker joins e + U+0301: not NFC
+    ],
+)
+def test_a_span_edge_inside_a_character_cluster_is_broken(text):
+    assert parse_marked(text, CURLY, 1) is None
+
+
+def test_span_edges_between_clusters_are_kept():
+    p = parse_marked("{कि} {क्ष} {ক্ষ}", CURLY, 3)
+    assert [p.text[a:b] for a, b in p.spans] == ["कि", "क्ष", "ক্ষ"]
+    # Tamil has no conjunct clusters: a span may start after the pulli
+    assert parse_marked("க்{ஷ}", CURLY, 1).spans == ((2, 3),)
+
+
+def test_mixed_relations_are_found_per_sentence():
+    mixed = response("It is red and big. Fine.", [("red", "conflict"), ("big", "baseless")])
+    apart = response("It is red. It is big.", [("red", "conflict"), ("big", "baseless")])
+    assert has_mixed_sentence(mixed) and not has_mixed_sentence(apart)

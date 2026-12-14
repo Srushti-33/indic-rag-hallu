@@ -5,7 +5,9 @@ IndicTrans2 needs transformers 4.x, so it runs in a side environment
 (``scripts/it2_translate.py``). :class:`SubprocessTranslator` sends only texts it has not
 translated before: every translation is cached on disk (one JSONL line per text, keyed by
 model, revision, decoding settings, language pair and text), so a translation is never
-recomputed (CLAUDE.md §2). JSONL is split on newline characters only: ``str.splitlines``
+recomputed (CLAUDE.md §2). A translation that stopped at the length limit is cached with
+``capped: true`` (:meth:`SubprocessTranslator.capped`); entries cached before that flag
+existed read as not capped. JSONL is split on newline characters only: ``str.splitlines``
 also breaks at U+2028/U+2029, which ``ensure_ascii=False`` writes literally inside strings.
 """
 
@@ -70,6 +72,7 @@ class TranslationCache:
     def __init__(self, path: Path):
         self.path = path
         self.entries: dict[str, str] = {}
+        self.capped: set[str] = set()  # keys whose translation stopped at the length limit
         if not path.exists():
             return
         lines = [x for x in path.read_bytes().split(b"\n") if x.strip()]
@@ -81,7 +84,14 @@ class TranslationCache:
                     raise
                 self._replace(b"".join(x + b"\n" for x in lines[:n]))
                 break
-            self.entries[row["key"]] = row["translation"]
+            self._keep(row)
+
+    def _keep(self, row: dict) -> None:
+        self.entries[row["key"]] = row["translation"]
+        if row.get("capped"):
+            self.capped.add(row["key"])
+        else:
+            self.capped.discard(row["key"])
 
     def _replace(self, data: bytes) -> None:
         tmp = self.path.with_name(self.path.name + ".tmp")
@@ -112,7 +122,7 @@ class TranslationCache:
                 fh.write("\n")
             for row in rows:
                 fh.write(json.dumps(row, ensure_ascii=False) + "\n")
-                self.entries[row["key"]] = row["translation"]
+                self._keep(row)
 
 
 Runner = Callable[[list[str]], None]
@@ -163,6 +173,15 @@ class SubprocessTranslator:
             self._run(todo, src, tgt)
         return [self.cache[k] if t.strip() else "" for k, t in zip(keys, texts, strict=True)]
 
+    def capped(self, texts: Sequence[str], src: str, tgt: str = "en") -> list[bool]:
+        """For texts already translated: did the translation stop at the length limit, so
+        that its end may be missing? Empty texts never are."""
+        keys = [cache_key(self.model_id, self.revision, src, tgt, t, self.decoding) for t in texts]
+        for k, t in zip(keys, texts, strict=True):
+            if t.strip() and k not in self.cache:
+                raise KeyError(f"not translated yet: {t[:40]!r}")
+        return [k in self.cache.capped for k in keys]
+
     def _run(self, todo: dict[str, str], src: str, tgt: str) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             req, out = Path(tmp) / "requests.jsonl", Path(tmp) / "out.jsonl"
@@ -187,6 +206,7 @@ class SubprocessTranslator:
             self.calls += 1
             rows = [json.loads(x) for x in out.read_text("utf-8").split("\n") if x.strip()]
         pieces = {row["key"]: row.get("pieces", 1) for row in rows}
+        capped = {row["key"]: bool(row.get("capped", False)) for row in rows}
         got = {row["key"]: row["translation"] for row in rows}
         missing = set(todo) - set(got)
         if missing:
@@ -197,6 +217,7 @@ class SubprocessTranslator:
                     "key": k,
                     "translation": got[k],
                     "pieces": pieces.get(k, 1),
+                    "capped": capped[k],
                     "src": src,
                     "tgt": tgt,
                     "text": t,

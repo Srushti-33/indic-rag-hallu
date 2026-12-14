@@ -10,8 +10,9 @@ Indic language with the spans carried by markers (PLAN T61, DECISIONS D-047).
 3. :func:`parse_marked`: the markers are found in the translation (spaces inside a marker are
    tolerated: ``"{ X }"``, ``"< h >"``), removed, and the text between them becomes a span of
    the clean translation. A sentence is **broken** when its translation does not have exactly
-   the expected number of marker pairs, in order, each around some text; then the whole
-   response is dropped. Nothing is guessed.
+   the expected number of marker pairs, in order, each around some text, or when a span
+   edge falls inside a character cluster (``"{क}ि"``, a conjunct, a base and its combining
+   mark); then the whole response is dropped. Nothing is guessed.
 4. :func:`assemble`: the translated sentences are joined with a space; every piece is a span
    of the answer. Pieces are never merged, because translation reorders words and the text
    between two pieces may be faithful. Markers carry no identity, so if a sentence holds
@@ -27,6 +28,8 @@ import re
 import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+
+import regex
 
 from indichallu.data.loaders.ragtruth import RTResponse
 from indichallu.data.schema import Record, Source, Split
@@ -52,6 +55,24 @@ def uses_markers(text: str, markers: tuple[str, str]) -> bool:
     it ("{", or "<h>" with or without inner spaces)? Such a response is not translated with
     that style (D-047): its own brackets would be read as span markers."""
     return re.search(f"{_tolerant(markers[0])}|{_tolerant(markers[1])}", text) is not None
+
+
+def is_refusal(response: str) -> bool:
+    """Does the response open by refusing? Its first sentence holds RAGTruth's refusal
+    ("Unable to answer based on given passages."). A response that answers and then says it
+    cannot answer some part, or quotes the sentence, is not a refusal (D-047)."""
+    sentences = english_sentences(response)
+    return bool(sentences) and REFUSAL.search(sentences[0].text) is not None
+
+
+def has_mixed_sentence(r: RTResponse) -> bool:
+    """Does a sentence hold pieces of both a ``conflict`` and a ``baseless`` span? Such a
+    response is always dropped (:func:`assemble`), whatever the markers."""
+    for s in english_sentences(r.response):
+        relations = {x.relation for x in r.spans if x.start < s.end and x.end > s.start}
+        if len(relations) > 1:
+            return True
+    return False
 
 
 def mark_sentences(r: RTResponse, markers: tuple[str, str]) -> list[MarkedSentence]:
@@ -131,11 +152,25 @@ def parse_marked(text: str, markers: tuple[str, str], expected: int) -> Parsed |
     while out and out[-1][0] == " ":
         out.pop()
     clean = "".join(ch for ch, _ in out)
+    if unicodedata.normalize("NFC", clean) != clean:
+        return None  # removing a marker joined a base and its mark: an edge inside a cluster
     spans = []
     for i in range(pairs):
         idx = [k for k, (_, p) in enumerate(out) if p == i]
         spans.append((idx[0], idx[-1] + 1))
+    edges = _cluster_edges(clean)
+    if any(a not in edges or b not in edges for a, b in spans):
+        return None  # a span edge inside a character cluster
     return Parsed(clean, tuple(spans))
+
+
+def _cluster_edges(text: str) -> set[int]:
+    """Offsets between extended grapheme clusters (Unicode 15.1 rules, which keep Devanagari
+    and Bengali conjuncts whole), including both ends."""
+    edges = {0}
+    for m in regex.finditer(r"\X", text):
+        edges.add(m.end())
+    return edges
 
 
 @dataclass(frozen=True)
@@ -187,7 +222,7 @@ def to_record(
 ) -> Record:
     """A schema record (D-047): every passage is the context the response was written from
     (``is_gold`` true, rank = passage order, no retrieval score); spans are untyped and keep
-    RAGTruth's relation. A response with no span that refuses is a refusal."""
+    RAGTruth's relation. A response with no span that opens by refusing is a refusal."""
     if answer.spans:
         labels = {
             "response": "hallucinated",
@@ -195,7 +230,7 @@ def to_record(
                 {"start": a, "end": b, "type": None, "relation": rel} for a, b, rel in answer.spans
             ],
         }
-    elif REFUSAL.search(r.response):
+    elif is_refusal(r.response):
         labels = {"response": "refusal", "spans": []}
     else:
         labels = {"response": "faithful", "spans": []}

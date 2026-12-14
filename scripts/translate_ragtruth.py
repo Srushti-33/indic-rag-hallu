@@ -10,15 +10,19 @@ language, hallucinated spans carried through IndicTrans2 by markers.
 ``configs/data/translate_ragtruth.yaml`` into every language and reports, per language and
 style, the share of responses whose markers all survive, plus the translation speed. The
 style is then chosen by D-047's rule, fixed before the pilot: the highest survival pooled
-over all languages; a tie goes to the style listed first. The style and the per-language
+over all nine languages; a tie goes to the style listed first. A pilot over fewer languages
+reports its measurements but chooses no style. The style and the per-language
 cap (``max_responses``, from the measured speed) are written into the config by hand, in the
 pull request that reports the pilot, before ``run``.
 
 ``run`` translates the selected responses with their questions and passages, drops every
-response whose markers break (never guessed), and writes ``data/processed/ragtruth/<lang>.jsonl``
-(schema records, gitignored) and ``results/m1/ragtruth_translation.json`` (counts per
-language; a language run again replaces its entry). Translations are cached
-(``data/interim/translations``) and requested in chunks, so a stopped session resumes.
+response whose markers break (never guessed) or any of whose texts (answer sentences,
+question, passages) came back cut at the translator's length limit, and writes
+``data/processed/ragtruth/<lang>.jsonl`` (schema records, gitignored) and
+``results/m1/ragtruth_translation.json`` (counts per language; a language run again
+replaces its entry). Translations are cached
+(``data/interim/translations``) and requested in chunks, so a stopped session resumes; the
+summary is written after each language.
 """
 
 from __future__ import annotations
@@ -45,6 +49,7 @@ from indichallu.data.schema import Split, write_jsonl
 from indichallu.data.synth.translate_ragtruth import (
     Assembled,
     assemble,
+    has_mixed_sentence,
     join_translations,
     mark_sentences,
     plain_sentences,
@@ -61,6 +66,7 @@ OUT_DIR = REPO_ROOT / "data" / "processed" / "ragtruth"
 PILOT_SUMMARY = REPO_ROOT / "results" / "m1" / "ragtruth_marker_pilot.json"
 RUN_SUMMARY = REPO_ROOT / "results" / "m1" / "ragtruth_translation.json"
 CHUNK = 2000  # texts per translator call: the cache is written after each call
+CAPPED = "translation hit the length limit"
 
 
 def run_config(args, cfg: dict) -> dict:
@@ -92,12 +98,16 @@ def responses(cfg: dict) -> list[RTResponse]:
 
 def pilot_responses(rows: list[RTResponse], cfg: dict) -> list[RTResponse]:
     """The pilot's sample: hallucinated train responses free of every style's markers, the
-    first by response id (D-047)."""
+    first by response id (D-047). Responses with a sentence mixing both relations are left
+    out: they are dropped whatever the markers, so they would measure nothing about them."""
     styles = list(cfg["markers"].values())
     eligible = [
         r
         for r in rows
-        if r.spans and r.split == "train" and not any(uses_markers(r.response, m) for m in styles)
+        if r.spans
+        and r.split == "train"
+        and not any(uses_markers(r.response, m) for m in styles)
+        and not has_mixed_sentence(r)
     ]
     return eligible[: cfg["pilot"]["responses"]]
 
@@ -148,16 +158,22 @@ def make_translator(cfg: dict, seed: int) -> SubprocessTranslator:
     )
 
 
-def translate_all(translator, texts: list[str], lang: str) -> tuple[dict[str, str], float]:
-    """Every text translated (cached ones are not re-translated), in chunks; and seconds."""
+def translate_all(
+    translator, texts: list[str], lang: str
+) -> tuple[dict[str, str], set[str], float]:
+    """Every text translated (cached ones are not re-translated), in chunks; the texts whose
+    translation stopped at the length limit; and seconds."""
     unique = sorted(set(texts))
     out: dict[str, str] = {}
+    capped: set[str] = set()
     t0 = time.perf_counter()
     for i in range(0, len(unique), CHUNK):
         chunk = unique[i : i + CHUNK]
         out.update(zip(chunk, translator.translate(chunk, "en", lang), strict=True))
+        flags = translator.capped(chunk, "en", lang)
+        capped.update(x for x, cut in zip(chunk, flags, strict=True) if cut)
         print(f"  {lang}: {min(i + CHUNK, len(unique))}/{len(unique)} texts", flush=True)
-    return out, time.perf_counter() - t0
+    return out, capped, time.perf_counter() - t0
 
 
 def choose_style(pooled: dict[str, float], order: list[str]) -> str:
@@ -189,11 +205,14 @@ def cmd_pilot(args, cfg) -> int:
         translator = make_translator(cfg, args.seed)
         per_language = {}
         for lang in langs:
-            done, seconds = translate_all(translator, texts, lang)
+            done, capped, seconds = translate_all(translator, texts, lang)
             row = {"texts": len(set(texts)), "seconds": round(seconds, 1), "styles": {}}
             for style, markers in cfg["markers"].items():
                 reasons = Counter()
                 for sents in marked[style]:
+                    if any(x.text in capped for x in sents):
+                        reasons[CAPPED] += 1
+                        continue
                     result = assemble(sents, [done[x.text] for x in sents], markers)
                     reasons["kept" if isinstance(result, Assembled) else result] += 1
                 row["styles"][style] = {
@@ -204,6 +223,7 @@ def cmd_pilot(args, cfg) -> int:
                 }
             per_language[lang] = row
             print(lang, {s: round(v["survival"], 3) for s, v in row["styles"].items()}, flush=True)
+        complete = set(langs) == set(load_languages())
         pooled = {
             s: sum(per_language[x]["styles"][s]["kept"] for x in langs) / (len(sample) * len(langs))
             for s in order
@@ -219,7 +239,8 @@ def cmd_pilot(args, cfg) -> int:
             "response_ids": [r.response_id for r in sample],
             "per_language": per_language,
             "pooled_survival": pooled,
-            "chosen_style": choose_style(pooled, order),
+            # D-047 pools all nine languages: a partial pilot measures but does not choose
+            "chosen_style": choose_style(pooled, order) if complete else None,
         }
         _write(run, "marker_pilot.json", PILOT_SUMMARY, summary)
         print("pooled survival", {s: round(v, 3) for s, v in pooled.items()})
@@ -266,10 +287,15 @@ def cmd_run(args, cfg) -> int:
             summary.pop(key, None)
         per_language = summary.setdefault("per_language", {})
         for lang in args.langs:
-            done, seconds = translate_all(translator, texts, lang)
+            done, capped, seconds = translate_all(translator, texts, lang)
             records, counts = [], Counter()
             for r in chosen:
                 sents = marked[r.response_id]
+                own = [x.text for x in sents] + questions[r.source_id]
+                own += [x for p in passages[r.source_id] for x in p]
+                if any(x in capped for x in own):
+                    counts[f"dropped: {CAPPED}"] += 1
+                    continue
                 result = assemble(sents, [done[x.text] for x in sents], markers)
                 if not isinstance(result, Assembled):
                     counts[f"dropped: {result}"] += 1
@@ -304,7 +330,8 @@ def cmd_run(args, cfg) -> int:
                 **dict(counts),
             }
             print(lang, per_language[lang], flush=True)
-        _write(run, "translation.json", RUN_SUMMARY, summary)
+            # after each language, so a failure later leaves this language's file described
+            _write(run, "translation.json", RUN_SUMMARY, summary)
     return 0
 
 

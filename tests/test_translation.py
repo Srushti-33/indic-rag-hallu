@@ -133,9 +133,9 @@ def test_runner_returns_request_order_and_checks_counts():
     ]
     out = it2.translate_all(rows, lambda texts, s, t: [x.upper() for x in texts], batch_size=2)
     assert out == [
-        {"key": "a", "translation": "X", "pieces": 1},
-        {"key": "b", "translation": "YYYY", "pieces": 1},
-        {"key": "c", "translation": "ZZ", "pieces": 1},
+        {"key": "a", "translation": "X", "pieces": 1, "capped": False},
+        {"key": "b", "translation": "YYYY", "pieces": 1, "capped": False},
+        {"key": "c", "translation": "ZZ", "pieces": 1, "capped": False},
     ]
     with pytest.raises(RuntimeError):
         it2.translate_all(rows, lambda texts, s, t: texts[:1], batch_size=2)
@@ -280,6 +280,52 @@ def test_long_texts_are_translated_in_pieces_and_joined():
         pieces=lambda r: it2.fit_pieces(r["text"], lambda x: len(x.split()), 2),
     )
     assert out == [
-        {"key": "a", "translation": "X Y Z W", "pieces": 2},
-        {"key": "b", "translation": "Q", "pieces": 1},
+        {"key": "a", "translation": "X Y Z W", "pieces": 2, "capped": False},
+        {"key": "b", "translation": "Q", "pieces": 1, "capped": False},
     ]
+
+
+def test_rows_cut_at_the_length_limit_are_flagged():
+    stops = {2, 1}  # eos, pad
+    assert it2.capped_rows([2, 1, 57], 256, 256, stops) == [False, False, True]
+    assert it2.capped_rows([57], 100, 256, stops) == [False]  # shorter than the cap: ended
+
+
+def test_a_cut_piece_flags_the_whole_text():
+    rows = [
+        {"key": "a", "src_lang": "hin_Deva", "tgt_lang": "eng_Latn", "text": "x LONG z w"},
+        {"key": "b", "src_lang": "hin_Deva", "tgt_lang": "eng_Latn", "text": "q"},
+    ]
+    out = it2.translate_all(
+        rows,
+        lambda texts, s, t: [(x.upper(), "LONG" in x) for x in texts],
+        batch_size=8,
+        pieces=lambda r: it2.fit_pieces(r["text"], lambda x: len(x.split()), 2),
+    )
+    assert [(r["translation"], r["pieces"], r["capped"]) for r in out] == [
+        ("X LONG Z W", 2, True),
+        ("Q", 1, False),
+    ]
+
+
+def test_the_capped_flag_is_cached_and_reported(tmp_path):
+    def runner(cmd):
+        req = Path(cmd[cmd.index("--requests") + 1])
+        out = Path(cmd[cmd.index("--out") + 1])
+        rows = [json.loads(x) for x in req.read_text("utf-8").split("\n") if x.strip()]
+        out.write_text(
+            "".join(
+                json.dumps({"key": r["key"], "translation": "T", "capped": r["text"] == "लंबा"})
+                + "\n"
+                for r in rows
+            ),
+            "utf-8",
+        )
+
+    t = SubprocessTranslator("m", "r", "py", cache_dir=tmp_path, runner=runner)
+    t.translate(["लंबा", "छोटा", ""], "hi")
+    assert t.capped(["लंबा", "छोटा", ""], "hi") == [True, False, False]
+    again = SubprocessTranslator("m", "r", "py", cache_dir=tmp_path, runner=runner)
+    assert again.capped(["लंबा", "छोटा"], "hi") == [True, False]  # read back from the file
+    with pytest.raises(KeyError):
+        again.capped(["नया"], "hi")
