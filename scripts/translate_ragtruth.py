@@ -356,6 +356,8 @@ def main(argv: list[str] | None = None) -> int:
         unknown = sorted(set(args.langs) - set(load_languages()))
         if unknown:
             p.error(f"not in configs/languages.yaml: {', '.join(unknown)}")
+        if len(set(args.langs)) != len(args.langs):
+            p.error("a language is given twice: it would count twice in the pooled survival")
     cfg = load_config()
     return {"download": cmd_download, "pilot": cmd_pilot, "run": cmd_run}[args.command](args, cfg)
 

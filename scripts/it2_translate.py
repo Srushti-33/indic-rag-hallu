@@ -99,13 +99,16 @@ def fit_pieces(
     return fit_pieces(left, n_tokens, limit, name) + fit_pieces(right, n_tokens, limit, name)
 
 
-def capped_rows(
-    last_tokens: Sequence[int], length: int, max_length: int, stop_ids: set[int]
-) -> list[bool]:
-    """Which generated sequences stopped at ``max_length`` rather than at their end: the
-    output is as long as the cap and a row's last token is neither end-of-sequence nor
-    padding (a row that ended earlier is padded)."""
-    return [length >= max_length and tok not in stop_ids for tok in last_tokens]
+def capped_rows(rows: Sequence[Sequence[int]], max_length: int, eos_ids: set[int]) -> list[bool]:
+    """Which generated sequences may have stopped at ``max_length`` rather than at their end.
+
+    Only a batch whose output reaches the cap can hold one. In it, a row that ended earlier
+    has an end-of-sequence token before its last position (padding follows it). A row
+    without one is cut, whether its last token is a word or an EOS forced at the cap
+    (``forced_eos_token_id``). Position 0 is the decoder start, which may be EOS, and is
+    skipped. A row that ended naturally exactly at the cap looks the same and is flagged
+    too: conservative, and rare."""
+    return [len(row) >= max_length and not any(tok in eos_ids for tok in row[1:-1]) for row in rows]
 
 
 def translate_all(
@@ -213,9 +216,14 @@ def main(argv: list[str] | None = None) -> int:
     ip = IndicProcessor(inference=True)
     hit_limit = 0
     gen = model.generation_config
-    stop_ids = set()
-    for v in (gen.eos_token_id, gen.pad_token_id, tok.eos_token_id, tok.pad_token_id):
-        stop_ids.update(v if isinstance(v, list) else [v] if v is not None else [])
+    eos_ids = set()
+    for v in (gen.eos_token_id, tok.eos_token_id):
+        eos_ids.update(v if isinstance(v, list) else [v] if v is not None else [])
+    print(
+        f"eos {sorted(eos_ids)}, forced_eos {getattr(gen, 'forced_eos_token_id', None)}, "
+        f"decoder_start {getattr(model.config, 'decoder_start_token_id', None)}",
+        file=sys.stderr,
+    )
 
     def n_tokens(text: str, src: str, tgt: str) -> int:
         batch = ip.preprocess_batch([text], src_lang=src, tgt_lang=tgt)
@@ -241,7 +249,7 @@ def main(argv: list[str] | None = None) -> int:
                 num_return_sequences=1,
                 do_sample=False,
             )
-        capped = capped_rows(out[:, -1].tolist(), out.shape[1], args.max_length, stop_ids)
+        capped = capped_rows(out.tolist(), args.max_length, eos_ids)
         nonlocal hit_limit
         hit_limit += sum(capped)
         decoded = tok.batch_decode(out, skip_special_tokens=True, clean_up_tokenization_spaces=True)

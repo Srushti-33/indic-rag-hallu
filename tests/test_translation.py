@@ -286,9 +286,15 @@ def test_long_texts_are_translated_in_pieces_and_joined():
 
 
 def test_rows_cut_at_the_length_limit_are_flagged():
-    stops = {2, 1}  # eos, pad
-    assert it2.capped_rows([2, 1, 57], 256, 256, stops) == [False, False, True]
-    assert it2.capped_rows([57], 100, 256, stops) == [False]  # shorter than the cap: ended
+    eos, pad = 2, 1
+    rows = [
+        [eos, 7, 8, eos, pad, pad],  # ended early, padded
+        [eos, 7, 8, 9, 10, 11],  # cut: no EOS at all
+        [eos, 7, 8, 9, 10, eos],  # cut, EOS forced at the cap
+    ]
+    assert it2.capped_rows(rows, 6, {eos}) == [False, True, True]
+    assert it2.capped_rows([[eos, 7, 8]], 6, {eos}) == [False]  # shorter than the cap
+    assert it2.capped_rows([[eos, 7, eos, eos]], 4, {eos}) == [False]  # pad == eos
 
 
 def test_a_cut_piece_flags_the_whole_text():

@@ -200,3 +200,9 @@ def test_select_caps_with_hallucinated_first():
 def test_unknown_languages_are_refused():
     with pytest.raises(SystemExit):
         trt.main(["pilot", "--langs", "xx"])
+
+
+def test_repeated_languages_are_refused():
+    all_nine = list(trt.load_languages())
+    with pytest.raises(SystemExit):
+        trt.main(["pilot", "--langs", all_nine[0], *all_nine])
