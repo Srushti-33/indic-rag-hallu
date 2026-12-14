@@ -4,7 +4,7 @@
     "revision": "d7e91454f5c8a85b82e2549453521a2b7a185c44"
   },
   "dirty": false,
-  "git_commit": "bff510bd6afdf7be0940e067bd6f614474fdbe77",
+  "git_commit": "bbc0b79202fbf97196ea2ce7ef36fe7b6fcfdeaf",
   "label": "val — typed-injection coverage of answer sentences, before retrieval (T54, D-046)",
   "per_language": {
     "bn": {
@@ -130,6 +130,6 @@
       "with a year": 63
     }
   },
-  "run_id": "20261214-142956-t54-coverage-ab0fd1c2",
+  "run_id": "20261214-144234-t54-coverage-ab0fd1c2",
   "seed": 13
 }
