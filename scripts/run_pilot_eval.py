@@ -27,7 +27,13 @@ from indichallu.data.schema import Split, write_jsonl
 from indichallu.data.split import split_dataset
 from indichallu.data.synth.pilot import build_pilot
 from indichallu.detection.decompose import decompose
-from indichallu.detection.detector import Detector, b1_claims, load_detection_config, load_nli
+from indichallu.detection.detector import (
+    Detector,
+    b1_claims,
+    load_detection_config,
+    load_nli,
+    nli_record,
+)
 from indichallu.detection.tune import redecide, tune_thresholds
 from indichallu.eval.detection import response_level_metrics
 from indichallu.eval.fairness import by_language
@@ -138,11 +144,7 @@ def main(argv: list[str] | None = None) -> int:
                 "model_id": emb_cfg.model_id,
                 "revision": emb_cfg.revision,
             },
-            "nli": {
-                "model_id": det_cfg["nli"]["model_id"],
-                "revision": det_cfg["nli"]["revision"],
-                "device": getattr(nli, "device", None),  # D-026
-            },
+            "nli": nli_record(det_cfg, nli),  # D-026, D-042
             "dataset": {"repo": dataset.repo, "revision": dataset.revision, "lang": args.lang},
             "retrieval_test": retrieval,
             "pilot_set": dict(pilot_stats),
