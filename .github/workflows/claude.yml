@@ -2,14 +2,16 @@
 #
 # Anthropic's claude-code-action, pinned to a commit like the actions in ci.yml. It runs on
 # the maintainer's Claude subscription through the secret CLAUDE_CODE_OAUTH_TOKEN (made with
-# `claude setup-token`), so there is no API bill; the Claude GitHub app must be installed on
-# the repository (https://github.com/apps/claude).
+# `claude setup-token`), so there is no API bill. It acts on GitHub with the workflow's own
+# GITHUB_TOKEN, not the Claude GitHub app, so the job's `permissions` below are the most it
+# can ever do (the app's installation token can write code and workflows). Comments
+# therefore appear as github-actions[bot].
 #
 # Who can use it: only people with write access (the action checks the commenter; bots are
 # refused by default). An outside contributor typing "@claude" starts nothing.
 #
-# Review only: Claude reads the pull request and the repository and comments, but never
-# pushes (git push is denied below), and GITHUB_TOKEN can only read contents. Fixes go
+# Review only: Claude reads the pull request and the repository and comments, but cannot
+# push: GITHUB_TOKEN can only read contents, and git push is denied as well. Fixes go
 # through a normal commit. This matters because pull requests from forks are allowed
 # (allow_fork_prs), so Claude reads code and text written by outside contributors; the
 # action also refuses commands that run their code (restrict_untrusted_prs, on by
@@ -43,7 +45,6 @@ jobs:
       contents: read
       pull-requests: write
       issues: write
-      id-token: write  # exchanged for the Claude app's short-lived token
       actions: read  # lets Claude read CI results on the pull request
     steps:
       - name: Check out the default branch
@@ -55,6 +56,7 @@ jobs:
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}  # scoped to the permissions above
           allow_fork_prs: "true"
           claude_args: |
             --disallowedTools "Bash(git push:*)" "mcp__github_file_ops"

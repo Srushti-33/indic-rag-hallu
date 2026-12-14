@@ -42,7 +42,6 @@ def test_permissions_are_review_only():
         "contents": "read",
         "pull-requests": "write",
         "issues": "write",
-        "id-token": "write",
         "actions": "read",
     }
     args = action_step()["with"]["claude_args"]
@@ -64,8 +63,11 @@ def test_only_people_with_write_access_can_trigger_it():
     """The action's defaults refuse commenters without write access and all bots; these
     inputs would weaken that and must stay unset."""
     w = action_step()["with"]
-    for risky in ("allowed_non_write_users", "allowed_bots", "anthropic_api_key", "github_token"):
+    for risky in ("allowed_non_write_users", "allowed_bots", "anthropic_api_key"):
         assert risky not in w, risky
+    # GitHub access is the job's own token, limited to the permissions above: not the Claude
+    # app's installation token (which can write code) and never a personal access token
+    assert w["github_token"] == "${{ secrets.GITHUB_TOKEN }}"
     assert w.get("restrict_untrusted_prs", "true") == "true"
     assert w["allow_fork_prs"] == "true"  # outside contributors' PRs can be reviewed
     assert w["claude_code_oauth_token"] == "${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}"
