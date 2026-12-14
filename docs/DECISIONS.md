@@ -577,13 +577,15 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
   - The refusal patterns are checked only against the template's sentence; the refusals models actually write are checked on T56's generations, and patterns are added then.
   - A reviewed template changes the prompt, and so the cache key, of every generation in that language. Review therefore finishes before T56 generates in that language; the PLAN dates already order it so.
 
-
-## D-042 · NLI model: float32 on CPU and length-sorted batches (2026-12-10)
+## D-042 · NLI model: float32 on CPU and length-sorted batches (2026-12-14; measured 10–14 Dec)
 
 - **Context.** The NLI checkpoint is float16. A CPU has no fast float16 kernels, so detection of one answer took tens of seconds, and the pilot's ~12k pairs ran for many hours on a laptop.
-- **Decision.** `HFNLIModel` loads float32 when the device is CPU and keeps the checkpoint dtype on a GPU, so earlier GPU results are unchanged. Pairs are scored in order of length (similar lengths share a batch, less padding) and returned in the input order.
-- **Measured (laptop CPU, detection only, score cache cleared before each call).**
+- **Decision.** `HFNLIModel` loads float32 when the device is a CPU and keeps the checkpoint dtype on a GPU (float16; `transformers==5.23.0` loads `dtype="auto"` by default, so the dtype there is unchanged). Pairs are scored in order of length (similar lengths share a batch, less padding) and returned in the input order.
+- **GPU.** The length sorting also runs on a GPU and changes which pairs share a batch, so GPU scores may differ from before in the last digits. The validation re-run below was on a CPU; the GPU path was **not** re-checked (to do: one run on Kaggle).
+- **Measured (laptop CPU, detection only, score cache cleared before each call; small samples on one machine, not stored under `results/`).** All the speed figures of this change are here:
+  - One record of 56 claim–passage pairs (a probe, other demos running at the same time): 74 s (float16) against 6.5 s (float32, sorted batches). Sorting alone: 74 s to 44 s. Not a single verdict flipped at the 0.5 entail threshold.
   - Four demo examples, 12 calls: median 75.6 s (float16, unsorted) against 6.4 s (float32, sorted).
-  - Three freshly generated one-claim answers: detection 81.2 s in total before, 9.0 s after; all three verdicts SUPPORTED in both. Generation is unchanged by this decision.
-- **Effect on the validation results.** A full re-run of `scripts/run_val_eval.py` gave the same main system ("ours + typed checks": F1 0.936, span F1 0.650, thresholds entail 0.1 and contradict 0.05; AUROC 0.9491 against 0.9492), but moved the weaker rows slightly: for "ours, NLI only" the cross-validated F1 went from 0.676 to 0.687 and the tuned entail threshold from 0.9 to 0.7; B1 F1 from 0.667 to 0.664. float32 and float16 give slightly different probabilities.
-- **Not done.** `results/m1/val_hi.json` and the numbers in the report were **not** regenerated, so they still describe the float16 run. Regenerate them (and the README table) before quoting numbers from this branch. The speed measurements are small samples on one machine and are not stored under `results/`.
+  - One generated answer (one claim, 3 timed runs each, same answer and retrieval): median 32.6 s against 4.0 s, verdict SUPPORTED in both. Generation (90.9 s) is unchanged by this decision.
+  - Three generated one-claim answers: detection 81.2 s in total before, 9.0 s after; all three verdicts SUPPORTED in both.
+- **Effect on the validation results.** A full re-run of `scripts/run_val_eval.py` on a CPU gave the same main system ("ours + typed checks": F1 0.936, span F1 0.650, thresholds entail 0.1 and contradict 0.05; AUROC 0.9491 against 0.9492), but moved the weaker rows slightly: for "ours, NLI only" the cross-validated F1 went from 0.676 to 0.687 and the tuned entail threshold from 0.9 to 0.7; B1 F1 from 0.667 to 0.664. float32 and float16 give slightly different probabilities. **That re-run was not kept**: its summary overwrote `results/m1/val_hi.json` and was then restored, and no run folder was saved, so there is no run ID to cite. Do not quote these figures as stored results.
+- **Not done.** `results/m1/val_hi.json` and the numbers in the report were **not** regenerated, so they still describe the committed (float16) run. Regenerate them, and the README table, before quoting numbers from a float32 run.
