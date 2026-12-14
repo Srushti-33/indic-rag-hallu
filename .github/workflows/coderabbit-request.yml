@@ -1,0 +1,44 @@
+# Ask CodeRabbit to review pull requests from outside contributors (DECISIONS D-043).
+#
+# CodeRabbit's free open-source plan does not review public repositories with fewer than
+# 10 stars automatically for outside contributors: it posts a "Trigger review" notice and
+# waits. A `@coderabbitai review` comment starts the review, but CodeRabbit ignores that
+# comment when the built-in GITHUB_TOKEN posts it, so this workflow posts it with a
+# maintainer's fine-grained token stored as the secret CODERABBIT_TRIGGER_TOKEN.
+# Without the secret the job does nothing.
+#
+# Security: `pull_request_target` runs in the context of this repository (so the secret is
+# available on pull requests from forks). That is safe here only because the job never
+# checks out, builds or runs anything from the pull request and never puts text the
+# author controls (title, body, branch name) into a command. Keep it that way:
+# tests/test_coderabbit_workflow.py checks it.
+name: Request CodeRabbit review
+
+on:
+  pull_request_target:
+    types: [opened, reopened, ready_for_review]
+
+permissions: {}
+
+jobs:
+  request-review:
+    # Not for drafts, and not for collaborators: CodeRabbit already reviews those itself,
+    # and asking again would spend the hourly review allowance twice.
+    if: >-
+      github.event.pull_request.draft == false &&
+      !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.pull_request.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Comment "@coderabbitai review"
+        env:
+          GH_TOKEN: ${{ secrets.CODERABBIT_TRIGGER_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice::CODERABBIT_TRIGGER_TOKEN is not set; not requesting a review."
+            exit 0
+          fi
+          gh api --method POST "repos/$REPO/issues/$PR_NUMBER/comments" \
+            -f body='@coderabbitai review' --silent
