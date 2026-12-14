@@ -4,6 +4,18 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 ---
 
+## 2026-12-14
+
+**Done**
+- **NLI speed-up on CPU (D-042).** `HFNLIModel` loads float32 on a CPU (a GPU keeps the checkpoint dtype) and scores pairs in length order. Detection is several times faster on the laptop CPU with the same verdicts on the cases tried; all measurements are in D-042.
+- Three new tests in `tests/detection/test_nli_batching.py` (sort order, dtype choice, rows returned in input order).
+
+**Broke / learned**
+- float32 and float16 give slightly different NLI probabilities. A CPU re-run of the M1 validation left the main system's F1, span F1 and thresholds unchanged (its AUROC moved from 0.9492 to 0.9491) and moved the NLI-only and B1 rows a little (D-042); that re-run was not kept, and `results/m1/val_hi.json` was **not** regenerated for this change.
+
+**Next**
+- Re-run `scripts/run_val_eval.py` with float32 before quoting CPU-run numbers next to the committed GPU run.
+
 ## 2026-12-13
 
 **Done**
