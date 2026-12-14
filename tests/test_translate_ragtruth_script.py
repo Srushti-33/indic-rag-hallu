@@ -107,6 +107,35 @@ def test_run_writes_records_and_counts(env, monkeypatch):
     assert s["kept (train, hallucinated)"] == 1 and s["spans kept"] == 2
 
 
+def test_run_keeps_settings_per_language(env, monkeypatch):
+    """A later run for one language must not relabel the languages of an earlier run."""
+    tmp, _ = env
+    earlier = {"style": "curly", "max_responses": 7, "per_language": {"mr": {"style": "curly"}}}
+    (tmp / "run.json").write_text(json.dumps(earlier), "utf-8")
+    cfg = trt.load_config()
+    cfg["style"] = "square"
+    monkeypatch.setattr(trt, "load_config", lambda: cfg)
+    assert trt.main(["run", "--langs", "hi"]) == 0
+    s = json.loads((tmp / "run.json").read_text("utf-8"))
+    assert not {"style", "max_responses", "translator"} & set(s)
+    assert s["per_language"]["mr"] == {"style": "curly"}
+    hi = s["per_language"]["hi"]
+    assert hi["style"] == "square" and hi["max_responses"] is None
+    assert hi["translator"]["revision"] == cfg["translator"]["revision"]
+    one_of_two = {"responses": 2, "hallucinated": 1, "share": 0.5}
+    assert hi["prevalence"] == {
+        "test": {"available": one_of_two, "selected": one_of_two},
+        "train": {"available": one_of_two, "selected": one_of_two},
+    }
+
+
+def test_prevalence_shows_the_cap_over_sampling():
+    rows = [rt(str(i), "x.", [("x", "baseless")] if i < 2 else ()) for i in range(10)]
+    p = trt.prevalence(rows, trt.select(rows, 4, seed=13))["train"]
+    assert p["available"] == {"responses": 10, "hallucinated": 2, "share": 0.2}
+    assert p["selected"] == {"responses": 4, "hallucinated": 2, "share": 0.5}
+
+
 def test_select_caps_with_hallucinated_first():
     rows = [rt(str(i), "x.", [("x", "baseless")] if i < 3 else ()) for i in range(10)]
     chosen = trt.select(rows, 4, seed=13)

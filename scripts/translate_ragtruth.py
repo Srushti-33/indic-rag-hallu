@@ -118,6 +118,22 @@ def select(rows: list[RTResponse], cap: int | None, seed: int) -> list[RTRespons
     return sorted(chosen, key=lambda r: int(r.response_id))
 
 
+def prevalence(rows: list[RTResponse], chosen: list[RTResponse]) -> dict:
+    """Per RAGTruth split: hallucinated / all responses before and after :func:`select`.
+    A cap over-samples hallucinated responses, so the selected share is not RAGTruth's."""
+    out = {}
+    for split in sorted({r.split for r in rows}):
+        for name, group in (("available", rows), ("selected", chosen)):
+            g = [r for r in group if r.split == split]
+            h = sum(bool(r.spans) for r in g)
+            out.setdefault(split, {})[name] = {
+                "responses": len(g),
+                "hallucinated": h,
+                "share": round(h / len(g), 4) if g else None,
+            }
+    return out
+
+
 def make_translator(cfg: dict, seed: int) -> SubprocessTranslator:
     t = cfg["translator"]
     return SubprocessTranslator(
@@ -239,16 +255,15 @@ def cmd_run(args, cfg) -> int:
         texts += [x.text for sents in marked.values() for x in sents]
         translator = make_translator(cfg, args.seed)
         summary = json.loads(RUN_SUMMARY.read_text("utf-8")) if RUN_SUMMARY.exists() else {}
-        summary.update(
-            {
-                "label": "translated RAGTruth (T61, D-047): RAGTruth QA responses translated "
-                "with IndicTrans2, spans carried by markers; responses with broken markers "
-                "are dropped",
-                "style": style,
-                "max_responses": cfg.get("max_responses"),
-                "translator": {"model_id": t["model_id"], "revision": t["revision"]},
-            }
+        summary["label"] = (
+            "translated RAGTruth (T61, D-047): RAGTruth QA responses translated with "
+            "IndicTrans2, spans carried by markers; responses with broken markers are dropped. "
+            "With a cap, hallucinated responses are over-sampled: see each language's "
+            "prevalence, not RAGTruth's"
         )
+        # Settings live in each language's entry: languages may come from different runs.
+        for key in ("style", "max_responses", "translator"):
+            summary.pop(key, None)
         per_language = summary.setdefault("per_language", {})
         for lang in args.langs:
             done, seconds = translate_all(translator, texts, lang)
@@ -277,6 +292,10 @@ def cmd_run(args, cfg) -> int:
                 "run_id": run.id,
                 "git_commit": run.meta["git"]["commit"],
                 "dirty": run.meta["git"]["dirty"],
+                "style": style,
+                "max_responses": cfg.get("max_responses"),
+                "translator": {"model_id": t["model_id"], "revision": t["revision"]},
+                "prevalence": prevalence(rows, chosen),
                 "selected": len(chosen),
                 "skipped: response contains the markers": clashing,
                 "spans selected": sum(len(r.spans) for r in chosen),
