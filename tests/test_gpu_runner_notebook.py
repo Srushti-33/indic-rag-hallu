@@ -48,7 +48,7 @@ def test_deleted_setting_fails_in_the_settings_cell(monkeypatch, name):
         ("BRANCH", 42),
         ("REPO_URL", "http://example.invalid/repo"),
         ("REPO_URL", None),
-        ("INDICQA_LANGS", []),
+        ("INDICQA_LANGS", [""]),
         ("INDICQA_LANGS", "hi"),
         ("INDICQA_LANGS", [1]),
         ("COMMANDS", []),
@@ -69,3 +69,15 @@ def test_wrong_setting_names_the_setting(monkeypatch, name, value):
     monkeypatch.setenv("HF_HUB_DISABLE_TELEMETRY", "test")
     with pytest.raises(ValueError, match=f"{name} is invalid"):
         exec(compile(tree, "<notebook settings>", "exec"), {})
+
+
+def test_empty_languages_allow_jobs_without_dataset_downloads(monkeypatch):
+    tree = settings_tree()
+    for node in tree.body:
+        if setting_assignment(node, "INDICQA_LANGS"):
+            node.value = ast.parse("[]", mode="eval").body
+    ast.fix_missing_locations(tree)
+    monkeypatch.setenv("HF_HUB_DISABLE_TELEMETRY", "test")
+    settings = {}
+    exec(compile(tree, "<notebook settings>", "exec"), settings)
+    assert settings["INDICQA_LANGS"] == []
