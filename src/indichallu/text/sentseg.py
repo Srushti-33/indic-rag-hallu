@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import unicodedata
 from dataclasses import dataclass
+from functools import lru_cache
 
 from indicnlp import langinfo
 from indicnlp.tokenize.sentence_tokenize import (
@@ -156,6 +157,36 @@ def sentences(text: str, lang: str, **normalize_options: object) -> list[Segment
             s, pending_start = pending_start, None
         spans.append([s, e])
     return [Segment(s, e, text[s:e]) for s, e in spans]
+
+
+@lru_cache(maxsize=1)
+def _english_segmenter():
+    import pysbd  # MIT; English only (translated RAGTruth, T61)
+
+    return pysbd.Segmenter(language="en", clean=False)
+
+
+def english_sentences(text: str) -> list[Segment]:
+    """Sentences of English ``text`` (pySBD's rules: "U.S.", "Jan. 5", "p.m." do not end a
+    sentence), as whitespace-trimmed spans of ``text`` itself.
+
+    pySBD returns the sentences in order with the text unchanged (``clean=False``). Their
+    offsets are found here by searching forward from the end of the previous sentence, not
+    with pySBD's ``char_span``, which can misplace a sentence that occurs twice.
+    """
+    out: list[Segment] = []
+    pos = 0
+    for piece in _english_segmenter().segment(text):
+        s, e = _trimmed(piece, 0, len(piece))
+        if s >= e:
+            continue
+        start = text.find(piece[s:e], pos)
+        if start < 0:
+            raise ValueError(f"pySBD changed the text near offset {pos}: {piece[s:e]!r}")
+        end = start + (e - s)
+        out.append(Segment(start, end, text[start:end]))
+        pos = end
+    return out
 
 
 # --- tokens ----------------------------------------------------------------------------
