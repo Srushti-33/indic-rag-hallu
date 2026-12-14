@@ -77,7 +77,7 @@ IndicQA val questions in 9 languages; each language's whole corpus is indexed an
 **How to read the retrieval numbers** (prose only; every number is in the generated block above):
 
 - **What was decided:** which embedder retrieves the passages for every language from Phase B on (natural generations, T56). The rule was written down before the GPU run (D-040), and the macro average weights each language equally, however many questions IndicQA has in it.
-- **Why Recall@3:** the generator and the detector see the top three passages, so a question whose gold passage is not in the top three cannot be answered from the evidence.
+- **Why Recall@3:** it matches how many top-ranked passages the generator and the detector see (`--context-passages`, D-040), so a question whose gold passage falls below that cut-off cannot be answered from the evidence.
 - **Limits:** IndicQA questions were written while looking at their passage, so recall is higher than for questions asked without seeing it. The M0/M1 Hindi rows below still use the small laptop embedder (`multilingual-e5-small`) and count unanswerable questions; they are redone with the chosen embedder in T64.
 
 ## M1 results (val)
