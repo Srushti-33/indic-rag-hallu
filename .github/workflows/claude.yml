@@ -16,6 +16,11 @@
 # (allow_fork_prs), so Claude reads code and text written by outside contributors; the
 # action also refuses commands that run their code (restrict_untrusted_prs, on by
 # default). Claude reads CLAUDE.md from main, not from the pull request.
+#
+# Where to type it: anywhere on this repository's own pull requests and on issues. On a pull
+# request from a fork, use a comment in the conversation tab: GitHub runs review and inline
+# comments on fork pull requests without secrets and with a read-only token, so those
+# events are skipped there instead of failing.
 # tests/test_claude_workflow.py checks all of this.
 name: Claude
 
@@ -37,8 +42,10 @@ jobs:
   claude:
     if: >-
       (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
-      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
-      (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude'))
+      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude') &&
+        github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude') &&
+        github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -50,6 +57,7 @@ jobs:
       - name: Check out the default branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.repository.default_branch }}  # review events default to the PR
           fetch-depth: 1
 
       - name: Run Claude Code

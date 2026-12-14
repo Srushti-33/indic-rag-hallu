@@ -36,6 +36,16 @@ def test_runs_only_on_comments_that_mention_claude():
     assert cond.count("contains(") == 3 and cond.count("'@claude'") == 3
 
 
+def test_review_events_skip_fork_pull_requests():
+    """GitHub gives review events on fork pull requests no secrets and a read-only token,
+    so they could only fail; on forks, "@claude" goes in a conversation comment."""
+    same_repo = "github.event.pull_request.head.repo.full_name == github.repository"
+    clauses = job()["if"].split("||")
+    assert len(clauses) == 3
+    for clause in clauses:
+        assert (same_repo in clause) == ("'issue_comment'" not in clause), clause
+
+
 def test_permissions_are_review_only():
     assert load()["permissions"] == {}
     assert job()["permissions"] == {
@@ -56,7 +66,8 @@ def test_every_action_is_pinned_to_a_commit():
 
 def test_checkout_is_the_default_branch_not_the_pull_request():
     [checkout] = [s for s in job()["steps"] if s.get("uses", "").startswith("actions/checkout@")]
-    assert "ref" not in checkout.get("with", {})
+    # Review events would otherwise check out the pull request's merge commit
+    assert checkout["with"]["ref"] == "${{ github.event.repository.default_branch }}"
 
 
 def test_only_people_with_write_access_can_trigger_it():
