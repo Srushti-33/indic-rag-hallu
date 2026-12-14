@@ -33,9 +33,9 @@ def test_every_language_has_rules_and_a_review_status():
     assert all(r.review != "unreviewed" for r in RULESET.values() if r.mode == "split")
 
 
-def test_hindi_rules_are_unchanged_since_m0():
+def test_hindi_words_are_unchanged_since_m0():
     """The M0/M1 results were produced with these words (D-024); moving them to the config
-    must not change any Hindi claim."""
+    must not change them."""
     hi = RULESET["hi"]
     assert hi.conjunctions == (
         "और", "तथा", "एवं", "लेकिन", "परंतु", "परन्तु", "किंतु", "किन्तु", "जबकि",
@@ -97,9 +97,15 @@ def test_split_languages_split_two_clauses(lang, answer, expected):
         ("pa", "ਰਾਮ ਅਤੇ ਮੋਹਨ ਸਕੂਲ ਗਏ।"),
         ("ta", "நான் வந்தேன் மற்றும் அவர் போனார்."),  # "I came and he went": left side too short
         ("te", "రాము మరియు సీత బడికి వెళ్ళారు."),  # "Ramu and Sita went to school."
+        # "Chennai is a big city and he came": the right side is two words plus "."
+        ("ta", "சென்னை பெரிய நகரம் மற்றும் அவர் வந்தார்."),
+        # "The raw materials for khadi are only cotton, silk and wool." (a stored M1 answer
+        # that used to lose "ऊन हैं" as a separate two-word claim)
+        ("hi", "खादी के लिए कच्चा माल केवल कपास, रेशम और ऊन हैं।"),
     ],
 )
 def test_a_short_noun_phrase_stays_whole(lang, answer):
+    """Also covers sentence-final punctuation, which is not a word (CodeRabbit on #80)."""
     assert claims(answer, lang) == [answer.rstrip(".।")]
 
 

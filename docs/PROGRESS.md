@@ -7,7 +7,7 @@ Dated log of what was done, what broke, and what's next. Newest first.
 ## 2026-12-14
 
 **Done**
-- **T53 drafted (D-044).** Decomposition rules for all nine languages in `configs/detection/decompose.yaml`: conjunctions and leading demonstratives for mr, gu, pa, ta, te (pending native review, added to `docs/prompt_review.md`), whole sentences for bn, kn, ml, and the Hindi words unchanged. `decompose.py` reads the config. 36 tests in `tests/detection/test_decompose_rules.py`.
+- **T53 drafted (D-044).** Decomposition rules for all nine languages in `configs/detection/decompose.yaml`: conjunctions and leading demonstratives for mr, gu, pa, ta, te (pending native review, added to `docs/prompt_review.md`), whole sentences for bn, kn, ml, and the Hindi words unchanged. `decompose.py` reads the config. 36 tests in `tests/detection/test_decompose_rules.py`. CodeRabbit found that the three-token guard counted the final `।`/`.` as a token; fixed for all languages (changes 9 of 669 stored Hindi answers' claims, all in the entity pilot; D-044).
 - #73 and #74 merged. New small issues #76–#79 for the team.
 - #67 (T55 results) merged. Outside contributors opened #72–#74 for issues #69–#71; #72 merged.
 - **CodeRabbit review requests (D-043).** A workflow comments `@coderabbitai review` on outside contributors' pull requests, which CodeRabbit does not review automatically below 10 stars. It needs the secret `CODERABBIT_TRIGGER_TOKEN`; tests pin its security properties.

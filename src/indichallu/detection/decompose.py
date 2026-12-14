@@ -6,7 +6,8 @@ A rule-based splitter (DECISIONS D-024, per language D-044) with rules in
 1. sentences of the ORIGINAL answer (:func:`indichallu.text.sentseg.sentences`);
 2. in ``split`` languages, each sentence is split at the language's coordinating
    conjunctions (Hindi: और, तथा, एवं, लेकिन, परंतु/परन्तु, किंतु/किन्तु, जबकि) and at ``;``,
-   but only where BOTH sides keep at least ``MIN_TOKENS`` tokens, so a noun phrase like
+   but only where BOTH sides keep at least ``MIN_TOKENS`` words (punctuation does not
+   count), so a noun phrase like
    "राम और श्याम" stays whole; ``sentence`` languages (D-037: bn, kn, ml) keep whole
    sentences;
 3. each piece is trimmed of whitespace, sentence-final punctuation and a leading
@@ -86,6 +87,12 @@ def _separator(conjunctions: tuple[str, ...]) -> re.Pattern[str]:
     return re.compile(r"\s+(?:" + "|".join(map(re.escape, conjunctions)) + r")\s+|\s*;\s*")
 
 
+def _words(text: str, start: int, end: int) -> int:
+    """Tokens of ``text[start:end]`` that are not punctuation, so a sentence-final ``।``
+    or ``.`` does not count towards ``MIN_TOKENS`` (CodeRabbit on #80)."""
+    return sum(1 for t in tokens(text, start, end) if not all(c in TRAILING for c in t.text))
+
+
 def _trim(text: str, start: int, end: int, rules: Rules) -> tuple[int, int]:
     while start < end and (text[start].isspace() or text[start] in TRAILING):
         start += 1
@@ -114,7 +121,7 @@ def decompose(answer: str, lang: str) -> list[Segment]:
         for cut_start, cut_end in _split_points(answer, sent.start, sent.end, rules):
             head_start, _ = pieces[-1]
             left, right = (head_start, cut_start), (cut_end, sent.end)
-            if all(len(tokens(answer, a, b)) >= MIN_TOKENS for a, b in (left, right)):
+            if all(_words(answer, a, b) >= MIN_TOKENS for a, b in (left, right)):
                 pieces[-1] = left
                 pieces.append(right)
         for a, b in pieces:
