@@ -7,6 +7,7 @@ Dated log of what was done, what broke, and what's next. Newest first.
 ## 2026-12-14
 
 **Done**
+- **M1 validation retrieval (#69, D-040).** The main metrics use answerable questions and count exclusions in `n_excluded`. The `all_questions` block reports the full set from the same retrieval. A regression test checks both rows. The committed M1 results still reflect the earlier calculation.
 - **NLI speed-up on CPU (D-042).** `HFNLIModel` loads float32 on a CPU (a GPU keeps the checkpoint dtype) and scores pairs in length order. Detection is several times faster on the laptop CPU with the same verdicts on the cases tried; all measurements are in D-042.
 - Three new tests in `tests/detection/test_nli_batching.py` (sort order, dtype choice, rows returned in input order).
 - #65 (D-042) merged. Follow-up from its review: the pilot and val runs now record the NLI dtype next to the device (`nli_record` in `detection/detector.py`), so a CPU run (float32) and a GPU run (float16) can be told apart from `meta`/summary alone.

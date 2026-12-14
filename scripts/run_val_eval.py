@@ -11,7 +11,7 @@ share of off-topic records each system flags (thresholds as tuned in-sample on t
     python scripts/run_val_eval.py --embedder me5-small --detection m1 --require-clean
 
 1. Retrieve top-k for every val question of ``--lang`` (whole corpus) -> Recall@k, nDCG@k,
-   MRR on val.
+   MRR on answerable val questions, with all questions reported separately (D-040).
 2. Build the val pilot set from val questions only, so test questions cannot change it
    (as ``diagnose_typed.py``; D-028: test stays untouched under M1).
 3. Score once with the detection config's NLI model:
@@ -317,12 +317,25 @@ def main(argv: list[str] | None = None) -> int:
             k=args.k,
             gold_passage_ids=[q.gold_passage_id for q in questions],
         )
+        flags = [tuple(hit.is_gold for hit in row) for row in hits]
+        ks = report_cutoffs(args.k)
+        corpus_size = len(ds.passages)  # k may exceed a small corpus (Codex on #39)
         per_lang = retrieval_metrics(
-            [Query(tuple(x.is_gold for x in h), n_relevant=1) for h in hits],
-            ks=report_cutoffs(args.k),
-            corpus_size=len(ds.passages),  # k may exceed a small corpus (Codex on #39)
+            [
+                Query(row, n_relevant=int(q.answerable))
+                for q, row in zip(questions, flags, strict=True)
+            ],
+            ks=ks,
+            corpus_size=corpus_size,
         )
-        retrieval = {"per_language": {ds.lang: per_lang}, "pooled": per_lang}
+        all_questions = retrieval_metrics(
+            [Query(row, n_relevant=1) for row in flags], ks=ks, corpus_size=corpus_size
+        )
+        retrieval = {
+            "per_language": {ds.lang: per_lang},
+            "pooled": per_lang,
+            "all_questions": {"per_language": {ds.lang: all_questions}, "pooled": all_questions},
+        }
         print("retrieval (val):", json.dumps(retrieval["pooled"]), flush=True)
 
         # 2. the val pilot set, built from val questions alone

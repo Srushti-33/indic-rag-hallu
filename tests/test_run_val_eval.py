@@ -1,12 +1,16 @@
 """T50 / D-032: the M1 val evaluation script (folds, cross-validation, ours vs ours + C2)."""
 
 import importlib.util
+import json
+from functools import partial
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
 
-from indichallu.data.schema import Record, Verdict
+from indichallu.data.schema import Record, Split, Verdict
 from indichallu.detection.aggregate import Thresholds
 from indichallu.detection.detector import Detector
 
@@ -135,6 +139,46 @@ def test_retrieval_deeper_than_the_corpus_does_not_abort():
     hits = [Query((True, False, False), n_relevant=1), Query((False, True, False), n_relevant=1)]
     out = retrieval_metrics(hits, ks=rve.report_cutoffs(20), corpus_size=3)
     assert out["recall@1"] == 0.5 and out["recall@3"] == 1.0
+
+
+def test_unanswerable_questions_are_excluded_but_reported_separately(monkeypatch, tmp_path):
+    passages = [rec(1, "x", "x").retrieved[0], rec(2, "y", "y").retrieved[0]]
+    questions = [
+        SimpleNamespace(qa_id="a", question="A?", gold_passage_id="hi-p1", answerable=True),
+        SimpleNamespace(qa_id="b", question="B?", gold_passage_id="hi-p2", answerable=True),
+        SimpleNamespace(qa_id="c", question="C?", gold_passage_id="hi-p2", answerable=False),
+    ]
+    retriever = Mock()
+    miss = [passages[0].model_copy(update={"is_gold": False})]
+    retriever.retrieve.return_value = [passages[:1], miss, miss]
+    monkeypatch.setattr(rve.Retriever, "build", Mock(return_value=retriever))
+    data = SimpleNamespace(lang="hi", passages=passages, questions=questions)
+    split = SimpleNamespace(of_passage=lambda _: Split.VAL)
+    monkeypatch.setattr(rve, "load_indicqa", lambda *_: data)
+    monkeypatch.setattr(rve, "verified_local_path", lambda *_: None)
+    monkeypatch.setattr(rve, "split_dataset", lambda _: split)
+    monkeypatch.setattr(rve, "build_pilot", lambda *_args, **_kwargs: (pilot(), {}))
+    monkeypatch.setattr(rve, "load_nli", lambda _: EntailAll())
+    monkeypatch.setattr(rve, "start_run", partial(rve.start_run, results_root=tmp_path / "runs"))
+    monkeypatch.setattr(rve, "SUMMARY_DIR", tmp_path)
+
+    assert rve.main(["--k", "1"]) == 0
+    retriever.retrieve.assert_called_once_with(
+        ["A?", "B?", "C?"], k=1, gold_passage_ids=["hi-p1", "hi-p2", "hi-p2"]
+    )
+
+    summary = json.loads((tmp_path / "val_hi.json").read_text(encoding="utf-8"))
+    retrieval = summary["retrieval_val"]
+    hi = retrieval["per_language"]["hi"]
+    assert (hi["n_queries"], hi["n_excluded"], hi["recall@1"]) == (2, 1, 0.5)
+    assert retrieval["pooled"] == hi
+    every = retrieval["all_questions"]["per_language"]["hi"]
+    assert (every["n_queries"], every["n_excluded"], every["recall@1"]) == (
+        3,
+        0,
+        pytest.approx(1 / 3),
+    )
+    assert retrieval["all_questions"]["pooled"] == every
 
 
 def test_only_hindi_until_injection_is_language_aware():
