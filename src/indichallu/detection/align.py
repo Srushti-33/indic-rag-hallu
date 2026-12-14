@@ -48,6 +48,35 @@ def resolve_device(device: str | None, cuda_available: bool) -> str:
     return device
 
 
+def resolve_dtype(device: str):
+    """float32 on CPU, the checkpoint's own dtype (``"auto"``) elsewhere.
+
+    The checkpoint is float16, which CPUs run through slow emulated kernels: on one record
+    (56 pairs) float16 took 74 s and float32 6.5 s with sorted batches, with no verdict
+    flip at the 0.5 entail threshold (D-042). GPU runs keep the checkpoint dtype, so
+    earlier GPU results are unchanged.
+
+    >>> resolve_dtype("cuda")
+    'auto'
+    """
+    if device == "cpu":
+        import torch
+
+        return torch.float32
+    return "auto"
+
+
+def length_order(pairs: Sequence[tuple[str, str]]) -> list[int]:
+    """Indices of ``pairs`` sorted by combined text length, shortest first (stable).
+
+    Batching similar lengths together cuts padding, so fewer wasted tokens per batch.
+
+    >>> length_order([("aaaa", "b"), ("a", "b"), ("aa", "b")])
+    [1, 2, 0]
+    """
+    return sorted(range(len(pairs)), key=lambda i: len(pairs[i][0]) + len(pairs[i][1]))
+
+
 class HFNLIModel:
     """A Hugging Face sequence-classification NLI model at a pinned revision.
 
@@ -70,7 +99,9 @@ class HFNLIModel:
         self.torch = torch
         self.device = resolve_device(device, torch.cuda.is_available())
         self.tokenizer = AutoTokenizer.from_pretrained(model_id, revision=revision)
-        self.model = AutoModelForSequenceClassification.from_pretrained(model_id, revision=revision)
+        self.model = AutoModelForSequenceClassification.from_pretrained(
+            model_id, revision=revision, dtype=resolve_dtype(self.device)
+        )
         self.model.to(self.device)
         self.model.eval()
         id2label = {int(i): name.lower() for i, name in self.model.config.id2label.items()}
@@ -112,9 +143,10 @@ class HFNLIModel:
             for piece in self._fit(premise, hypothesis):
                 expanded.append((piece, hypothesis))
                 owner.append(i)
+        order = length_order(expanded)  # similar lengths share a batch: less padding
         out = []
-        for i in range(0, len(expanded), self.batch_size):
-            batch = expanded[i : i + self.batch_size]
+        for i in range(0, len(order), self.batch_size):
+            batch = [expanded[j] for j in order[i : i + self.batch_size]]
             enc = self.tokenizer(
                 [p for p, _ in batch],
                 [h for _, h in batch],
@@ -127,7 +159,9 @@ class HFNLIModel:
                 logits = self.model(**enc.to(self.device)).logits
             probs = self.torch.softmax(logits.float(), dim=-1)[:, self.order]
             out.append(probs.cpu().numpy())
-        probs = np.concatenate(out) if out else np.zeros((0, 3))
+        sorted_probs = np.concatenate(out) if out else np.zeros((0, 3))
+        probs = np.zeros_like(sorted_probs)
+        probs[order] = sorted_probs  # back to the input order
         chosen = [premise for premise, _ in pairs]
         top: dict[int, float] = {}
         for (piece, _), row, i in zip(expanded, probs, owner, strict=True):
