@@ -26,6 +26,7 @@ dependencies = [
     "sentence-transformers==6.3.0",
     "faiss-cpu==1.16.0",
     "indic-nlp-library==0.92",
+    "pysbd==0.3.4",                # English sentence splitting for translated RAGTruth (T61)
     "scikit-learn==1.9.1",
     "matplotlib==3.11.2",
     "openai==3.55.1",
