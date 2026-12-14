@@ -20,7 +20,8 @@ experiments. Real model runs follow the separate compute rules in CLAUDE.md.
 Create a feature branch from `main` and keep one task per PR. Use small commits with
 clear messages and no AI co-author lines. Describe the change and its verification in
 the PR, and link the issue with `Closes #123`. Address every CodeRabbit and maintainer
-comment with a fix or a short reply. The maintainer reviews and merges the PR.
+comment with a fix or a short reply. Maintainers may also ask Claude for a review by
+commenting `@claude review`. The maintainer reviews and merges the PR.
 
 The research requirements apply to code and documentation alike:
 
