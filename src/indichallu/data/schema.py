@@ -104,7 +104,9 @@ class Span(_Strict):
 class RetrievedPassage(_Strict):
     passage_id: str = Field(min_length=1)
     text: str
-    score: float
+    # The retriever's score; null for passages a source dataset supplies with the answer
+    # (translated RAGTruth, D-047), which no retriever ranked. Always written, never omitted.
+    score: float | None
     rank: PositiveInt
     is_gold: bool
 
@@ -198,7 +200,12 @@ class Claim(Span):
 
 
 class GoldSpan(Span):
-    type: SpanType
+    # null = untyped: a source whose spans are not in the four-type taxonomy (translated
+    # RAGTruth, D-047). Untyped spans count in the all-spans metrics only.
+    type: SpanType | None
+    # RAGTruth's distinction (D-047): "conflict" contradicts the evidence, "baseless" adds
+    # what the evidence does not say. None when the source does not make it.
+    relation: Literal["conflict", "baseless"] | None = None
 
 
 class Labels(_Strict):

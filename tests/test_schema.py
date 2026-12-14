@@ -293,3 +293,36 @@ def test_taxonomy_is_exactly_the_deck_four():
 
 def test_verdicts_are_exactly_the_deck_three():
     assert {v.value for v in Verdict} == {"SUPPORTED", "UNSUPPORTED", "CONTRADICTED"}
+
+
+# --- D-047: translated RAGTruth needs untyped spans and passages without a retrieval score
+
+
+def test_untyped_spans_keep_ragtruths_relation():
+    s2, e2 = span_of(CLAIM_2)
+    labels = {"response": "hallucinated", "spans": [{"start": s2, "end": e2, "type": None}]}
+    r = Record.model_validate(make_record(claims=[], labels=labels))
+    assert r.labels.spans[0].type is None and r.labels.spans[0].relation is None
+    labels["spans"][0]["relation"] = "baseless"
+    assert Record.model_validate(make_record(claims=[], labels=labels)).labels.spans[0].relation
+    labels["spans"][0]["relation"] = "wrong"
+    with pytest.raises(ValidationError):
+        Record.model_validate(make_record(claims=[], labels=labels))
+
+
+def test_the_span_type_key_is_still_required():
+    s2, e2 = span_of(CLAIM_2)
+    labels = {"response": "hallucinated", "spans": [{"start": s2, "end": e2}]}
+    with pytest.raises(ValidationError):
+        Record.model_validate(make_record(claims=[], labels=labels))
+
+
+def test_a_passage_score_may_be_null_but_not_missing():
+    rec = make_record()
+    rec["retrieved"][0]["score"] = None
+    r = Record.model_validate(rec)
+    assert r.retrieved[0].score is None
+    assert json.loads(record_to_json(r))["retrieved"][0]["score"] is None  # written as null
+    del rec["retrieved"][0]["score"]
+    with pytest.raises(ValidationError):
+        Record.model_validate(rec)
