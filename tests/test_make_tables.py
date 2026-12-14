@@ -80,6 +80,7 @@ def test_replace_block_and_check(tmp_path, monkeypatch):
     monkeypatch.setattr(mt, "DATASET_CARD", card)
     monkeypatch.setattr(mt, "M1_VAL", tmp_path / "no-m1.json")  # M0-only document
     monkeypatch.setattr(mt, "M1_ENTITY", tmp_path / "no-entity.json")
+    monkeypatch.setattr(mt, "RETRIEVAL_VAL", tmp_path / "no-retrieval.json")
     assert mt.main(["--check"]) == 1  # stale
     assert mt.main([]) == 0
     assert mt.main(["--check"]) == 0
@@ -247,3 +248,61 @@ def test_cv_headings_read_the_fold_count_from_the_results():
     assert "Thresholds: grouped 3-fold CV on val" in block and "5-fold" not in block
     del next(iter(s["detection_val"].values()))["cross_validated"]["k"]
     assert "| Detection (val; CV unless zero-shot) |" in mt.render_m1(s, None)
+
+
+def retrieval_summary():
+    def metrics(r3, mrr, **counts):
+        return {
+            "recall@1": r3 / 2,
+            "recall@3": r3,
+            "recall@10": 1.0,
+            "ndcg@3": r3,
+            "mrr": mrr,
+            **counts,
+        }
+
+    def embedder(model_id, hi, ta):
+        per = {
+            "hi": metrics(*hi, n_queries=10, n_excluded=4),
+            "ta": metrics(*ta, n_queries=20, n_excluded=2),
+        }
+        macro = metrics((hi[0] + ta[0]) / 2, (hi[1] + ta[1]) / 2)
+        worst = min(per, key=lambda lg: per[lg]["recall@3"])
+        return {
+            "model_id": model_id,
+            "per_language": per,
+            "pooled": metrics(0.7, 0.6, n_queries=30, n_excluded=6),
+            "macro": macro,
+            "worst": {"recall@3": {"lang": worst, "value": per[worst]["recall@3"]}},
+            "all_questions": {"macro": metrics(0.5, 0.4)},
+        }
+
+    return {
+        "label": "val — answerable IndicQA questions, retrieval only (T55)",
+        "run_id": "20261214-000000-t55-retrieval-deadbeef",
+        "git_commit": "0123456789abcdef",
+        "split": "val",
+        "k": 10,
+        "languages": ["hi", "ta"],
+        "rule": "D-040: highest macro Recall@3 over languages",
+        "chosen": "bge-m3",
+        "embedders": {
+            "bge-m3": embedder("BAAI/bge-m3", (0.8, 0.7), (0.6, 0.5)),
+            "me5-large": embedder("intfloat/multilingual-e5-large", (0.6, 0.5), (0.4, 0.3)),
+        },
+    }
+
+
+def test_retrieval_block_names_the_rule_the_choice_and_every_language():
+    """T55 / D-040: every embedder, per language, pooled and macro; the choice and its rule
+    are read from the results file, never typed."""
+    md = mt.render_retrieval(retrieval_summary())
+    assert "run `20261214-000000-t55-retrieval-deadbeef`, commit `0123456`" in md
+    assert "D-040: highest macro Recall@3 over languages. Chosen: **`bge-m3`**" in md
+    assert "| `bge-m3` (`BAAI/bge-m3`) **chosen** | 0.350 | 0.700 | 1.000 | 0.700 | 0.600 |" in md
+    assert "| 0.600 (ta) | 0.700 | 0.500 |" in md  # worst language, pooled, all questions
+    assert "| `me5-large` (`intfloat/multilingual-e5-large`) | " in md
+    assert "| Hindi (`hi`) | 10 | 4 | 0.800 | 0.600 | 0.700 | 0.500 |" in md
+    assert "| Tamil (`ta`) | 20 | 2 | 0.600 | 0.400 | 0.500 | 0.300 |" in md
+    assert "| **Pooled** | 30 | 6 | 0.700 | 0.700 | 0.600 | 0.600 |" in md
+    assert "| **Macro** (mean over languages) | — | — | 0.700 | 0.500 | 0.600 | 0.400 |" in md
