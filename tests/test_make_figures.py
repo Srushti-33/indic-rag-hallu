@@ -1,0 +1,55 @@
+import json
+
+from scripts.make_figures import make_figure
+
+
+def test_make_figure_creates_png_and_preserves_json_order(tmp_path):
+    summary = {
+        "chosen": "embedder-b",
+        "languages": ["hi", "bn"],
+        "embedders": {
+            "embedder-a": {
+                "per_language": {
+                    "hi": {"recall@3": 0.70},
+                    "bn": {"recall@3": 0.80},
+                },
+                "macro": {"recall@3": 0.75},
+            },
+            "embedder-b": {
+                "per_language": {
+                    "hi": {"recall@3": 0.90},
+                    "bn": {"recall@3": 0.85},
+                },
+                "macro": {"recall@3": 0.875},
+            },
+        },
+    }
+
+    summary_path = tmp_path / "retrieval_val.json"
+    output_path = tmp_path / "retrieval_by_language.png"
+
+    summary_path.write_text(
+        json.dumps(summary),
+        encoding="utf-8",
+    )
+
+    data = make_figure(summary_path, output_path)
+
+    # Check that the PNG was generated.
+    assert output_path.exists()
+    assert output_path.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+
+    # Check that language order follows the JSON.
+    assert data["language_codes"] == ["hi", "bn"]
+
+    # Check that embedder order follows the JSON.
+    assert data["embedders"] == ["embedder-a", "embedder-b"]
+
+    # Check that plotted values follow the JSON language order.
+    assert data["recall_at_3"]["embedder-a"] == [0.70, 0.80]
+    assert data["recall_at_3"]["embedder-b"] == [0.90, 0.85]
+
+    # Check macro averages and selected embedder.
+    assert data["macro_recall_at_3"]["embedder-a"] == 0.75
+    assert data["macro_recall_at_3"]["embedder-b"] == 0.875
+    assert data["chosen"] == "embedder-b"

@@ -74,6 +74,8 @@ IndicQA val questions in 9 languages; each language's whole corpus is indexed an
 | **Macro** (mean over languages) | — | — | 0.855 | 0.843 | 0.784 | 0.772 |
 <!-- END AUTO: retrieval-val -->
 
+![Recall@3 by language and embedder](docs/figures/retrieval_by_language.png)
+
 **How to read the retrieval numbers** (prose only; every number is in the generated block above):
 
 - **What was decided:** which embedder retrieves the passages for every language from Phase B on (natural generations, T56). The rule was written down before the GPU run (D-040), and the macro average weights each language equally, however many questions IndicQA has in it.
