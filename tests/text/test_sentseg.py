@@ -192,3 +192,29 @@ def test_tokens_partition_the_non_space_characters(seed):
         for k in range(t.start, t.end):
             covered[k] = True
     assert all(covered[i] or text[i].isspace() for i in range(len(text)))
+
+
+# --- English (translated RAGTruth, T61, D-047)
+
+
+def test_english_sentences_keep_abbreviations_and_exact_offsets():
+    from indichallu.text.sentseg import english_sentences
+
+    text = (
+        "The U.S. court ruled on Jan. 5, 2014.  It cost $3.5 million! Mr. Lee left at 5 p.m. today."
+    )
+    got = english_sentences(text)
+    assert [s.text for s in got] == [
+        "The U.S. court ruled on Jan. 5, 2014.",
+        "It cost $3.5 million!",
+        "Mr. Lee left at 5 p.m. today.",
+    ]
+    assert all(text[s.start : s.end] == s.text for s in got)
+
+
+def test_a_repeated_english_sentence_gets_its_own_offsets():
+    from indichallu.text.sentseg import english_sentences
+
+    got = english_sentences("Yes. Yes. No.")
+    assert [(s.start, s.end) for s in got] == [(0, 4), (5, 9), (10, 13)]
+    assert english_sentences("   ") == []

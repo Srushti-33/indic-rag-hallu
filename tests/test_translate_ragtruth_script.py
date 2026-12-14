@@ -1,0 +1,122 @@
+"""T61 (D-047): the translated-RAGTruth script, end to end with a fake translator."""
+
+import importlib.util
+import json
+from functools import partial
+from pathlib import Path
+
+import pytest
+
+from indichallu.data.loaders.ragtruth import RTResponse, RTSpan
+from indichallu.data.schema import read_jsonl
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("trt", ROOT / "scripts" / "translate_ragtruth.py")
+trt = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(trt)
+
+
+def rt(rid, text, spans=(), split="train", source="1"):
+    spans = tuple(RTSpan(text.index(s), text.index(s) + len(s), rel) for s, rel in spans)
+    return RTResponse(
+        rid, source, split, "good", "m", "Why?", ("Sky is blue. Grass is green.",), text, spans
+    )
+
+
+ROWS = [
+    rt("1", "It is red. It is big.", [("red", "conflict")]),
+    rt("2", "It is blue.", [("blue", "baseless")], split="test", source="2"),
+    rt("3", "It is fine.", split="test", source="2"),
+    rt("4", "Unable to answer based on given passages."),
+    rt("5", "A [bracketed] answer.", [("answer", "baseless")]),
+]
+
+
+class FakeTranslator:
+    """'Translates' by upper-casing; drops the markers of any text containing 'BIG'."""
+
+    def __init__(self):
+        self.calls = []
+
+    def translate(self, texts, src, tgt):
+        self.calls.append((len(texts), src, tgt))
+        out = []
+        for t in texts:
+            u = t.upper()
+            if "BIG" in u:
+                for ch in "{}[]":
+                    u = u.replace(ch, "")
+            out.append(u.replace("<H>", "<h>").replace("</H>", "</h>"))
+        return out
+
+
+@pytest.fixture
+def env(monkeypatch, tmp_path):
+    fake = FakeTranslator()
+    monkeypatch.setattr(trt, "responses", lambda cfg: list(ROWS))
+    monkeypatch.setattr(trt, "make_translator", lambda cfg, seed: fake)
+    monkeypatch.setattr(trt, "start_run", partial(trt.start_run, results_root=tmp_path / "runs"))
+    monkeypatch.setattr(trt, "PILOT_SUMMARY", tmp_path / "pilot.json")
+    monkeypatch.setattr(trt, "RUN_SUMMARY", tmp_path / "run.json")
+    monkeypatch.setattr(trt, "OUT_DIR", tmp_path / "out")
+    return tmp_path, fake
+
+
+def test_pilot_reports_survival_and_chooses_by_the_rule(env, monkeypatch):
+    tmp, fake = env
+    cfg = trt.load_config()
+    cfg["pilot"]["responses"] = 5
+    monkeypatch.setattr(trt, "load_config", lambda: cfg)
+    assert trt.main(["pilot", "--langs", "hi", "mr"]) == 0
+    s = json.loads((tmp / "pilot.json").read_text("utf-8"))
+    # hallucinated train responses free of every style's markers: 1 only (5 has brackets)
+    assert s["response_ids"] == ["1"] and s["responses"] == 1
+    # the fake keeps "{", "[" and "<h>" markers alike, except in the sentence with BIG (no span)
+    assert s["pooled_survival"] == {"curly": 1.0, "square": 1.0, "tag": 1.0}
+    assert s["chosen_style"] == "curly"  # tie -> first listed
+    assert {c[1:] for c in fake.calls} == {("en", "hi"), ("en", "mr")}
+
+
+def test_choose_style_prefers_survival_then_order():
+    assert trt.choose_style({"a": 0.5, "b": 0.9, "c": 0.9}, ["a", "b", "c"]) == "b"
+
+
+def test_run_refuses_without_a_style(env):
+    assert trt.main(["run", "--langs", "hi"]) == 2
+
+
+def test_run_writes_records_and_counts(env, monkeypatch):
+    tmp, _ = env
+    cfg = trt.load_config()
+    cfg["style"] = "square"
+    monkeypatch.setattr(trt, "load_config", lambda: cfg)
+    assert trt.main(["run", "--langs", "hi"]) == 0
+    records = {r.id: r for r in read_jsonl(tmp / "out" / "hi.jsonl")}
+    assert set(records) == {"hi-rt1", "hi-rt2", "hi-rt3", "hi-rt4"}  # 5 clashes with [ ]
+    r1 = records["hi-rt1"]
+    assert r1.split.value == "train" and r1.answer == "IT IS RED. IT IS BIG."
+    assert [(r1.answer[s.start : s.end], s.relation) for s in r1.labels.spans] == [
+        ("RED", "conflict")
+    ]
+    assert records["hi-rt2"].split.value == "val"  # RAGTruth test -> our val
+    assert records["hi-rt3"].labels.response.value == "faithful"
+    assert records["hi-rt4"].labels.response.value == "refusal"
+    assert [p.text for p in r1.retrieved] == ["SKY IS BLUE. GRASS IS GREEN."]
+    s = json.loads((tmp / "run.json").read_text("utf-8"))["per_language"]["hi"]
+    assert s["skipped: response contains the markers"] == 1 and s["selected"] == 4
+    assert s["kept (train, hallucinated)"] == 1 and s["spans kept"] == 2
+
+
+def test_select_caps_with_hallucinated_first():
+    rows = [rt(str(i), "x.", [("x", "baseless")] if i < 3 else ()) for i in range(10)]
+    chosen = trt.select(rows, 4, seed=13)
+    assert len(chosen) == 4 and sum(bool(r.spans) for r in chosen) == 2
+    assert [int(r.response_id) for r in chosen] == sorted(int(r.response_id) for r in chosen)
+    assert trt.select(rows, None, 13) == rows and trt.select(rows, 3, 13) == trt.select(rows, 3, 13)
+    few_other = rows[:3] + rows[3:4]  # 3 hallucinated, 1 other, cap 3 -> fill with hallucinated
+    assert sum(bool(r.spans) for r in trt.select(few_other, 3, 13)) >= 2
+
+
+def test_unknown_languages_are_refused():
+    with pytest.raises(SystemExit):
+        trt.main(["pilot", "--langs", "xx"])

@@ -20,7 +20,8 @@ Every model and dataset this project plans to use. **Checked against the Hugging
 | `ai4bharat/MSMARCO-XI` | IndicMSMarco: retrieval evaluation (M1/M3) | `bf5cdc1f26e5` | ⚠ none declared; card says "refer to the original MS MARCO licence terms" | no | repo **55.6 GB** | no | MS MARCO's terms are research/non-commercial. Fetch the Hindi split only. Never the whole repo. |
 | `Divyanshu/indicxnli` | IndicXNLI: NLI training data for the aligner (C3) | `7092c27872e9` | CC0-1.0 | no | repo 9.12 GB (*repo*) | no | Original IndicXNLI (11 langs). |
 | `ai4bharat/IndicXNLI-Translated` | Alternative IndicXNLI (IndicTrans2 translations), val/test only | `4e7b9dd02aae` | ⚠ none declared | no | repo 0.31 GB | no | Use only if the licence is clarified. |
-| `wandb/RAGTruth-processed` | RAGTruth (English) — source for translated synthetic data | `eb4f4b9d1b68` | MIT (per card) | no | 0.03 GB | no | Verify against upstream ParticleMedia/RAGTruth (GitHub) before release. |
+| `ParticleMedia/RAGTruth` (**GitHub**, not HF) | RAGTruth (English), the source of translated RAGTruth (T61, D-047) | commit `c103204b9ce2` (full hash, sizes and SHA-256 of `dataset/response.jsonl` and `dataset/source_info.jsonl` in `configs/data/ragtruth.yaml`) | MIT (repo `LICENSE`, checked 2026-12-14) | no | 36.6 MB (two JSONL files) | no | **Used** instead of the HF copy below: it keeps `source_id`, `task_type` and the span metadata. QA task only: 5934 responses, 989 questions. |
+| `wandb/RAGTruth-processed` | RAGTruth (English), processed copy | `eb4f4b9d1b68` | MIT (per card; upstream is MIT too) | no | 0.03 GB | no | **Not used** (D-047): the authors' GitHub release is used instead. |
 | `s-nlp/PsiloQA` | Related work / possible extra Hindi eval | `375c3321b833` | CC-BY-4.0 | no | 0.10 GB | no | Not RAG; Hindi is its only Indic language. |
 | `Helsinki-NLP/mu-shroom` | Related work / possible extra Hindi eval | `3f99df059b00` | CC-BY-4.0 | no | 0.02 GB | no | Closed-book QA, not RAG. |
 | `sambhashana/BHRAM-IL` | Related work (must be cited; changes slide 13) | `95729e2ff831` | ⚠ not visible without accepting terms | **auto** | not visible without access | no | Request access to read the card + licence. |
@@ -91,7 +92,7 @@ Every model and dataset this project plans to use. **Checked against the Hugging
 | `ai4bharat/IndicNER` | `b56cb5e9bdf3` | MIT | **auto** | 0.67 GB | yes | **yes** (ENTITY/LOCATION verifier and injection, T49, `configs/detection/m1_entity.yaml`) | Accept terms on HF first. |
 | `ai4bharat/indictrans2-indic-en-1B` | `ac3daf0ecd37` | MIT | **auto** | 1.02B; repo 8.19 GB (PyTorch + safetensors copies; only one is loaded) | yes | M1 (B5, C4; `configs/detection/b5_translate.yaml`, D-036) | Translate-test baseline. Remote code (`trust_remote_code`, pinned revision) needs transformers 4.x: runs in the side environment `envs/indictrans2.txt`. |
 | `google-bert/bert-base-multilingual-cased` | `3f076fdb1ab6` | Apache-2.0 | no | 178M; 0.71 GB | yes | M1 (B5 word alignment, layer 8, D-036) | SimAlign-style mutual-argmax alignment for projecting B5's spans. Checked 2026-12-06. |
-| `ai4bharat/indictrans2-en-indic-1B` | `89cd0007fd7b` | MIT | **auto** | 1.12B | yes | M1 (translated RAGTruth) | |
+| `ai4bharat/indictrans2-en-indic-1B` | `89cd0007fd7b` | MIT | **auto** | 1.12B | yes | M1 (translated RAGTruth, T61; `configs/data/translate_ragtruth.yaml`, D-047) | Revision re-checked 2026-12-14. |
 | `ai4bharat/indictrans2-indic-en-dist-200M` | `d66a2122ad6d` | MIT | **auto** | 228M | yes (CPU ok) | dev | Distilled; for quick tests. |
 
 ## 3. Python libraries (non-HF) — versions pinned in `pyproject.toml` at T01

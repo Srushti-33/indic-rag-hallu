@@ -637,3 +637,29 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
   - `run_val_eval.py --lang` accepts every language in `configs/languages.yaml`. For a language not yet enabled (T51: prompt and decomposition rules still under native review), the summary's label ends "not yet enabled (T51): provisional". Its numbers are not quoted until the language is enabled and T64 re-runs it.
 - **Coverage.** `scripts/injection_coverage.py` counts, for each language's val questions, the answer sentences that typed injection can change, before retrieval (CPU, no model). It writes `results/m1/injection_coverage.json`. Every language has a typed pilot of usable size. Kannada is where the whole-word rule costs the most months: 23 of the 34 the verifier reads stay swappable, because Kannada writes most months with a case suffix. Its pilot therefore has fewer month swaps; read its per-type TEMPORAL results (T64) with that in mind, not as a detector weakness.
 - **Tests.** `tests/synth/test_inject_languages.py`: twelve months per language, swaps re-read by the verifier as a different month in all eight languages, suffixed and lone short names left alone, native digits kept, and a Marathi pilot built from the dataset's language.
+
+## D-047 · Translated RAGTruth: source, markers, labels and splits (2026-12-14, T61, before any translation)
+
+- **Context.** T61 translates RAGTruth into the nine languages as synthetic training data for the aligner (T63, C3), as CLAUDE.md §4.4 asks: hallucinated spans wrapped in markers, and items dropped where the markers break. Turk-LettuceDetect and Thoresen & Smart use the same recipe with other translators.
+- **Source.** The authors' GitHub release, `ParticleMedia/RAGTruth` at commit `c103204b9ce2` (MIT, checked in the repo's `LICENSE`). It is used rather than `wandb/RAGTruth-processed`, because it keeps `source_id`, `task_type` and the span metadata. Files are pinned by size and SHA-256 (`configs/data/ragtruth.yaml`).
+- **Task: QA only.** MS MARCO questions with three passages are the closest to our setting (5934 responses, 989 questions).
+  - Summaries are left out: their 700-word news articles would multiply the translation cost.
+  - Data-to-text is left out: its structured JSON does not translate.
+  - RAGTruth's `incorrect_refusal` and `truncated` responses are dropped (167).
+- **Labels.**
+  - "Conflict" spans get `relation: conflict`; "Baseless info" spans get `relation: baseless`.
+  - Spans marked `implicit_true` (true in the world but not in the passages) are kept. The contract is faithfulness to the evidence.
+  - Overlapping spans are merged (39 responses); a merged span is a conflict if any part was.
+  - The spans have no taxonomy type, so `GoldSpan.type` became nullable. Untyped spans count only in the all-spans metrics.
+  - A response with no span that contains RAGTruth's refusal sentence ("Unable to answer…") is labelled `refusal`.
+- **Passages.** Every passage is the context the response was written from: `is_gold` true, rank = passage order, and **no retrieval score**. `RetrievedPassage.score` became nullable rather than given an invented value.
+- **Splits.** RAGTruth's split is per source; no source is in both. RAGTruth train becomes our **train** (for T63). RAGTruth test becomes our **val**. Our test split stays the human gold set.
+- **Sentences.** IndicTrans2 translates sentence by sentence, so responses, passages and questions are split with pySBD (MIT, pinned). IndicNLP's English splitter breaks at "Jan." and "p.m." and rewrites "U.S.". Offsets are found by searching forward, not with pySBD's `char_span`, which misplaces repeated sentences.
+- **Markers.**
+  - Each part of a span inside a sentence is wrapped in a marker pair.
+  - A translated sentence must contain exactly the expected number of pairs, in order, each around some text. Spaces inside a marker are tolerated ("{ X }", "< h >"). Otherwise the **whole response is dropped**; nothing is guessed or realigned.
+  - Pieces are never merged across sentences, since translation reorders words.
+  - Markers carry no identity, so a response with a conflict and a baseless piece in the same sentence is dropped. On the real data, with an identity "translation", this drops 23 of the 1706 hallucinated QA responses; every other response comes back with the same text and span characters (up to whitespace between sentences).
+- **Marker choice, fixed before the pilot.** Three candidate styles, in this tie-break order: `{…}`, `[…]` and `<h>…</h>`. IndicTransToolkit 1.1.1's preprocessing was read first: it maps «» and curly quotes to `"`, so those were never candidates, and it uses `<IDn>` / `[IDn]` placeholders of its own. The pilot translates the same 100 hallucinated train responses with each style into every language. **Rule:** the style with the highest survival share pooled over the nine languages is used; a tie goes to the style listed first. A response that already contains a style's markers is not translated with that style: 20 QA responses contain square brackets, none contain curly braces or `<h>` tags.
+- **Volume.** Everything would be about 58k sentences per language, about 520k in total. The pilot measures translation speed. A per-language cap (`max_responses`) is fixed from that measurement, in the pull request that reports the pilot, before the full run. The same responses are selected for every language, so languages stay comparable (C5). With a cap, hallucinated responses fill up to half of it.
+
