@@ -181,10 +181,23 @@ def test_unanswerable_questions_are_excluded_but_reported_separately(monkeypatch
     assert retrieval["all_questions"]["pooled"] == every
 
 
-def test_only_hindi_until_injection_is_language_aware():
-    """Codex on #39: the pilot injector knows Hindi month names only (Phase B, T54)."""
+def test_every_in_scope_language_and_only_those():
+    """T54 (D-046): injection knows every language's months (Codex on #39 kept it to Hindi
+    until then); a code outside configs/languages.yaml is still refused."""
+    assert set(rve.LANGUAGES) == {"hi", "bn", "ta", "te", "mr", "kn", "ml", "gu", "pa"}
     with pytest.raises(SystemExit):
-        rve.main(["--lang", "bn"])
+        rve.main(["--lang", "or"])
+
+
+def test_labels_name_the_language_and_mark_languages_not_yet_enabled():
+    # Hindi's labels are those of the committed results, word for word
+    assert rve.label("typed", "hi") == (
+        "val — synthetic Hindi data (injected errors), M1 protocol (D-028, D-032)"
+    )
+    assert rve.label("entity", "hi").startswith("val — synthetic Hindi entity/location errors")
+    for code, language in rve.LANGUAGES.items():
+        text = rve.label("typed", code)
+        assert language.name in text and text.endswith("provisional") != language.enabled
 
 
 def test_refusal_metrics_only_when_the_protocol_scores_refusals():

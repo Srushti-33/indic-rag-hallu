@@ -114,7 +114,7 @@ def test_entity_pilot_swaps_a_place_for_one_the_evidence_lacks():
 def test_the_typed_pilot_is_unchanged_by_the_injector_option():
     ds, split, retrieved = dataset()
     default, _ = build_pilot(ds, split, retrieved)
-    explicit, _ = build_pilot(ds, split, retrieved, injector=pilot._typed_injector)
+    explicit, _ = build_pilot(ds, split, retrieved, injector=pilot.typed_injector(ds.lang))
     assert [r.model_dump() for r in default] == [r.model_dump() for r in explicit]
 
 
