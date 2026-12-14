@@ -1,0 +1,67 @@
+# Claim decomposition rules per language (CLAUDE.md §3 row 7; PLAN T53; DECISIONS D-024, D-044).
+#
+# mode
+#   split     sentences, then each sentence is split at a standalone conjunction below or at
+#             ";", but only where both sides keep at least MIN_TOKENS tokens (decompose.py),
+#             so a short noun phrase like "राम और श्याम" stays whole
+#   sentence  one claim per sentence, nothing split (D-037: no native reviewer)
+# conjunctions            standalone words that join two clauses; only words that
+#                         rarely mean anything else. "or" words are left out: "A or B" is
+#                         one claim, not two.
+# leading_demonstratives  "this/that" words dropped from the start of a claim when enough
+#                         of it remains (as the Hindi यह in the deck's worked example)
+# review                  native-speaker review, as for the prompts (prompt_review.yaml):
+#                         approved / pending (drafted, named reviewer) / unreviewed
+#
+# Words are written in NFC (checked) and matched as whole words between spaces in the
+# answer as generated. Changing a language's rules changes its claims, so every run that
+# used the old rules must be re-run.
+hi:
+  mode: split
+  conjunctions: [और, तथा, एवं, लेकिन, परंतु, परन्तु, किंतु, किन्तु, जबकि]
+  leading_demonstratives: [यह, वह, ये, वे]
+  review: {status: approved, reviewer: maintainer, decision: D-024}
+mr:
+  mode: split
+  # and, and (formal), as well as, but, but (variant spelling). Left out: पण (also means
+  # "also/too"), तर (also "then/if"), मात्र (also "only").
+  conjunctions: [आणि, व, तसेच, परंतु, परन्तु]
+  leading_demonstratives: [हा, ही, हे, तो, ती, ते]
+  review: {status: pending, reviewer: team}
+gu:
+  mode: split
+  # and, and (formal), as well as, but, but (variant spelling). Left out: પણ (also means
+  # "also/too"), જ્યારે (also "when").
+  conjunctions: [અને, તથા, તેમજ, પરંતુ, પરન્તુ]
+  leading_demonstratives: [આ, એ, તે]
+  review: {status: pending, reviewer: maintainer's native-speaker contact}
+pa:
+  mode: split
+  # and, and (formal), but, but (formal), but, whereas. Left out: ਤੇ (also "on").
+  conjunctions: [ਅਤੇ, ਤਥਾ, ਪਰ, ਪਰੰਤੂ, ਲੇਕਿਨ, ਜਦਕਿ]
+  leading_demonstratives: [ਇਹ, ਉਹ]
+  review: {status: pending, reviewer: maintainer's native-speaker contact}
+ta:
+  mode: split
+  # and, but, moreover, however, but still. Tamil mostly joins clauses with suffixes
+  # (-உம், verbal participles), which are not split; these standalone words are common
+  # in formal and generated text.
+  conjunctions: [மற்றும், ஆனால், மேலும், எனினும், ஆனாலும்]
+  leading_demonstratives: [இந்த, அந்த]
+  review: {status: pending, reviewer: maintainer's native-speaker contact}
+te:
+  mode: split
+  # and, but. Left out: కాని (also "not being", as in కాని వారు), అయితే (also "if"),
+  # కూడా ("also").
+  conjunctions: [మరియు, కానీ]
+  leading_demonstratives: [ఈ, ఆ]
+  review: {status: pending, reviewer: maintainer's native-speaker contact}
+bn:
+  mode: sentence
+  review: {status: unreviewed}
+kn:
+  mode: sentence
+  review: {status: unreviewed}
+ml:
+  mode: sentence
+  review: {status: unreviewed}
