@@ -76,6 +76,17 @@ def load_nli(cfg: dict) -> HFNLIModel:
     )
 
 
+def nli_record(cfg: dict, nli: NLIModel) -> dict:
+    """What a run records about its NLI model. The device (D-026) and the dtype (D-042:
+    float32 on CPU, the checkpoint's float16 on GPU) both change the scores slightly."""
+    return {
+        "model_id": cfg["nli"]["model_id"],
+        "revision": cfg["nli"]["revision"],
+        "device": getattr(nli, "device", None),
+        "dtype": getattr(nli, "dtype", None),
+    }
+
+
 class Detector:
     def __init__(
         self,

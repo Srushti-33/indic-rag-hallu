@@ -114,6 +114,11 @@ class HFNLIModel:
             raise ValueError(f"{model_id}: unexpected NLI labels {id2label}") from e
         self.max_length, self.batch_size = max_length, batch_size
 
+    @property
+    def dtype(self) -> str:
+        """The dtype the weights were loaded in, e.g. ``"float32"`` (recorded per run, D-042)."""
+        return str(self.model.dtype).removeprefix("torch.")
+
     def _fit(self, premise: str, hypothesis: str) -> list[str]:
         """The premise as one or more pieces that each fit ``max_length`` together with the
         hypothesis, so truncation never silently drops evidence (Codex review on #23)."""

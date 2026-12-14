@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import numpy as np
 
 from indichallu.detection.align import HFNLIModel, length_order, resolve_dtype
@@ -78,3 +80,24 @@ def test_sorted_batches_return_rows_in_input_order():
     assert list(np.argsort(np.argsort(probs[:, 0]))) == list(expected)
     # and the model saw the premises sorted by length, two per batch
     assert m.model.batches == [[1, 3], [5, 9]]
+
+
+def test_a_run_records_the_nli_device_and_dtype():
+    """D-042: float32 on CPU and float16 on GPU give slightly different scores, so a run's
+    record says which dtype it used, not only the device."""
+    import torch
+
+    from indichallu.detection.detector import nli_record
+
+    m = _model(batch_size=2)
+    m.model = SimpleNamespace(dtype=torch.float16)  # an HF model exposes .dtype
+    cfg = {"nli": {"model_id": "org/nli", "revision": "abc", "device": "auto"}}
+    assert m.dtype == "float16"
+    assert nli_record(cfg, m) == {
+        "model_id": "org/nli",
+        "revision": "abc",
+        "device": "cpu",
+        "dtype": "float16",
+    }
+    # a stub without these attributes (CPU tests' fake NLI) records None, as before
+    assert nli_record(cfg, object())["dtype"] is None

@@ -52,6 +52,7 @@ from indichallu.detection.detector import (
     load_detection_config,
     load_ner,
     load_nli,
+    nli_record,
 )
 from indichallu.detection.overlap import IdfTable
 from indichallu.detection.tune import redecide, tune_thresholds
@@ -535,11 +536,7 @@ def main(argv: list[str] | None = None) -> int:
                 "model_id": emb_cfg.model_id,
                 "revision": emb_cfg.revision,
             },
-            "nli": {
-                "model_id": det_cfg["nli"]["model_id"],
-                "revision": det_cfg["nli"]["revision"],
-                "device": getattr(nli, "device", None),
-            },
+            "nli": nli_record(det_cfg, nli),  # D-026, D-042
             "typed": det_cfg["typed"],
             "dataset": {"repo": dataset.repo, "revision": dataset.revision, "lang": args.lang},
             "retrieval_val": retrieval,
