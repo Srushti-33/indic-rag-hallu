@@ -1,0 +1,31 @@
+# Translated RAGTruth (PLAN T61, DECISIONS D-047): RAGTruth's QA responses translated from
+# English into every in-scope language with IndicTrans2, each hallucinated span wrapped in a
+# marker pair that must survive translation. Used by scripts/translate_ragtruth.py.
+task: QA                       # MS MARCO questions with three passages; closest to our setting
+quality: [good]                # drops RAGTruth's "incorrect_refusal" and "truncated" responses
+splits:                        # RAGTruth's split is per source (no source in both); ours:
+  train: train                 #   training data for the aligner (T63)
+  test: val                    #   synthetic validation; our test split is the human gold set
+translator:
+  model_id: ai4bharat/indictrans2-en-indic-1B
+  revision: 89cd0007fd7b9e0693a2fd4404d187e07dac79fd
+  licence: MIT                 # gated "auto"; HF_TOKEN must be set
+  python: .venv-it2/bin/python # the side environment (scripts/setup_translate_env.sh)
+  num_beams: 5                 # the model card's decoding setting, as for B5
+  max_length: 256
+  batch_size: 16
+  device: auto
+# Marker pairs tried by the pilot, in tie-break order. No RAGTruth QA response contains a
+# curly brace or an <h> tag; 20 contain a square bracket (counted 2026-12-14). A response
+# that already contains a style's markers is not translated with that style.
+markers:
+  curly: ["{", "}"]
+  square: ["[", "]"]
+  tag: ["<h>", "</h>"]
+pilot:
+  responses: 100               # hallucinated train responses, the first by response id
+                               # among those whose text has no marker character of any style
+# Fixed from the pilot before the full run (D-047): `style` by the rule there, and
+# `max_responses` (per language and split) from the measured translation speed.
+style: null
+max_responses: null

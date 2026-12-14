@@ -21,6 +21,7 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_DATA_ROOT = REPO_ROOT / "data" / "raw"
 INDICQA_CONFIG = REPO_ROOT / "configs" / "data" / "indicqa.yaml"
+RAGTRUTH_CONFIG = REPO_ROOT / "configs" / "data" / "ragtruth.yaml"
 
 USER_AGENT = "indichallu-downloader"  # generic; no personal details (CLAUDE.md privacy)
 CHUNK = 1 << 16
@@ -43,9 +44,11 @@ class PinnedDataset:
     repo_type: str
     revision: str
     licence: str
-    files: dict[str, PinnedFile]  # keyed by language code
+    files: dict[str, PinnedFile]  # keyed by language code (IndicQA) or file role (RAGTruth)
 
     def url(self, lang: str) -> str:
+        if self.repo_type == "github":
+            return github_raw_url(self.repo, self.files[lang].path, self.revision)
         return hf_resolve_url(self.repo, self.files[lang].path, self.revision, self.repo_type)
 
     def local_path(self, lang: str, data_root: str | Path = DEFAULT_DATA_ROOT) -> Path:
@@ -57,6 +60,11 @@ class PinnedDataset:
 def hf_resolve_url(repo: str, path: str, revision: str, repo_type: str = "dataset") -> str:
     prefix = {"dataset": "datasets/", "model": "", "space": "spaces/"}[repo_type]
     return f"https://huggingface.co/{prefix}{repo}/resolve/{revision}/{path}"
+
+
+def github_raw_url(repo: str, path: str, revision: str) -> str:
+    """A file of a GitHub repository at a commit (D-047: RAGTruth)."""
+    return f"https://raw.githubusercontent.com/{repo}/{revision}/{path}"
 
 
 def load_pinned_dataset(config: str | Path = INDICQA_CONFIG) -> PinnedDataset:

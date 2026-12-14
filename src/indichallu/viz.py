@@ -246,14 +246,15 @@ def render_passages(record: Record) -> str:
             if p.passage_id in uses
             else ""
         )
-        width = max(0.0, min(1.0, p.score)) * 100
+        width = 0.0 if p.score is None else max(0.0, min(1.0, p.score)) * 100
+        score = "no retrieval score" if p.score is None else f"retrieval score {p.score:.3f}"
         items.append(
             f'<div style="{CARD};margin-bottom:10px">'
             '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">'
             f"<b style='color:{INK}'>[{p.rank}]</b>"
             '<div style="flex:0 0 120px;height:8px;background:#e5e7eb;border-radius:4px">'
             f'<div style="width:{width:.0f}%;height:8px;background:#6366f1;border-radius:4px">'
-            f"</div></div><small style='color:{MUTED}'>retrieval score {p.score:.3f}</small>"
+            f"</div></div><small style='color:{MUTED}'>{score}</small>"
             f"{gold}{used}</div>{body}</div>"
         )
     note = (

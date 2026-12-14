@@ -166,3 +166,10 @@ def test_every_text_element_has_its_own_colour():
         # a text-holding div (passage body, snippet) must set its colour too
         for tag in re.findall(r'<div style="[^"]*line-height[^"]*">', html):
             assert "color:" in tag, tag
+
+
+def test_a_passage_without_a_retrieval_score_says_so():
+    r = rec()
+    r.retrieved[0] = r.retrieved[0].model_copy(update={"score": None})
+    html = render_passages(r)
+    assert "no retrieval score" in html and "retrieval score 0.800" not in html

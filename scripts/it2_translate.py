@@ -7,11 +7,14 @@ Runs in the IndicTrans2 side environment (transformers 4.x, IndicTransToolkit;
 ``scripts/setup_translate_env.sh``), called as a subprocess by
 :class:`indichallu.translation.SubprocessTranslator`. Request lines are
 ``{"key", "src_lang", "tgt_lang", "text"}`` with IndicTrans2 language tags (``hin_Deva``,
-``eng_Latn``); output lines are ``{"key", "translation", "pieces"}``, in request order.
+``eng_Latn``); output lines are ``{"key", "translation", "pieces", "capped"}``, in request
+order.
 
 A text longer than ``--max-length`` tokens is not truncated: it is split at whitespace into
 consecutive pieces that fit (:func:`fit_pieces`), the pieces are translated and their
-translations joined with a space; ``pieces`` says how many there were (D-036). JSONL is read
+translations joined with a space; ``pieces`` says how many there were (D-036). An output
+can still stop at ``--max-length`` without its end-of-sequence token: ``capped`` is true when
+any piece did, so the caller can drop the cut translation (D-047). JSONL is read
 by newline characters only, never ``str.splitlines``, which also breaks at U+2028 inside a
 string.
 
@@ -96,41 +99,63 @@ def fit_pieces(
     return fit_pieces(left, n_tokens, limit, name) + fit_pieces(right, n_tokens, limit, name)
 
 
+def capped_rows(rows: Sequence[Sequence[int]], max_length: int, eos_ids: set[int]) -> list[bool]:
+    """Which generated sequences may have stopped at ``max_length`` rather than at their end.
+
+    Only a batch whose output reaches the cap can hold one. In it, a row that ended earlier
+    has an end-of-sequence token before its last position (padding follows it). A row
+    without one is cut, whether its last token is a word or an EOS forced at the cap
+    (``forced_eos_token_id``). Position 0 is the decoder start, which may be EOS, and is
+    skipped. A row that ended naturally exactly at the cap looks the same and is flagged
+    too: conservative, and rare."""
+    return [len(row) >= max_length and not any(tok in eos_ids for tok in row[1:-1]) for row in rows]
+
+
 def translate_all(
     rows: Sequence[dict],
-    translate_batch: Callable[[list[str], str, str], list[str]],
+    translate_batch: Callable[[list[str], str, str], list],
     batch_size: int,
     pieces: Callable[[dict], list[str]] = lambda row: [row["text"]],
 ) -> list[dict]:
-    """``{"key", "translation", "pieces"}`` for every request, in request order. ``pieces``
-    splits a request's text into the pieces to translate (:func:`fit_pieces`)."""
+    """``{"key", "translation", "pieces", "capped"}`` for every request, in request order.
+    ``pieces`` splits a request's text into the pieces to translate (:func:`fit_pieces`).
+    ``translate_batch`` returns a translation per text, or a ``(translation, capped)`` pair."""
     parts = {r["key"]: pieces(r) for r in rows}
     piece_rows = [
         {**r, "key": f"{r['key']}#{i}", "text": t}
         for r in rows
         for i, t in enumerate(parts[r["key"]])
     ]
-    out: dict[str, str] = {}
+    out: dict[str, tuple[str, bool]] = {}
     done = 0
     for batch in batches(piece_rows, batch_size):
         src, tgt = batch[0]["src_lang"], batch[0]["tgt_lang"]
         texts = translate_batch([r["text"] for r in batch], src, tgt)
         if len(texts) != len(batch):
             raise RuntimeError(f"{len(batch)} texts in, {len(texts)} translations out")
-        out.update({r["key"]: t for r, t in zip(batch, texts, strict=True)})
+        out.update(
+            {
+                r["key"]: t if isinstance(t, tuple) else (t, False)
+                for r, t in zip(batch, texts, strict=True)
+            }
+        )
         done += len(batch)
         print(f"translated {done}/{len(piece_rows)} pieces", file=sys.stderr, flush=True)
     split = sum(len(p) > 1 for p in parts.values())
     if split:
         print(f"{split} texts were longer than the limit and split", file=sys.stderr)
-    return [
-        {
-            "key": r["key"],
-            "translation": " ".join(out[f"{r['key']}#{i}"] for i in range(len(parts[r["key"]]))),
-            "pieces": len(parts[r["key"]]),
-        }
-        for r in rows
-    ]
+    results = []
+    for r in rows:
+        got = [out[f"{r['key']}#{i}"] for i in range(len(parts[r["key"]]))]
+        results.append(
+            {
+                "key": r["key"],
+                "translation": " ".join(text for text, _ in got),
+                "pieces": len(got),
+                "capped": any(capped for _, capped in got),
+            }
+        )
+    return results
 
 
 def load_indictrans2(model_id: str, revision: str, device: str):
@@ -190,12 +215,21 @@ def main(argv: list[str] | None = None) -> int:
     tok, model = load_indictrans2(args.model, args.revision, device)
     ip = IndicProcessor(inference=True)
     hit_limit = 0
+    gen = model.generation_config
+    eos_ids = set()
+    for v in (gen.eos_token_id, tok.eos_token_id):
+        eos_ids.update(v if isinstance(v, list) else [v] if v is not None else [])
+    print(
+        f"eos {sorted(eos_ids)}, forced_eos {getattr(gen, 'forced_eos_token_id', None)}, "
+        f"decoder_start {getattr(model.config, 'decoder_start_token_id', None)}",
+        file=sys.stderr,
+    )
 
     def n_tokens(text: str, src: str, tgt: str) -> int:
         batch = ip.preprocess_batch([text], src_lang=src, tgt_lang=tgt)
         return len(tok(batch, truncation=False)["input_ids"][0])
 
-    def translate_batch(texts: list[str], src: str, tgt: str) -> list[str]:
+    def translate_batch(texts: list[str], src: str, tgt: str) -> list[tuple[str, bool]]:
         batch = ip.preprocess_batch(texts, src_lang=src, tgt_lang=tgt)
         enc = tok(
             batch,
@@ -215,10 +249,11 @@ def main(argv: list[str] | None = None) -> int:
                 num_return_sequences=1,
                 do_sample=False,
             )
+        capped = capped_rows(out.tolist(), args.max_length, eos_ids)
         nonlocal hit_limit
-        hit_limit += int(out.shape[1] >= args.max_length)  # a batch whose output hit the cap
+        hit_limit += sum(capped)
         decoded = tok.batch_decode(out, skip_special_tokens=True, clean_up_tokenization_spaces=True)
-        return ip.postprocess_batch(decoded, lang=tgt)
+        return list(zip(ip.postprocess_batch(decoded, lang=tgt), capped, strict=True))
 
     def pieces(row: dict) -> list[str]:
         return fit_pieces(
@@ -230,7 +265,7 @@ def main(argv: list[str] | None = None) -> int:
 
     results = translate_all(rows, translate_batch, args.batch_size, pieces)
     if hit_limit:
-        print(f"warning: {hit_limit} batches reached --max-length", file=sys.stderr)
+        print(f"warning: {hit_limit} outputs stopped at --max-length", file=sys.stderr)
     args.out.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in results), "utf-8")
     return 0
 
