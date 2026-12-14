@@ -92,6 +92,7 @@ def test_decomposition_rules(answer, expected):
 
 
 def test_unknown_language_falls_back_to_sentences():
+    """Tamil now has rules (T53), but "I came" is too short a clause to split off."""
     text = "நான் வந்தேன் மற்றும் அவர் போனார். சரி."
     assert [c.text for c in decompose(text, "ta")] == ["நான் வந்தேன் மற்றும் அவர் போனார்", "சரி"]
 

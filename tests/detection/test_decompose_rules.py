@@ -1,0 +1,167 @@
+"""T53 / D-044: decomposition rules for every language, from configs/detection/decompose.yaml."""
+
+from pathlib import Path
+
+import pytest
+import yaml
+
+from indichallu.detection.decompose import RULES, Rules, decompose, load_rules, rules_for
+from indichallu.languages import load_languages
+
+ROOT = Path(__file__).resolve().parents[2]
+PROMPT_REVIEW = yaml.safe_load(
+    (ROOT / "configs" / "generation" / "prompt_review.yaml").read_text("utf-8")
+)
+RULESET = load_rules()
+
+
+def claims(answer, lang):
+    out = decompose(answer, lang)
+    for c in out:
+        assert answer[c.start : c.end] == c.text  # offsets into the original answer
+    return [c.text for c in out]
+
+
+def test_every_language_has_rules_and_a_review_status():
+    assert set(RULESET) == set(load_languages())
+    assert RULESET["hi"].review == "approved"
+    # D-037: no native reviewer -> whole sentences, as for their unreviewed prompts
+    sentence_langs = {lg for lg, r in RULESET.items() if r.mode == "sentence"}
+    assert sentence_langs == {"bn", "kn", "ml"}
+    assert sentence_langs == {lg for lg, e in PROMPT_REVIEW.items() if e["status"] == "unreviewed"}
+    assert all(RULESET[lg].review == "unreviewed" for lg in sentence_langs)
+    assert all(r.review != "unreviewed" for r in RULESET.values() if r.mode == "split")
+
+
+def test_hindi_rules_are_unchanged_since_m0():
+    """The M0/M1 results were produced with these words (D-024); moving them to the config
+    must not change any Hindi claim."""
+    hi = RULESET["hi"]
+    assert hi.conjunctions == (
+        "और", "तथा", "एवं", "लेकिन", "परंतु", "परन्तु", "किंतु", "किन्तु", "जबकि",
+    )  # fmt: skip
+    assert hi.leading_demonstratives == ("यह", "वह", "ये", "वे")
+
+
+@pytest.mark.parametrize("lang", sorted(RULESET))
+def test_rule_words_are_in_the_language_script(lang):
+    first, last = load_languages()[lang].unicode_block
+    for word in RULESET[lang].conjunctions + RULESET[lang].leading_demonstratives:
+        assert all(first <= ord(ch) <= last for ch in word), (lang, word)
+
+
+@pytest.mark.parametrize(
+    "lang,answer,expected",
+    [
+        # "Pune is a city in Maharashtra and it has many colleges."
+        (
+            "mr",
+            "पुणे हे शहर महाराष्ट्रात आहे आणि तेथे अनेक महाविद्यालये आहेत.",
+            ["पुणे हे शहर महाराष्ट्रात आहे", "तेथे अनेक महाविद्यालये आहेत"],
+        ),
+        # "Ahmedabad is a big city of Gujarat and the Sabarmati river flows there."
+        (
+            "gu",
+            "અમદાવાદ ગુજરાતનું મોટું શહેર છે અને ત્યાં સાબરમતી નદી વહે છે.",
+            ["અમદાવાદ ગુજરાતનું મોટું શહેર છે", "ત્યાં સાબરમતી નદી વહે છે"],
+        ),
+        # "Amritsar is a big city of Punjab and Harmandir Sahib is there."
+        (
+            "pa",
+            "ਅੰਮ੍ਰਿਤਸਰ ਪੰਜਾਬ ਦਾ ਵੱਡਾ ਨਗਰ ਹੈ ਅਤੇ ਉੱਥੇ ਹਰਿਮੰਦਰ ਸਾਹਿਬ ਹੈ।",
+            ["ਅੰਮ੍ਰਿਤਸਰ ਪੰਜਾਬ ਦਾ ਵੱਡਾ ਨਗਰ ਹੈ", "ਉੱਥੇ ਹਰਿਮੰਦਰ ਸਾਹਿਬ ਹੈ"],
+        ),
+        # "Chennai is the capital of Tamil Nadu; moreover there are many colleges there."
+        (
+            "ta",
+            "சென்னை தமிழ்நாட்டின் தலைநகரம் ஆகும் மேலும் அங்கு பல கல்லூரிகள் உள்ளன.",
+            ["சென்னை தமிழ்நாட்டின் தலைநகரம் ஆகும்", "அங்கு பல கல்லூரிகள் உள்ளன"],
+        ),
+        # "Hyderabad is a big city and the Charminar is there."
+        (
+            "te",
+            "హైదరాబాద్ పెద్ద నగరం గా ఉంది మరియు అక్కడ చార్మినార్ ఉంది.",
+            ["హైదరాబాద్ పెద్ద నగరం గా ఉంది", "అక్కడ చార్మినార్ ఉంది"],
+        ),
+    ],
+)
+def test_split_languages_split_two_clauses(lang, answer, expected):
+    assert claims(answer, lang) == expected
+
+
+@pytest.mark.parametrize(
+    "lang,answer",
+    [
+        ("mr", "राम आणि श्याम शाळेत गेले."),  # "Ram and Shyam went to school."
+        ("gu", "રામ અને શ્યામ શાળાએ ગયા."),
+        ("pa", "ਰਾਮ ਅਤੇ ਮੋਹਨ ਸਕੂਲ ਗਏ।"),
+        ("ta", "நான் வந்தேன் மற்றும் அவர் போனார்."),  # "I came and he went": left side too short
+        ("te", "రాము మరియు సీత బడికి వెళ్ళారు."),  # "Ramu and Sita went to school."
+    ],
+)
+def test_a_short_noun_phrase_stays_whole(lang, answer):
+    assert claims(answer, lang) == [answer.rstrip(".।")]
+
+
+@pytest.mark.parametrize(
+    "lang,answer,expected",
+    [
+        # "This scheme is run by the state government."
+        ("mr", "ही योजना राज्य सरकार चालवते.", "योजना राज्य सरकार चालवते"),
+        ("gu", "આ યોજના રાજ્ય સરકાર ચલાવે છે.", "યોજના રાજ્ય સરકાર ચલાવે છે"),
+        ("pa", "ਇਹ ਯੋਜਨਾ ਰਾਜ ਸਰਕਾਰ ਚਲਾਉਂਦੀ ਹੈ।", "ਯੋਜਨਾ ਰਾਜ ਸਰਕਾਰ ਚਲਾਉਂਦੀ ਹੈ"),
+        ("ta", "இந்த திட்டத்தை மாநில அரசு நடத்துகிறது.", "திட்டத்தை மாநில அரசு நடத்துகிறது"),
+        ("te", "ఈ పథకాన్ని రాష్ట్ర ప్రభుత్వం నడుపుతుంది.", "పథకాన్ని రాష్ట్ర ప్రభుత్వం నడుపుతుంది"),
+    ],
+)
+def test_a_leading_demonstrative_is_dropped(lang, answer, expected):
+    assert claims(answer, lang) == [expected]
+
+
+@pytest.mark.parametrize(
+    "lang,answer,expected",
+    [
+        # "Kolkata is a big city and it has many colleges." -> one claim, not split
+        (
+            "bn",
+            "কলকাতা একটি বড় শহর এবং সেখানে অনেক কলেজ আছে।",
+            ["কলকাতা একটি বড় শহর এবং সেখানে অনেক কলেজ আছে"],
+        ),
+        # two sentences -> two claims; a ";" is not split either
+        (
+            "kn",
+            "ಬೆಂಗಳೂರು ದೊಡ್ಡ ನಗರ; ಅಲ್ಲಿ ಅನೇಕ ಕಾಲೇಜುಗಳಿವೆ. ಅದು ಸರಿ.",
+            ["ಬೆಂಗಳೂರು ದೊಡ್ಡ ನಗರ; ಅಲ್ಲಿ ಅನೇಕ ಕಾಲೇಜುಗಳಿವೆ", "ಅದು ಸರಿ"],
+        ),
+        (
+            "ml",
+            "കൊച്ചി വലിയ നഗരമാണ്. അവിടെ ധാരാളം കോളേജുകളുണ്ട്.",
+            ["കൊച്ചി വലിയ നഗരമാണ്", "അവിടെ ധാരാളം കോളേജുകളുണ്ട്"],
+        ),
+    ],
+)
+def test_sentence_languages_keep_whole_sentences(lang, answer, expected):
+    assert claims(answer, lang) == expected
+
+
+def test_a_language_missing_from_the_config_gets_whole_sentences():
+    assert rules_for("or") == Rules("sentence")  # Odia: not in scope, no rules
+
+
+@pytest.mark.parametrize(
+    "kwargs,message",
+    [
+        ({"mode": "words"}, "mode must be"),
+        ({"mode": "split"}, "needs conjunctions"),
+        ({"mode": "sentence", "conjunctions": ("और",)}, "has no conjunctions"),
+        ({"mode": "split", "conjunctions": ("और फिर",)}, "one NFC word"),
+        ({"mode": "split", "conjunctions": ("और",), "review": "done"}, "review status"),
+    ],
+)
+def test_invalid_rules_are_rejected(kwargs, message):
+    with pytest.raises(ValueError, match=message):
+        Rules(**kwargs)
+
+
+def test_the_config_file_is_the_one_in_the_repository():
+    assert RULES == ROOT / "configs" / "detection" / "decompose.yaml"

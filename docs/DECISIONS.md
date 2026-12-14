@@ -601,3 +601,15 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
 - **Decision.** `.github/workflows/coderabbit-request.yml` comments `@coderabbitai review` when a non-draft pull request from someone who is not an owner, member or collaborator is opened, reopened or marked ready. CodeRabbit ignores that comment when the built-in `GITHUB_TOKEN` posts it (reported by another project that tested both), so the comment is posted with a maintainer's fine-grained token in the secret `CODERABBIT_TRIGGER_TOKEN` (this repository only; Pull requests: read and write). Without the secret the job only logs a notice.
 - **Security.** The workflow runs on `pull_request_target`, which gives fork pull requests access to the secret. It is safe only because the job never checks out or runs anything from the pull request and puts no author-controlled text (title, body, branch) into a command. `tests/test_coderabbit_workflow.py` fails if either changes.
 - **Limits.** The comment appears under the maintainer's name and uses CodeRabbit's hourly review allowance. The token expires and must be renewed. Collaborators' pull requests are left to CodeRabbit's own automatic review.
+
+## D-044 · Claim decomposition rules for every language (2026-12-14, T53)
+
+- **Context.** CLAUDE.md §3 row 7 needs claims with offsets into the original answer for every language. Only Hindi had rules (D-024), written into `decompose.py`; the other languages fell back to one claim per sentence. D-037 fixed the plan: rules for the six languages with a native reviewer, whole sentences for bn, kn and ml.
+- **Decision.** The rules move to `configs/detection/decompose.yaml`, one block per language, with the same review statuses as the prompts:
+  - **`split`** (hi approved; mr, gu, pa, ta, te pending review): sentences are cut at the listed standalone conjunctions and at `;` when both sides keep at least three tokens (unchanged from D-024). A leading "this/that" word is dropped when enough of the claim remains.
+  - **`sentence`** (bn, kn, ml, unreviewed): one claim per sentence.
+  - Every word is one NFC word in its language's script (tested).
+- **Word choice.** Only words that rarely mean anything else. Each block's comment says what was left out and why: Marathi पण and Gujarati પણ ("also"), Gujarati જ્યારે ("when"), Telugu అయితే ("if") and కాని ("not being"), Punjabi ਤੇ ("on"). "Or" words are not split points anywhere: "A or B" is one claim. Tamil and Telugu join most clauses with suffixes, which are not split; only standalone words are.
+- **Hindi is unchanged.** The words are exactly D-024's, so the M0/M1 claims and results stay valid (tested).
+- **Review.** The reviewers check these words in the same sitting as the prompt (`docs/prompt_review.md`, new last section). A change after T56 has generated in a language changes its claims, so that language's detection runs are redone.
+- **Not done.** No language is enabled here (T51: enabled only with prompt, rules and lexicon reviewed). The rules are checked on hand-written examples only; T56's real generations will show where they cut wrongly.

@@ -50,3 +50,18 @@ Bengali, Kannada and Malayalam have no reviewer. They are used as written and re
 ## How to send changes
 
 Send the corrected text, or a list of changes. The maintainer then updates the file and changes the language's entry in `configs/generation/prompt_review.yaml` to `status: approved`, with the date. If the refusal sentence changes, its pattern in `configs/refusals.yaml` is updated, and the tests check that the two still match.
+
+## Also check: the words that split an answer into claims (T53, D-044)
+
+Our system cuts each answer into short claims and checks each claim on its own. It cuts at "and"/"but" words only when both sides are full clauses. Your language's block in `configs/detection/decompose.yaml` lists:
+
+- `conjunctions`: the words it cuts at, with their meaning in the comment above them;
+- `leading_demonstratives`: "this/that" words it removes from the start of a claim ("this scheme is run by…" → "scheme is run by…").
+
+Please check (about 5 minutes):
+
+1. Does each listed word almost always join two clauses, as "and" or "but"? A word that often means something else (like "also", "if" or "when") should come out.
+2. Is a common "and"/"but" word of formal written language missing?
+3. Are the "this/that" words right, and are any common ones missing?
+
+Send changes the same way as for the prompt. The maintainer updates the file and sets the language's `review` to `approved` with the date.
