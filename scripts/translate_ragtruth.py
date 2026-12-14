@@ -67,6 +67,8 @@ PILOT_SUMMARY = REPO_ROOT / "results" / "m1" / "ragtruth_marker_pilot.json"
 RUN_SUMMARY = REPO_ROOT / "results" / "m1" / "ragtruth_translation.json"
 CHUNK = 2000  # texts per translator call: the cache is written after each call
 CAPPED = "translation hit the length limit"
+# Cache key version: entries from before the row-wise cut check (D-047) are never reused.
+CACHE_VERSION = 2
 
 
 def run_config(args, cfg: dict) -> dict:
@@ -155,6 +157,7 @@ def make_translator(cfg: dict, seed: int) -> SubprocessTranslator:
         num_beams=t.get("num_beams", 5),
         max_length=t.get("max_length", 256),
         seed=seed,
+        cache_version=CACHE_VERSION,
     )
 
 

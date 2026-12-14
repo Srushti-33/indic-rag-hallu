@@ -314,6 +314,20 @@ def test_a_cut_piece_flags_the_whole_text():
     ]
 
 
+def test_a_cache_version_keeps_older_entries_from_being_reused(tmp_path):
+    log = []
+    old = SubprocessTranslator("m", "r", "py", cache_dir=tmp_path, runner=fake_runner(log))
+    old.translate(["एक"], "hi")
+    new = SubprocessTranslator(
+        "m", "r", "py", cache_dir=tmp_path, runner=fake_runner(log), cache_version=2
+    )
+    new.translate(["एक"], "hi")
+    assert len(log) == 2  # translated again under the versioned key
+    again = SubprocessTranslator("m", "r", "py", cache_dir=tmp_path, runner=fake_runner(log))
+    again.translate(["एक"], "hi")
+    assert len(log) == 2  # unversioned callers (B5) keep their entries
+
+
 def test_the_capped_flag_is_cached_and_reported(tmp_path):
     def runner(cmd):
         req = Path(cmd[cmd.index("--requests") + 1])

@@ -132,7 +132,9 @@ class SubprocessTranslator:
     """IndicTrans2 in the side environment, behind a disk cache.
 
     ``python`` is the side environment's interpreter; ``runner`` replaces
-    :func:`subprocess.run` in tests. Empty texts translate to empty strings without a call.
+    :func:`subprocess.run` in tests. ``cache_version`` enters the cache key, so a caller
+    whose checks on cached entries changed (D-047's cut flag) never reuses older ones.
+    Empty texts translate to empty strings without a call.
     """
 
     def __init__(
@@ -146,6 +148,7 @@ class SubprocessTranslator:
         num_beams: int = 5,
         max_length: int = 256,
         seed: int = 0,
+        cache_version: int | None = None,
         script: Path = SCRIPT,
         runner: Runner | None = None,
     ):
@@ -155,6 +158,8 @@ class SubprocessTranslator:
         self.num_beams, self.max_length = num_beams, max_length
         self.seed = seed
         self.decoding = {"num_beams": num_beams, "max_length": max_length}
+        if cache_version is not None:  # part of the key: older entries are never reused
+            self.decoding["cache_version"] = cache_version
         self.script = script
         self.runner = runner or (lambda cmd: subprocess.run(cmd, check=True))
         name = f"{model_id.replace('/', '__')}@{revision[:12]}.jsonl"
