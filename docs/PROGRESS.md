@@ -7,6 +7,7 @@ Dated log of what was done, what broke, and what's next. Newest first.
 ## 2026-12-14
 
 **Done**
+- **T54 typed injection in every language (D-046).** Month swaps use each language's CLDR names (whole words only; short names only inside a date), so `run_val_eval.py` now takes all nine languages; a language not yet enabled is labelled provisional. Hindi injection is unchanged: all 2102 injection calls on Hindi answer sentences match the old output. `scripts/injection_coverage.py` counts injectable val answer sentences per language (`results/m1/injection_coverage.json`).
 - **`@claude` reviews (D-045).** A workflow runs Claude Code on the maintainer's subscription when a comment mentions `@claude`: review-only (no pushes), write-access commenters only, forks allowed, actions pinned. Acts with the job's read-only `GITHUB_TOKEN`, not the Claude app; needs only the secret `CLAUDE_CODE_OAUTH_TOKEN`.
 - **T53 drafted (D-044).** Decomposition rules for all nine languages in `configs/detection/decompose.yaml`: conjunctions and leading demonstratives for mr, gu, pa, ta, te (pending native review, added to `docs/prompt_review.md`), whole sentences for bn, kn, ml, and the Hindi words unchanged. `decompose.py` reads the config. 36 tests in `tests/detection/test_decompose_rules.py`. CodeRabbit found that the three-token guard counted the final `।`/`.` as a token; fixed for all languages (changes 9 of 669 stored Hindi answers' claims, all in the entity pilot; D-044).
 - #73 and #74 merged. New small issues #76–#79 for the team.

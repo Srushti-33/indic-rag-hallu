@@ -1,4 +1,5 @@
-"""The M0 Hindi pilot set: faithful vs injected answers (M0 task T30, DECISIONS D-025).
+"""Pilot sets: faithful vs injected answers (M0 task T30, DECISIONS D-025; every language
+since T54, D-046).
 
 For every answerable question with a verified answer offset (D-017):
 
@@ -48,10 +49,15 @@ def answer_sentence(passage_text: str, lang: str, start: int, end: int) -> str |
 Injector = Callable[[str, random.Random, Sequence[RetrievedPassage], int, Split], Injection | None]
 
 
-def _typed_injector(sentence, rng, hits, n_records, split):
-    """M0/T50 pilot: TEMPORAL and NUMERICAL errors, the preferred type alternating per pair."""
-    prefer = (SpanType.TEMPORAL, SpanType.NUMERICAL)[n_records // 2 % 2]
-    return inject(sentence, rng, prefer=prefer)
+def typed_injector(lang: str) -> Injector:
+    """M0/T50 pilot: TEMPORAL and NUMERICAL errors, the preferred type alternating per pair;
+    month names are those of ``lang`` (T54, D-046)."""
+
+    def injector(sentence, rng, hits, n_records, split):
+        prefer = (SpanType.TEMPORAL, SpanType.NUMERICAL)[n_records // 2 % 2]
+        return inject(sentence, rng, prefer=prefer, lang=lang)
+
+    return injector
 
 
 def entity_injector(ner: NERModel, sentences: Mapping[Split, Sequence[str]]) -> Injector:
@@ -112,7 +118,7 @@ def build_pilot(
     rng = random.Random(seed)
     stats: Counter = Counter()
     records: list[Record] = []
-    injector = injector or _typed_injector
+    injector = injector or typed_injector(ds.lang)
     for q in sorted(ds.questions, key=lambda q: q.qa_id):
         s = split.of_passage(q.gold_passage_id)
         if s not in splits or q.qa_id not in retrieved:
