@@ -34,7 +34,6 @@ from indichallu.data.schema import Split
 from indichallu.data.split import split_dataset
 from indichallu.data.synth.inject import (
     _numbers,
-    inject_numerical,
     inject_temporal,
     is_year,
     month_mentions,
@@ -83,13 +82,15 @@ def coverage(ds: IndicQA, seed: int) -> dict:
             for f in d.fields
         )
         swappable = swappable_months(sentence, ds.lang)
+        # inject_numerical applies exactly when there is a non-year number; counted directly,
+        # without building a replacement (its candidate list grows with the value; CodeRabbit)
+        numerical = any(not is_year(v, e - s) for s, e, v in numbers)
         c["with a year"] += any(is_year(v, e - s) for s, e, v in numbers)
-        c["with a non-year number"] += any(not is_year(v, e - s) for s, e, v in numbers)
+        c["with a non-year number"] += numerical
         c["months read by the verifier"] += read
         c["months injection may swap"] += swappable
         c["with a month injection may swap"] += swappable > 0
         temporal = inject_temporal(sentence, rng, ds.lang) is not None
-        numerical = inject_numerical(sentence, rng) is not None
         c["TEMPORAL injectable"] += temporal
         c["NUMERICAL injectable"] += numerical
         c["injectable (either)"] += temporal or numerical

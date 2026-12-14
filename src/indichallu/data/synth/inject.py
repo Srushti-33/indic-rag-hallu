@@ -36,7 +36,7 @@ import random
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import lru_cache, partial
 from pathlib import Path
 
 import yaml
@@ -122,7 +122,7 @@ def month_mentions(text: str, lang: str) -> list[tuple[int, int, int]]:
             if len(key) < SHORT_MONTH and not {"day", "year"} & date.names:
                 continue
             out.append((f.start, f.end, f.value))
-    return out
+    return list(dict.fromkeys(out))  # a span once, whatever extract_dates returns
 
 
 def inject_temporal(text: str, rng: random.Random, lang: str = "hi") -> Injection | None:
@@ -166,7 +166,7 @@ def inject(
     text: str, rng: random.Random, prefer: SpanType | None = None, lang: str = "hi"
 ) -> Injection | None:
     """Try the preferred type first, then the other; None if neither applies."""
-    order = [lambda t, r: inject_temporal(t, r, lang), inject_numerical]
+    order = [partial(inject_temporal, lang=lang), inject_numerical]
     if prefer is SpanType.NUMERICAL:
         order.reverse()
     for fn in order:
