@@ -63,6 +63,7 @@ from indichallu.eval.protocol import load_protocol
 from indichallu.eval.refusals import answered, refusal_metrics
 from indichallu.eval.retrieval import Query, retrieval_metrics
 from indichallu.eval.spans import span_metrics_by_type
+from indichallu.languages import load_languages
 from indichallu.retrieval.embed import REPO_ROOT, Embedder, load_embedder_config
 from indichallu.retrieval.retrieve import Retriever
 from indichallu.runs import start_run
@@ -71,12 +72,22 @@ from indichallu.translation import SubprocessTranslator
 
 EMBEDDING_CACHE = REPO_ROOT / "data" / "interim" / "embeddings"
 SUMMARY_DIR = REPO_ROOT / "results" / "m1"
-LABEL = "val — synthetic Hindi data (injected errors), M1 protocol (D-028, D-032)"
 LABELS = {
-    "typed": LABEL,
-    "entity": "val — synthetic Hindi entity/location errors (IndicNER swaps), M1 protocol "
+    "typed": "val — synthetic {name} data (injected errors), M1 protocol (D-028, D-032)",
+    "entity": "val — synthetic {name} entity/location errors (IndicNER swaps), M1 protocol "
     "(D-028, D-032, D-034)",
 }
+LANGUAGES = load_languages()
+
+
+def label(pilot: str, lang: str) -> str:
+    """The summary's label. A language not yet enabled (T51: its prompt and decomposition
+    rules are still under native review) says so, so its numbers are never quoted as final."""
+    language = LANGUAGES[lang]
+    text = LABELS[pilot].format(name=language.name)
+    if not language.enabled:
+        text += f"; {language.name} not yet enabled (T51): provisional"
+    return text
 
 
 def strip_typed(record: Record, th: Thresholds) -> Record:
@@ -247,9 +258,9 @@ def offtopic_report(
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    # Phase A is Hindi only: the pilot's injector knows Hindi month names only (Codex on #39);
-    # other languages come with language-aware injection in Phase B (T54).
-    p.add_argument("--lang", default="hi", choices=["hi"])
+    # Every in-scope language since T54 (D-046): month injection uses each language's CLDR
+    # names. Languages not yet enabled (T51) are labelled provisional, see label().
+    p.add_argument("--lang", default="hi", choices=list(LANGUAGES))
     p.add_argument("--embedder", default="me5-small")
     p.add_argument("--k", type=int, default=10)
     p.add_argument("--context-passages", type=int, default=3)
@@ -538,7 +549,7 @@ def main(argv: list[str] | None = None) -> int:
             )
 
         summary = {
-            "label": LABELS[args.pilot],
+            "label": label(args.pilot, args.lang),
             "pilot": args.pilot,
             "run_id": run.id,
             "git_commit": run.meta["git"]["commit"],
