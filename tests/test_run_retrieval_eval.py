@@ -32,8 +32,9 @@ class TopicEncoder:
         return out
 
 
-def corpus(lang, question_topics):
-    """Five passages (one per topic) and one question per entry: (asked topic, gold topic)."""
+def corpus(lang, question_topics, unanswerable=()):
+    """Five passages (one per topic) and one question per entry: (asked topic, gold topic);
+    questions whose index is in ``unanswerable`` are unanswerable."""
     passages = [Passage(f"{lang}-p{t}", lang, t, f"{t} text") for t in TOPICS]
     questions = [
         QAPair(
@@ -42,7 +43,7 @@ def corpus(lang, question_topics):
             question=f"{asked} ?",
             gold_passage_id=f"{lang}-p{gold}",
             category="x",
-            answerable=True,
+            answerable=i not in unanswerable,
             answer_status="ok",
             answer_text=None,
             answer_start=None,
@@ -68,6 +69,8 @@ def fake_data(monkeypatch):
         "hi": corpus("hi", [("alpha", "alpha"), ("beta", "beta"), ("eps", "eps")]),
         # ta: one val question asks about the wrong topic, so its gold is not at rank 1
         "ta": corpus("ta", [("gamma", "gamma"), ("alpha", "delta")]),
+        # te: the unanswerable question misses its passage; it counts only in all_questions
+        "te": corpus("te", [("beta", "beta"), ("alpha", "gamma")], unanswerable={1}),
     }
     monkeypatch.setattr(rre, "verified_local_path", lambda dataset, lang: lang)
     monkeypatch.setattr(rre, "load_indicqa", lambda path, lang: data[lang])
@@ -88,6 +91,16 @@ def test_evaluate_embedder_scores_val_questions_per_language_and_pooled(fake_dat
     assert r["macro"]["recall@1"] == 0.75 and r["worst"]["recall@1"] == {"lang": "ta", "value": 0.5}
     assert hi["corpus_passages"] == 5 and set(r["seconds_per_language"]) == {"hi", "ta"}
     assert r["model_id"] == "BAAI/bge-m3" and len(r["revision"]) == 40
+
+
+def test_unanswerable_questions_are_excluded_but_reported_separately(fake_data):
+    """PLAN data plan; CodeRabbit on #63."""
+    r = rre.evaluate_embedder("bge-m3", ["te"], k=3, embedder_factory=factory, dataset=1)
+    te = r["per_language"]["te"]
+    assert (te["n_queries"], te["n_excluded"], te["recall@1"]) == (1, 1, 1.0)
+    every = r["all_questions"]["per_language"]["te"]
+    assert (every["n_queries"], every["n_excluded"], every["recall@1"]) == (2, 0, 0.5)
+    assert r["all_questions"]["macro"]["recall@1"] == 0.5
 
 
 def result(r3, worst3, mrr):

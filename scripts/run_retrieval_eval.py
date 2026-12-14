@@ -7,6 +7,11 @@ the top ``--k`` passages for each **val** question (split D-018), and score them
 the question's gold passage: Recall@1/3/5/10, nDCG@k and MRR, per language, pooled over
 all languages, macro-averaged and worst-language (CLAUDE.md §3 row 16).
 
+Unanswerable questions are retrieved but excluded from these metrics (PLAN data plan:
+"kept, flagged, and excluded from retrieval metrics"); each language reports them as
+``n_excluded``. The same metrics over all val questions, unanswerable ones included, are
+reported separately under ``all_questions`` (CodeRabbit on #63).
+
 The embedder is then chosen by D-040's rule, fixed before any number existed: the highest
 macro Recall@3 (3 = the passages the generator and the detector see), then the higher
 worst-language Recall@3, then the higher macro MRR, then bge-m3 (D-020's primary), then the
@@ -25,11 +30,12 @@ import json
 import sys
 import time
 from collections.abc import Sequence
+from dataclasses import asdict
 
 from indichallu.data.download import load_pinned_dataset, verified_local_path
 from indichallu.data.loaders.indicqa import load_indicqa
 from indichallu.data.schema import Split
-from indichallu.data.split import split_dataset
+from indichallu.data.split import load_split_config, split_dataset
 from indichallu.eval.fairness import summarize_languages
 from indichallu.eval.protocol import load_protocol
 from indichallu.eval.retrieval import Query, retrieval_metrics
@@ -53,13 +59,20 @@ def report_cutoffs(k: int) -> tuple[int, ...]:
     return tuple(sorted({c for c in (1, 3, 5, 10) if c <= k} | {k}))
 
 
-def language_queries(retriever: Retriever, questions, k: int) -> list[Query]:
+def language_queries(retriever: Retriever, questions, k: int) -> tuple[list[Query], list[Query]]:
+    """(answerable-only queries, all-question queries) for the same retrieval: an
+    unanswerable question has no relevant passage in the first list, so the metrics leave
+    it out and count it as excluded."""
     hits = retriever.retrieve(
         [q.question for q in questions],
         k=k,
         gold_passage_ids=[q.gold_passage_id for q in questions],
     )
-    return [Query(tuple(x.is_gold for x in h), n_relevant=1) for h in hits]
+    flags = [tuple(x.is_gold for x in h) for h in hits]
+    answerable = [
+        Query(f, n_relevant=int(q.answerable)) for q, f in zip(questions, flags, strict=True)
+    ]
+    return answerable, [Query(f, n_relevant=1) for f in flags]
 
 
 def evaluate_embedder(
@@ -71,6 +84,7 @@ def evaluate_embedder(
     dataset = dataset or load_pinned_dataset()
     ks = report_cutoffs(k)
     per_language, pooled_queries, sizes, timing = {}, [], [], {}
+    all_per_language, all_pooled = {}, []
     for lang in langs:
         start = time.perf_counter()
         ds = load_indicqa(verified_local_path(dataset, lang), lang)
@@ -79,17 +93,22 @@ def evaluate_embedder(
             embedder, [p.passage_id for p in ds.passages], [p.text for p in ds.passages]
         )
         questions = [q for q in ds.questions if split.of_passage(q.gold_passage_id) is Split.VAL]
-        queries = language_queries(retriever, questions, k)
+        queries, everything = language_queries(retriever, questions, k)
         per_language[lang] = {
             **retrieval_metrics(queries, ks=ks, corpus_size=len(ds.passages)),
             "corpus_passages": len(ds.passages),
         }
+        all_per_language[lang] = retrieval_metrics(everything, ks=ks, corpus_size=len(ds.passages))
         pooled_queries += queries
+        all_pooled += everything
         sizes.append(len(ds.passages))
         timing[lang] = round(time.perf_counter() - start, 1)
         print(f"{name} {lang}: {json.dumps(per_language[lang])}", flush=True)
     pooled = retrieval_metrics(pooled_queries, ks=ks, corpus_size=min(sizes))
     out = summarize_languages(per_language, pooled)
+    out["all_questions"] = summarize_languages(
+        all_per_language, retrieval_metrics(all_pooled, ks=ks, corpus_size=min(sizes))
+    )
     out["model_id"], out["revision"] = cfg.model_id, cfg.revision
     out["seconds_per_language"] = timing
     return out
@@ -143,6 +162,13 @@ def main(argv: list[str] | None = None) -> int:
     load_protocol(args.protocol).check_split(Split.VAL)
     config = {"seed": args.seed, **{k: v for k, v in vars(args).items() if k != "seed"}}
     config["langs"] = langs
+    # the resolved settings, not only the CLI (CLAUDE.md §2; CodeRabbit on #63)
+    config["embedder_configs"] = {n: asdict(load_embedder_config(n)) for n in args.embedders}
+    split_cfg = asdict(load_split_config())
+    config["split_config"] = {
+        **split_cfg,
+        "ratios": {str(k): v for k, v in split_cfg["ratios"].items()},
+    }
 
     with start_run(config, name="t55-retrieval", require_clean=args.require_clean) as run:
         dataset = load_pinned_dataset()
@@ -157,7 +183,7 @@ def main(argv: list[str] | None = None) -> int:
             "run_id": run.id,
             "git_commit": run.meta["git"]["commit"],
             "dirty": run.meta["git"]["dirty"],
-            "label": "val — IndicQA questions, retrieval only (T55)",
+            "label": "val — answerable IndicQA questions, retrieval only (T55)",
             "split": "val",
             "k": args.k,
             "dataset": {"repo": dataset.repo, "revision": dataset.revision},
