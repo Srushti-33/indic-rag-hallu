@@ -11,7 +11,7 @@ Dated log of what was done, what broke, and what's next. Newest first.
 - Three new tests in `tests/detection/test_nli_batching.py` (sort order, dtype choice, rows returned in input order).
 
 **Broke / learned**
-- float32 and float16 give slightly different NLI probabilities. A CPU re-run of the M1 validation left the main system's numbers unchanged but moved the NLI-only and B1 rows a little (D-042); that re-run was not kept, and `results/m1/val_hi.json` was **not** regenerated for this change.
+- float32 and float16 give slightly different NLI probabilities. A CPU re-run of the M1 validation left the main system's F1, span F1 and thresholds unchanged (its AUROC moved from 0.9492 to 0.9491) and moved the NLI-only and B1 rows a little (D-042); that re-run was not kept, and `results/m1/val_hi.json` was **not** regenerated for this change.
 
 **Next**
 - Re-run `scripts/run_val_eval.py` with float32 before quoting CPU-run numbers next to the committed GPU run.

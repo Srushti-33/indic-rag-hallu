@@ -51,9 +51,9 @@ def resolve_device(device: str | None, cuda_available: bool) -> str:
 def resolve_dtype(device: str):
     """float32 on CPU, the checkpoint's own dtype (``"auto"``) elsewhere.
 
-    The checkpoint is float16, which CPUs run through slow emulated kernels; float32 is
-    much faster there. A GPU keeps the checkpoint dtype. Measurements, and the effect on
-    the validation results, are in D-042.
+    The checkpoint is float16, which ran slowly on the CPU we measured (some x86 CPUs
+    accelerate float16); float32 was much faster there. A GPU keeps the checkpoint
+    dtype. Measurements, and the effect on the validation results, are in D-042.
 
     >>> resolve_dtype("cuda")
     'auto'
