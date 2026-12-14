@@ -164,6 +164,26 @@ def test_m1_block_comes_from_the_val_summary_and_the_scope_ablation():
     assert "Typed-check scope" not in mt.render_m1(m1_summary(), None)
 
 
+def test_m1_retrieval_description_handles_new_and_legacy_summaries():
+    # New summary: report answerable questions and excluded unanswerable questions.
+    new_summary = m1_summary()
+    new_summary["retrieval_val"]["all_questions"] = {}
+    new_summary["retrieval_val"]["pooled"]["n_excluded"] = 6
+
+    new_block = mt.render_m1(new_summary, None)
+
+    assert "answerable val questions, n = 20" in new_block
+    assert "6 unanswerable excluded" in new_block
+
+    # Old summary: preserve the original wording.
+    old_summary = m1_summary()
+    old_block = mt.render_m1(old_summary, None)
+
+    assert "val questions, n = 20" in old_block
+    assert "answerable val questions" not in old_block
+    assert "unanswerable excluded" not in old_block
+
+
 def test_m1_headings_name_both_protocols():
     """Codex on #45: B2 is zero-shot, so the headings must not claim 5-fold CV for every row."""
     s = m1_summary()
