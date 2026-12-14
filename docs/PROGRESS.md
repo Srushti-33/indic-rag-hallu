@@ -7,6 +7,8 @@ Dated log of what was done, what broke, and what's next. Newest first.
 ## 2026-12-14
 
 **Done**
+- #67 (T55 results) merged. Outside contributors opened #72–#74 for issues #69–#71; #72 merged.
+- **CodeRabbit review requests (D-043).** A workflow comments `@coderabbitai review` on outside contributors' pull requests, which CodeRabbit does not review automatically below 10 stars. It needs the secret `CODERABBIT_TRIGGER_TOKEN`; tests pin its security properties.
 - **M1 validation retrieval (#69, D-040).** The main metrics use answerable questions and count exclusions in `n_excluded`. The `all_questions` block reports the full set from the same retrieval. A regression test checks both rows. The committed M1 results still reflect the earlier calculation.
 - **NLI speed-up on CPU (D-042).** `HFNLIModel` loads float32 on a CPU (a GPU keeps the checkpoint dtype) and scores pairs in length order. Detection is several times faster on the laptop CPU with the same verdicts on the cases tried; all measurements are in D-042.
 - Three new tests in `tests/detection/test_nli_batching.py` (sort order, dtype choice, rows returned in input order).
