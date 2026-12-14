@@ -16,7 +16,9 @@ def test_dtype_cpu_is_float32_and_gpu_keeps_checkpoint():
     import torch
 
     assert resolve_dtype("cpu") is torch.float32
+    assert resolve_dtype("cpu:0") is torch.float32  # an indexed CPU device counts too
     assert resolve_dtype("cuda") == "auto"
+    assert resolve_dtype("cuda:0") == "auto"
 
 
 class _Tok:

@@ -58,10 +58,12 @@ def resolve_dtype(device: str):
 
     >>> resolve_dtype("cuda")
     'auto'
+    >>> resolve_dtype("cuda:0")
+    'auto'
     """
-    if device == "cpu":
-        import torch
+    import torch
 
+    if torch.device(device).type == "cpu":  # "cpu" and an indexed "cpu:0" alike
         return torch.float32
     return "auto"
 
