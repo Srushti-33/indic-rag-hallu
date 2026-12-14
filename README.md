@@ -223,6 +223,8 @@ needed), or on any CUDA machine with the same command (DECISIONS D-026).
 
 ## Development
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, checks and the contribution workflow.
+
 - Source is bind-mounted, so code edits take effect without rebuilding. Rebuild after changing dependencies.
 - Dependencies: direct pins live in `pyproject.toml`; the full frozen set is `requirements-lock.txt`. After changing a pin, run `sh scripts/lock_deps.sh` and rebuild.
 - Secrets (for example `HF_TOKEN`) go in a git-ignored `.env` file, which the container loads automatically if present.

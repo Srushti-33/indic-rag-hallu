@@ -14,6 +14,7 @@ Dated log of what was done, what broke, and what's next. Newest first.
 - Three new tests in `tests/detection/test_nli_batching.py` (sort order, dtype choice, rows returned in input order).
 - **GPU notebook settings (#70).** The first cell checks all six required settings before later cells use them. Missing names and wrong types raise an error naming the setting. CPU tests execute only the settings cell, with valid, deleted and invalid settings. Notebook outputs remain empty.
 - #65 (D-042) merged. Follow-up from its review: the pilot and val runs now record the NLI dtype next to the device (`nli_record` in `detection/detector.py`), so a CPU run (float32) and a GPU run (float16) can be told apart from `meta`/summary alone.
+- **Contributor guide (#71).** Added a short root guide covering Docker checks, feature branches, review and research requirements, linked from the README and back to the standing brief.
 - #66 merged.
 - **T55 done (D-040 outcome).** Kaggle T4, run `20261214-085646-t55-retrieval-23d3a5b5` on main dc0d1e0, all nine languages, answerable val questions. The rule picks `bge-m3` (higher macro Recall@3 than `multilingual-e5-large`; also ahead on the worst language, Punjabi). mE5-large is ahead in Marathi and Kannada. `results/m1/retrieval_val.json` committed; the README has a generated per-language table (`make_tables.render_retrieval`).
 
