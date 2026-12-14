@@ -9,6 +9,7 @@ Dated log of what was done, what broke, and what's next. Newest first.
 **Done**
 - **NLI speed-up on CPU (D-042).** `HFNLIModel` loads float32 on a CPU (a GPU keeps the checkpoint dtype) and scores pairs in length order. Detection is several times faster on the laptop CPU with the same verdicts on the cases tried; all measurements are in D-042.
 - Three new tests in `tests/detection/test_nli_batching.py` (sort order, dtype choice, rows returned in input order).
+- **GPU notebook settings (#70).** The first cell checks all six required settings before later cells use them. Missing names and wrong types raise an error naming the setting. CPU tests execute only the settings cell, with valid, deleted and invalid settings. Notebook outputs remain empty.
 - #65 (D-042) merged. Follow-up from its review: the pilot and val runs now record the NLI dtype next to the device (`nli_record` in `detection/detector.py`), so a CPU run (float32) and a GPU run (float16) can be told apart from `meta`/summary alone.
 
 **Broke / learned**
