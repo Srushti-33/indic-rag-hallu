@@ -130,6 +130,27 @@ def select(rows: list[RTResponse], cap: int | None, seed: int) -> list[RTRespons
     return sorted(chosen, key=lambda r: int(r.response_id))
 
 
+def span_bucket(n: int) -> str:
+    """The span-count group a response is reported in.
+
+    >>> [span_bucket(n) for n in (0, 1, 2, 3, 7)]
+    ['0', '1', '2', '3+', '3+']
+    """
+    return "3+" if n >= 3 else str(n)
+
+
+def by_spans(chosen: list[RTResponse], kept_ids: set[str]) -> dict:
+    """Selected and kept responses by number of spans, so the run shows whether broken
+    markers drop multi-span hallucinations more often than others (a selection bias the
+    dataset card must state, D-047)."""
+    out: dict[str, dict[str, int]] = {}
+    for r in chosen:
+        row = out.setdefault(span_bucket(len(r.spans)), {"selected": 0, "kept": 0})
+        row["selected"] += 1
+        row["kept"] += r.response_id in kept_ids
+    return dict(sorted(out.items()))
+
+
 def prevalence(rows: list[RTResponse], chosen: list[RTResponse]) -> dict:
     """Per RAGTruth split: hallucinated / all responses before and after :func:`select`.
     A cap over-samples hallucinated responses, so the selected share is not RAGTruth's."""
@@ -291,7 +312,7 @@ def cmd_run(args, cfg) -> int:
         per_language = summary.setdefault("per_language", {})
         for lang in args.langs:
             done, capped, seconds = translate_all(translator, texts, lang)
-            records, counts = [], Counter()
+            records, counts, kept_ids = [], Counter(), set()
             for r in chosen:
                 sents = marked[r.response_id]
                 own = [x.text for x in sents] + questions[r.source_id]
@@ -313,6 +334,7 @@ def cmd_run(args, cfg) -> int:
                     result,
                 )
                 records.append(rec)
+                kept_ids.add(r.response_id)
                 counts[f"kept ({split.value}, {rec.labels.response.value})"] += 1
                 counts["spans kept"] += len(rec.labels.spans)
             OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -328,6 +350,7 @@ def cmd_run(args, cfg) -> int:
                 "selected": len(chosen),
                 "skipped: response contains the markers": clashing,
                 "spans selected": sum(len(r.spans) for r in chosen),
+                "by_spans": by_spans(chosen, kept_ids),
                 "texts": len(set(texts)),
                 "seconds": round(seconds, 1),
                 **dict(counts),

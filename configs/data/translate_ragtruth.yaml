@@ -25,7 +25,10 @@ markers:
 pilot:
   responses: 100               # hallucinated train responses, the first by response id
                                # among those whose text has no marker character of any style
-# Fixed from the pilot before the full run (D-047): `style` by the rule there, and
-# `max_responses` (per language and split) from the measured translation speed.
-style: null
-max_responses: null
+# Fixed from the pilot before the full run (D-047, pilot run 20261215-084112-t61-pilot-f1458e8b,
+# results/m1/ragtruth_marker_pilot.json): `style` by the rule there (highest pooled survival:
+# square 0.864, tag 0.032, curly 0.021), and `max_responses` (per language and split) from the
+# measured speed, chosen by the maintainer on 2026-12-15: 1,000 responses per language,
+# 14,336 sentences to translate, an estimated ~22 GPU-hours for all nine languages.
+style: square
+max_responses: 500

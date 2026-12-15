@@ -7,6 +7,11 @@ Dated log of what was done, what broke, and what's next. Newest first.
 ## 2026-12-15
 
 **Done**
+- **T61 marker pilot on Kaggle (D-047 outcome).** Run `20261215-084112-t61-pilot-f1458e8b` (commit 6e0b4e8, clean, 2 h, all nine languages); summary `results/m1/ragtruth_marker_pilot.json`.
+  - Square brackets survive IndicTrans2 in 86.4% of responses pooled (79% ta to 92% gu); curly braces and `<h>` tags in 2–3%. The config now has `style: square`, chosen by D-047's rule, and a test checks the config against the committed pilot summary.
+  - Measured speed: 0.40–1.05 s per text by language. The maintainer chose a cap of 500 responses per split (an estimated ~22 GPU-hours for all nine languages).
+  - The notebook's next session runs the full translation for hi and mr, and zips the translated records as well.
+
 - **T59 baseline B4, code (D-031).**
   - LM-Polygraph's max token entropy and CCP, re-implemented from its source (MIT, commit `1b24f22`), because the package's ~35 dependencies do not fit the pinned environment.
   - The M0 generator's HF weights (`Qwen/Qwen3-4B-Instruct-2507`, same revision, float16) are teacher-forced on each answer, so the injected val pilot can be scored too.
