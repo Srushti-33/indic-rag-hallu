@@ -372,7 +372,7 @@ Proposed; becomes D-028 once Yousuf approves it:
 ### M2 — gold set (annotation 1 – 28 Feb; preparation in January)
 | # | Task | Owner | Dep | Target |
 |---|---|---|---|---|
-| T66 | `docs/annotation_guidelines.md`: span rules, the four error types, refusals, worked Hindi and Marathi examples; piloted on 20 answers by two annotators, revised once | Y + M | — | 15 Jan |
+| T66 | `docs/annotation_guidelines.md`: span rules, the four error types, refusals, worked Hindi and Marathi examples; piloted on 20 answers by two annotators, revised once. **Draft v0.1 done 15 Dec (D-049)**; next: native check of the examples, the Multi-Hall-SA definitions, then the pilot with the T67 tool | Y + M | — | 15 Jan |
 | T67 | Annotation tool (`annotate/app.py`, Gradio): answer and its retrieved passages, select a span, pick a type, JSONL with original character offsets; tests for offset round-trips | K | T66 | 22 Jan |
 | T68 | Gold sample: natural generations (T56) for **test** questions in hi and mr, stratified by generator and by whether the gold passage was retrieved; size per language fixed before sampling | S | T56 | 31 Jan |
 | T69 | Annotation: every item by one annotator, at least 20% by two, blind to detector output | all | T67, T68 | 21 Feb |
