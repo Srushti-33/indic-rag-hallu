@@ -9,8 +9,9 @@ hf_revision: 96b6f1eccf38110c56df3a15bffe176da04bfd80
 licence: Gemma Terms of Use
 quantization: 4bit                   # bitsandbytes NF4 (the `gpu` extra)
 compute_dtype: float32               # float16 overflow is reported for Gemma; the T4 has no bfloat16
-prompt_template: b3_judge            # configs/detection/b3_judge_prompt.txt (not a RAG prompt)
-context_passages: 3                  # the judge sees the record's retrieved passages (top-3)
+prompt_template: b3_judge_prompt     # configs/detection/b3_judge_prompt.txt (not a RAG prompt)
+context_passages: 3                  # must equal run_val_eval's --context-passages: the judge
+                                     # sees the same retrieved passages as every other system
 decoding:
   temperature: 0.0                   # greedy
   max_new_tokens: 256

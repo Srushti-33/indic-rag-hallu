@@ -8,7 +8,7 @@ import torch
 from indichallu.generation.backends import HFTransformersBackend
 from indichallu.generation.generate import load_generator_config
 
-VOCAB = ["<pad>", "<eos>", "YES", "NO", " YES", " NO", "x", "SPANS", "<end>"]
+VOCAB = ["<pad>", "<eos>", "YES", "NO", " YES", " NO", "x", "SPANS", "<end>", " "]
 
 
 class Tok:
@@ -23,10 +23,16 @@ class Tok:
         self.last = text
         return {"input_ids": torch.zeros((1, len(text)), dtype=torch.long)}
 
+    def __init__(self, spaced=True):
+        self.spaced = spaced  # False: " YES" is " " + "YES", as some tokenizers split it
+
     def decode(self, ids, skip_special_tokens):
-        return "".join(VOCAB[i] for i in ids.tolist() if not VOCAB[i].startswith("<"))
+        ids = ids.tolist() if hasattr(ids, "tolist") else ids
+        return "".join(VOCAB[i] for i in ids if not VOCAB[i].startswith("<"))
 
     def encode(self, text, add_special_tokens):
+        if text.startswith(" ") and not self.spaced:
+            return [VOCAB.index(" "), VOCAB.index(text[1:])]
         return [VOCAB.index(text)] if text in VOCAB else []
 
 
@@ -47,14 +53,16 @@ class Model:
         new = torch.tensor([self.new[:max_new_tokens]])
         logits = torch.full((1, len(VOCAB)), -10.0)
         logits[0, 4], logits[0, 5] = 2.0, 1.0  # " YES" > " NO"
+        logits[0, 2], logits[0, 3] = 0.5, -1.0  # "YES" > "NO"
+        logits[0, 9] = 5.0  # a bare space, likelier than any verdict token
         return SimpleNamespace(
             sequences=torch.cat([input_ids, new], dim=1),
             scores=(logits,) if output_scores else None,
         )
 
 
-def backend(new):
-    return HFTransformersBackend("m/x", "rev", build=lambda *a: (Tok(), Model(new)))
+def backend(new, spaced=True):
+    return HFTransformersBackend("m/x", "rev", build=lambda *a: (Tok(spaced), Model(new)))
 
 
 def test_the_prefix_starts_the_reply_and_the_first_token_is_scored():
@@ -73,6 +81,17 @@ def test_the_prefix_starts_the_reply_and_the_first_token_is_scored():
     probs = g.extra["first_token_probs"]
     assert probs["YES"] > probs["NO"] > 0  # " YES" and " NO", the spaced variants
     assert g.extra["finish_reason"] == "stop"
+
+
+def test_a_shared_whitespace_token_never_scores_a_verdict():
+    decoding = {"temperature": 0.0, "max_new_tokens": 4, "score_tokens": ["YES", "NO"]}
+    probs = backend([4, 8], spaced=False).generate("q", decoding).extra["first_token_probs"]
+    # " YES" and " NO" both start with " ", the likeliest token: skipped, the bare words count
+    assert probs["YES"] > probs["NO"] and probs["YES"] < 0.5
+
+
+def test_stop_ids_come_from_the_generation_config_and_the_tokenizer():
+    assert backend([1]).stop_ids == [1, 8]
 
 
 def test_a_reply_cut_at_max_new_tokens_is_marked():

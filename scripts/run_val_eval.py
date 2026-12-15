@@ -31,6 +31,7 @@ Synthetic data: injected errors in copied passage sentences (``data/synth/pilot.
 from __future__ import annotations
 
 import argparse
+import gc
 import hashlib
 import json
 import sys
@@ -496,6 +497,7 @@ def main(argv: list[str] | None = None) -> int:
                 max_length=b2_cfg.get("max_length", 4096),
             )
             decided = [b2_detect(r, b2, b2_cfg.get("threshold", 0.5)) for r in pilot]
+            del b2  # free the GPU before a later baseline loads its model
             write_jsonl(decided, run.path("b2_lettucedetect.val.zero_shot.jsonl"))
             results["b2_lettucedetect"] = {
                 "zero_shot": {
@@ -535,6 +537,7 @@ def main(argv: list[str] | None = None) -> int:
             decided = [
                 b5_detect(r, translator, detector, embedder, threshold, stats) for r in pilot
             ]
+            del detector, embedder  # free the GPU before a later baseline loads its model
             write_jsonl(decided, run.path("b5_translate_test.val.zero_shot.jsonl"))
             run.path("b5_examples.json").write_text(
                 json.dumps(stats.examples, ensure_ascii=False, indent=1) + "\n", "utf-8"
@@ -557,23 +560,35 @@ def main(argv: list[str] | None = None) -> int:
             )
 
         if args.b3:  # baseline B3: LLM as judge, zero-shot, its verdict decides (D-048)
+            import torch
+
             b3_cfg = load_detection_config(args.b3)["b3"]
             gen_cfg = load_generator_config(b3_cfg["generator"])
+            if gen_cfg.context_passages != args.context_passages:
+                raise SystemExit(
+                    f"the B3 judge config sees {gen_cfg.context_passages} passages, the other "
+                    f"systems {args.context_passages}: they must judge the same evidence"
+                )
             run.add_model("b3_judge", gen_cfg.model, revision=gen_cfg.hf_revision)
-            template = load_prompt(REPO_ROOT / "configs" / "detection" / b3_cfg["prompt"])
+            template = load_prompt(
+                REPO_ROOT / "configs" / "detection" / f"{gen_cfg.prompt_template}.txt"
+            )
+            gc.collect()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+                torch.cuda.reset_peak_memory_stats()
             judge = Generator(gen_cfg)
             b3_stats = B3Stats()
             replies = []
 
-            def generate(prompt: str):
+            def judged(rid: str, prompt: str):
                 gen, cached = judge.generate(prompt)
-                replies.append({"raw": gen.raw, "extra": gen.extra, "cached": cached})
+                replies.append({"id": rid, "raw": gen.raw, "extra": gen.extra, "cached": cached})
                 return gen, cached
 
             decided = []
             for i, r in enumerate(pilot, start=1):
-                decided.append(b3_detect(r, generate, template, b3_stats))
-                replies[-1] = {"id": r.id, **replies[-1]}
+                decided.append(b3_detect(r, lambda p, rid=r.id: judged(rid, p), template, b3_stats))
                 if i % 25 == 0 or i == len(pilot):
                     print(f"b3: {i}/{len(pilot)} judged", flush=True)
             write_jsonl(decided, run.path("b3_judge.val.zero_shot.jsonl"))
@@ -588,6 +603,12 @@ def main(argv: list[str] | None = None) -> int:
                 "zero_shot": untyped(metrics(decided)),
                 "parsing": b3_log,
                 "generator": gen_cfg.record_info(),
+                "stop_ids": getattr(judge.backend, "stop_ids", None),
+                "gpu_max_memory_gb": (
+                    round(torch.cuda.max_memory_allocated() / 1e9, 2)
+                    if torch.cuda.is_available()
+                    else None
+                ),
             }
             zs = results["b3_judge"]["zero_shot"]
             print(

@@ -173,7 +173,11 @@ class HFTransformersBackend:
       and ``text``), e.g. ``"VERDICT:"`` to fix the first field of a format;
     * ``score_tokens``: a list of words; ``extra["first_token_probs"]`` then holds, for each,
       the probability of its first token at the first generated step (the largest over the
-      word with and without a leading space).
+      word with and without a leading space). A variant whose first token is whitespace
+      only is skipped: that token carries no word, and two words could share it.
+
+    ``stop_ids`` are the token ids that end a reply (the generation config's EOS ids, e.g.
+    Gemma's ``<end_of_turn>``, and the tokenizer's EOS); runs record them.
     """
 
     name = "hf_transformers"
@@ -195,6 +199,11 @@ class HFTransformersBackend:
         self.tokenizer, self.model = (build or _hf_causal_lm)(
             model_id, revision, quantization, compute_dtype, device
         )
+        stops = getattr(getattr(self.model, "generation_config", None), "eos_token_id", None)
+        stops = set(stops if isinstance(stops, list) else [stops] if stops is not None else [])
+        if self.tokenizer.eos_token_id is not None:
+            stops.add(self.tokenizer.eos_token_id)
+        self.stop_ids = sorted(stops)
 
     def chat_text(self, prompt: str, prefix: str = "") -> str:
         messages = [{"role": "user", "content": prompt}]
@@ -233,11 +242,9 @@ class HFTransformersBackend:
             extra["first_token_probs"] = {
                 w: self._first_token_prob(probs, w) for w in decoding["score_tokens"]
             }
-        stops = getattr(getattr(self.model, "generation_config", None), "eos_token_id", None)
-        stops = set(stops if isinstance(stops, list) else [stops] if stops is not None else [])
-        if self.tokenizer.eos_token_id is not None:
-            stops.add(self.tokenizer.eos_token_id)
-        stopped = len(new) < decoding["max_new_tokens"] or (len(new) and int(new[-1]) in stops)
+        stopped = len(new) < decoding["max_new_tokens"] or (
+            len(new) > 0 and int(new[-1]) in self.stop_ids
+        )
         extra["finish_reason"] = "stop" if stopped else "length"
         return Generation(
             text=clean_answer(raw),
@@ -252,7 +259,7 @@ class HFTransformersBackend:
         best = 0.0
         for variant in (word, " " + word):
             ids = self.tokenizer.encode(variant, add_special_tokens=False)
-            if ids:
+            if ids and self.tokenizer.decode([ids[0]], skip_special_tokens=False).strip():
                 best = max(best, float(probs[ids[0]]))
         return best
 

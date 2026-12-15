@@ -70,7 +70,9 @@ def parse_reply(raw: str) -> Verdict:
     for line in raw.splitlines():
         if hallucinated is None and (m := _VERDICT.match(line)):
             hallucinated = m.group(1).lower() == "yes"
-            continue
+            line = line[m.end() :]  # "VERDICT: YES SPANS: x" keeps its spans
+            if not _SPANS.match(line):
+                continue
         if _SPANS.match(line):
             in_spans = True
             line = line.split(":", 1)[1].lstrip("* ")  # "**SPANS:** x" leaves "** x"
@@ -97,9 +99,11 @@ def locate(answer: str, text: str, taken: Sequence[tuple[int, int]] = ()) -> tup
     if not words:
         return None
     pattern = re.compile(r"\s+".join(re.escape(w) for w in words))
-    for m in pattern.finditer(answer):
+    m = pattern.search(answer)
+    while m is not None:  # not finditer: it would skip a free match overlapping a taken one
         if free(m.start(), m.end()):
             return m.start(), m.end()
+        m = pattern.search(answer, m.start() + 1)
     return None
 
 
@@ -110,6 +114,7 @@ class B3Stats:
     unlocated_lines: int = 0
     whole_answer: int = 0  # YES with no located span
     length_stops: int = 0  # replies cut at max_new_tokens
+    low_mass: int = 0  # P(YES) + P(NO) < 0.5 at the first token: the score says little
     examples: list[dict] = field(default_factory=list)  # a few unlocated lines, for the log
 
 
@@ -132,6 +137,8 @@ def b3_detect(record: Record, generate, template: str, stats: B3Stats) -> Record
         stats.length_stops += 1
     verdict = parse_reply(gen.raw)
     probs = gen.extra.get("first_token_probs")
+    if probs is not None and probs.get("YES", 0.0) + probs.get("NO", 0.0) < 0.5:
+        stats.low_mass += 1
     hallucinated = verdict.hallucinated
     if hallucinated is None:
         stats.no_verdict += 1

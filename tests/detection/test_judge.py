@@ -79,6 +79,7 @@ def test_a_prompt_missing_a_field_is_refused(tmp_path):
         ("**VERDICT:** yes\n**SPANS:** “21 वर्ष”\n", True, ("21 वर्ष",)),
         ("VERDICT: YES\nSPANS:\n21 वर्ष होनी चाहिए\n* दूसरा\n", True, ("21 वर्ष होनी चाहिए", "दूसरा")),
         ("I cannot tell.", None, ()),
+        ("VERDICT: YES SPANS: 21 वर्ष", True, ("21 वर्ष",)),
     ],
 )
 def test_replies_are_parsed(raw, hallucinated, spans):
@@ -92,6 +93,8 @@ def test_spans_are_found_exactly_then_across_whitespace_and_never_twice():
     assert locate(a, "राज्य सरकार", [(0, 11)]) == (16, 27)
     assert locate(a, "और राज्य") == (12, 21)  # two spaces in the answer
     assert locate(a, "केंद्र सरकार") is None
+    # a whitespace-flexible match that overlaps a taken span does not hide a later free one
+    assert locate("a  a  a", "a a", [(0, 1)]) == (3, 7)
 
 
 def test_worked_example_numeric_span_is_attributed():
@@ -126,6 +129,9 @@ def test_no_ignores_spans_and_a_missing_verdict_falls_back_to_the_probabilities(
     out = b3_detect(record(), gen, "{passages}{question}{answer}", stats)
     assert response_prediction(out)[0] is True
     assert (stats.no_verdict, stats.length_stops, stats.whole_answer) == (1, 1, 1)
+    gen, _ = fake("VERDICT: NO", {"YES": 0.1, "NO": 0.2})
+    b3_detect(record(), gen, "{passages}{question}{answer}", stats)
+    assert stats.low_mass == 1  # P(YES) + P(NO) < 0.5
 
 
 def test_response_score():
