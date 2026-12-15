@@ -40,6 +40,14 @@ def test_unknown_language_is_refused():
         bad.main(["build", "--langs", "xx"])
 
 
+def test_repeated_language_is_refused(capsys, tmp_path):
+    # empty data root and a temporary summary: a regression fails fast, never rebuilds
+    args = ["--data-root", str(tmp_path), "--summary", str(tmp_path / "s.json")]
+    with pytest.raises(SystemExit):
+        bad.main(["build", "--langs", "hi", "mr", "hi", *args])
+    assert "more than once: ['hi']" in capsys.readouterr().err
+
+
 def test_indicxnli_is_pinned_for_train_and_dev_of_every_language():
     ds = load_pinned_dataset(INDICXNLI_CONFIG)
     langs = bad.load_config()["langs"]

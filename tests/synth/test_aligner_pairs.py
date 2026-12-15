@@ -218,6 +218,9 @@ def test_ragtruth_val_responses_sharing_a_train_passage_and_blank_passages_are_s
     )
     pairs, _ = ragtruth_pairs([blank], "hi", Split.VAL)
     assert len(pairs) == 1 and pairs[0].premise.strip()  # the blank passage gave no window
+    # a blank passage in both splits is not a shared passage (CodeRabbit on #102)
+    pairs, stats = ragtruth_pairs([blank], "hi", Split.VAL, exclude_passages={" ", ""})
+    assert len(pairs) == 1 and "skipped: passage shared with train" not in stats
 
 
 def test_check_groups_refuses_a_premise_text_in_both_splits():

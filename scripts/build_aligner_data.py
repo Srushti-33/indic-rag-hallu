@@ -108,7 +108,13 @@ def build(cfg: dict, langs: list[str], data_root: Path, out_dir: Path, summary: 
             train += pairs
             stats["ragtruth train"] = st
             # two RAGTruth questions can share a passage: keep its val responses out
-            shared = {p.text for r in records if r.split is Split.TRAIN for p in r.retrieved}
+            shared = {
+                p.text
+                for r in records
+                if r.split is Split.TRAIN
+                for p in r.retrieved
+                if p.text.strip()
+            }
             pairs, st = ragtruth_pairs(records, lang, Split.VAL, exclude_passages=shared, **windows)
             val += pairs
             stats["ragtruth val"] = st
@@ -162,6 +168,9 @@ def main(argv: list[str] | None = None) -> int:
     unknown = sorted(set(langs) - set(cfg["langs"]))
     if unknown:
         parser.error(f"languages not in {args.config}: {unknown}")
+    repeated = sorted({lang for lang in langs if langs.count(lang) > 1})
+    if repeated:
+        parser.error(f"languages given more than once: {repeated}")
     if args.command == "download":
         download(langs, args.data_root)
     else:

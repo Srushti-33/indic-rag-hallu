@@ -277,7 +277,8 @@ def ragtruth_pairs(
     Refusals are skipped, and so is a sentence overlapping a span with no relation. A
     response with a passage text in ``exclude_passages`` is skipped whole: RAGTruth splits by
     question, and two questions can share a passage, so val responses whose passage is also
-    a train passage are left out (CodeRabbit on #102). Blank passages give no window.
+    a train passage are left out (CodeRabbit on #102). Blank passages give no window and
+    are never counted as shared.
 
     A sentence overlapping a span by any character is labelled by that span: it states part
     of the unsupported content, so the sentence as a whole is not entailed."""
@@ -292,7 +293,7 @@ def ragtruth_pairs(
         if r.labels.response == "refusal":
             stats["skipped: refusal"] += 1
             continue
-        if any(p.text in exclude_passages for p in r.retrieved):
+        if any(p.text.strip() and p.text in exclude_passages for p in r.retrieved):
             stats["skipped: passage shared with train"] += 1
             continue
         windows = [
