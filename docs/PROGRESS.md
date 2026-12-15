@@ -14,9 +14,9 @@ Dated log of what was done, what broke, and what's next. Newest first.
   - span rules: the minimal wrong phrase for a changed detail, the whole clause for an unsupported statement, word boundaries;
   - the four types by meaning (places always LOCATION; errors outside the four types untyped) and conflict/baseless relations;
   - what is not a hallucination (a hedge covers only a value that rounds to the stated one), when to flag;
-  - 16 Hindi and 6 Marathi worked examples plus slide 17 as row S17.
+  - 17 Hindi and 6 Marathi worked examples plus slide 17 as row S17; H17 covers an answer that asserts the question's presupposition (the M0 spot-check case).
 
-  `tests/test_annotation_guidelines.py` checks every example's spans and labels; review of PR #88 made it reject malformed span cells and count repeated spans. Review also added a rule for which span rule applies (replace/exclude vs add) and a fixed type precedence that matches the verifiers. Still needed before the pilot: a native speaker's check of the examples (the Marathi ones are drafts) and the type definitions against the Multi-Hall-SA paper. The Stage II deck must update slide 18's ENTITY wording.
+  `tests/test_annotation_guidelines.py` checks every example's spans and labels; review of PR #88 made it reject malformed span cells and unparsable example rows, fix the set of example IDs and count repeated spans. Review also added a rule for which span rule applies (replace/exclude vs add) and a fixed type precedence that matches the verifiers. Still needed before the pilot: a native speaker's check of the examples (the Marathi ones are drafts) and the type definitions against the Multi-Hall-SA paper. The Stage II deck must update slide 18's ENTITY wording.
 
 **Next**
 - Kaggle: the T61 marker pilot (already in the notebook), then a first B3 run on Hindi val to measure speed and check the outputs.

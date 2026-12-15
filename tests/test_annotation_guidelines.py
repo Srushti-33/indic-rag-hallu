@@ -19,22 +19,32 @@ ROW = re.compile(
 SPAN = re.compile(r'"(?P<text>[^"]+)" \((?P<type>[^,]+), (?P<relation>\w+)\)')
 ENTRY = r'"[^"]+" \([^,]+, \w+\)'
 SPAN_CELL = re.compile(rf"{ENTRY}(?:; {ENTRY})*")
+EXAMPLE_LIKE = re.compile(r"^\|\s*[A-Z]+\d+\s*\|")  # any row that looks like a worked example
+EXPECTED_IDS = {f"H{i}" for i in range(1, 18)} | {f"M{i}" for i in range(1, 7)} | {"S17"}
 TYPES = {t.value for t in SpanType} | {"*none*"}
 BEFORE = " \"'“‘(["  # a span starts a word: after a space, an opening quote or a bracket
 AFTER = " ,।.?!;:)]\"'”’"  # whole words, no final punctuation
 
 
+def example_lines():
+    return [line for line in GUIDE.read_text("utf-8").splitlines() if EXAMPLE_LIKE.match(line)]
+
+
 def examples():
-    return [
-        m.groupdict() for line in GUIDE.read_text("utf-8").splitlines() if (m := ROW.match(line))
-    ]
+    return [m.groupdict() for line in example_lines() if (m := ROW.match(line))]
 
 
-def test_there_are_hindi_marathi_and_slide_17_examples():
+def test_no_example_row_is_skipped():
+    # A row that ROW cannot parse would otherwise drop out of the checks below unnoticed.
+    bad = [line[:40] for line in example_lines() if not ROW.match(line)]
+    assert not bad, f"example rows the test cannot parse: {bad}"
+
+
+def test_the_examples_are_exactly_the_expected_ones():
+    # Adding or removing an example means updating EXPECTED_IDS, so none can vanish quietly.
     ids = [e["id"] for e in examples()]
     assert len(ids) == len(set(ids))
-    assert sum(i.startswith("H") for i in ids) >= 10 and sum(i.startswith("M") for i in ids) >= 5
-    assert "S17" in ids
+    assert set(ids) == EXPECTED_IDS
 
 
 @pytest.mark.parametrize("ex", examples(), ids=lambda e: e["id"])

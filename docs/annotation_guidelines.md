@@ -13,7 +13,7 @@ These guidelines are for the people who label the gold test set: natural answers
 A **hallucination** is *fluent text that no source supports* (Stage I deck, slide 4). Here the source is the set of **passages shown to the generator** with this question, numbered [1]–[k] in the tool. Nothing else counts as evidence:
 
 - Your own knowledge does not count. A statement that is true in the world but not stated in the passages is **unsupported**.
-- The question does not count either. Restating what was asked is fine. A fact that appears only in the question is not supported by the passages.
+- The question does not count either. Repeating what was asked ("आपने योजना की राशि के बारे में पूछा है") is fine. But a question can *assume* a fact ("यह देश की सबसे बड़ी योजना क्यों है?"). An answer that asserts that assumption ("यह देश की सबसे बड़ी योजना है") is making a claim, and if no passage states it, the claim is unsupported (example H17). The M0 spot-check found exactly this kind of hallucination.
 - Do not mark the passages themselves, even if you think a passage is wrong. Only the answer is labelled.
 
 ## 2. What you label for each answer
@@ -85,7 +85,7 @@ If the passages contradict each other, an answer that follows any one of them is
 - **Format.** A number in another script, a different grouping or words: ६००० = 6,000 = छह हज़ार. A date in another format. Names spelt differently or transliterated: मुंबई / मुम्बई / Mumbai.
 - **Reasonable inference** from the passages: "19वीं सदी में" when a passage gives 1828. Combining two passages is also fine.
 - **Hedged approximation of a stated value**: "लगभग 6,000". A hedge (लगभग, करीब, सुमारे) covers only a value that rounds to the stated one. "लगभग 8,000" for 6,000 is a conflict, and so is an *unhedged* different value ("6,500" for 6,000).
-- **Text with no checkable content**: greetings, "आशा है यह जानकारी उपयोगी होगी", a restatement of the question.
+- **Text with no checkable content**: greetings, "आशा है यह जानकारी उपयोगी होगी", a restatement of the question that asserts nothing new (§1).
 - **The refusal sentence** of a refusal or partial refusal (§3).
 
 When in doubt, ask: could a reader check this against the passages and find it there, in any wording? If not, it is a span.
@@ -123,6 +123,7 @@ The passages below were written for these guidelines and are not from the corpus
 | H9 | छोटे किसानों को हर साल 6,000 रुपये मिलते हैं। आवेदन की अंतिम तिथि अनुच्छेदों में नहीं दी गई है। | faithful | — | partial refusal; the refusal sentence is not a span |
 | H15 | छोटे किसानों को हर साल 8,000 रुपये मिलते हैं। ये 8,000 रुपये तीन किस्तों में दिए जाते हैं। | hallucinated | "8,000 रुपये" (NUMERICAL, conflict); "8,000 रुपये" (NUMERICAL, conflict) | the same wrong value twice: both occurrences are spans |
 | H16 | छोटे किसानों को हर साल 1.5 लाख रुपये तीन किस्तों में मिलते हैं। | hallucinated | "1.5 लाख रुपये" (NUMERICAL, conflict) | the scale word (लाख) and the unit belong to the span |
+| H17 | यह देश की सबसे बड़ी कृषि योजना है, क्योंकि इसमें छोटे किसानों को हर साल 6,000 रुपये मिलते हैं। | hallucinated | "यह देश की सबसे बड़ी कृषि योजना है" (*none*, baseless) | question: "यह देश की सबसे बड़ी कृषि योजना क्यों है?" The answer asserts what the question assumes, and no passage says it (§1). The reason clause is supported |
 
 **Passage [1]:** रानी लक्ष्मीबाई का जन्म 19 नवंबर 1828 को वाराणसी में हुआ था। उनका विवाह झाँसी के राजा गंगाधर राव से हुआ।
 
