@@ -755,5 +755,5 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
   - `generate_answers.py` now writes, per run, `generations.jsonl` (seconds, prompt and answer tokens, why generation stopped) and `summary.json` (totals).
   - The maintainer then picks the cap from the measured seconds per question. Hindi has 282 val and 315 test questions.
   - The cap is fixed in a PR before the full run.
-- **Float16 overflow** would show as empty answers or answers cut at the token limit, and `summary.json` counts both. A generator that degenerates in the pilot moves to float32 activations before the full run. That changes its cache identity, so mixed answers are impossible.
+- **Float16 overflow** usually shows as answers with no letter at all ("!!!!"), and sometimes as empty answers or answers cut at the token limit. `summary.json` counts all three. A generator that degenerates in the pilot moves to float32 activations before the full run. That changes its cache identity, so mixed answers are impossible.
 - **Disk.** The three downloads total about 39 GB in one session. `scripts/free_model_cache.py` deletes Qwen2.5's cached files before Llama downloads.

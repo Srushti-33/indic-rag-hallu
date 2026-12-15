@@ -59,20 +59,29 @@ def retrieval_row(qa_id: str, gold_passage_id: str, hits: Sequence[RetrievedPass
 
 
 def timing_row(qa_id: str, gen, cached: bool) -> dict:
-    """One line of generations.jsonl."""
+    """One line of generations.jsonl. A cached answer keeps the timings of the run that
+    generated it (``cached: true`` marks it); they do not enter this run's speed."""
+    extra = gen.extra or {}
     return {
         "id": qa_id,
         "cached": cached,
         "seconds": None if gen.seconds is None else round(gen.seconds, 3),
         "prompt_tokens": gen.prompt_tokens,
         "completion_tokens": gen.completion_tokens,
-        "finish_reason": (gen.extra or {}).get("finish_reason"),
+        # HF and OpenAI-compatible backends report finish_reason, Ollama done_reason;
+        # both say "length" for an answer cut at max_new_tokens
+        "finish_reason": extra.get("finish_reason") or extra.get("done_reason"),
     }
 
 
 def summarise(rows: list[dict], answers: list[str]) -> dict:
     """Speed and length totals over the answers generated in this run (cached answers
-    took no time here, so they count only in ``questions`` and ``cached``)."""
+    took no time here, so they count only in ``questions`` and ``cached``).
+
+    ``empty_answers`` and ``answers_without_letters`` count over ALL answers, cached ones
+    included: they flag broken data, wherever it came from. An answer with characters but
+    no letter at all ("!!!!", "....") is what a float16 overflow typically produces (D-051).
+    """
     fresh = [r for r in rows if not r["cached"]]
     seconds = [r["seconds"] for r in fresh if r["seconds"] is not None]
     prompts = [r["prompt_tokens"] for r in fresh if r["prompt_tokens"] is not None]
@@ -87,6 +96,9 @@ def summarise(rows: list[dict], answers: list[str]) -> dict:
         "prompt_tokens_max": max(prompts) if prompts else None,
         "cut_at_max_new_tokens": sum(r["finish_reason"] == "length" for r in fresh),
         "empty_answers": sum(not a.strip() for a in answers),
+        "answers_without_letters": sum(
+            bool(a.strip()) and not any(ch.isalpha() for ch in a) for a in answers
+        ),
     }
 
 

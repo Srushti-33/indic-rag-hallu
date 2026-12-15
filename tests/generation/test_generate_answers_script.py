@@ -86,6 +86,13 @@ def test_unshown_passages_stay_out_of_the_evidence(tmp_path, monkeypatch):
     assert (summary["questions"], summary["generated"], summary["empty_answers"]) == (1, 1, 0)
 
 
+def test_the_cut_off_reason_is_read_from_every_backend():
+    mod = load_script()
+    for extra in ({"finish_reason": "length"}, {"done_reason": "length"}):
+        gen = SimpleNamespace(seconds=1.0, prompt_tokens=5, completion_tokens=256, extra=extra)
+        assert mod.timing_row("q", gen, False)["finish_reason"] == "length"
+
+
 def test_the_summary_counts_only_fresh_answers_for_speed():
     mod = load_script()
     rows = [
@@ -115,6 +122,8 @@ def test_the_summary_counts_only_fresh_answers_for_speed():
         },
     ]
     s = mod.summarise(rows, ["उत्तर", " ", "उत्तर"])
+    assert s["answers_without_letters"] == 0
+    assert mod.summarise([], ["!!!!", "....", "६,०००", "उत्तर", ""])["answers_without_letters"] == 3
     assert (s["questions"], s["cached"], s["generated"]) == (3, 1, 2)
     assert (s["seconds_total"], s["seconds_mean"], s["seconds_max"]) == (40.0, 20.0, 30.0)
     assert (s["prompt_tokens_mean"], s["prompt_tokens_max"]) == (10000.0, 11000)
