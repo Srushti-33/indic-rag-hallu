@@ -185,3 +185,20 @@ def test_the_m1_protocol_refuses_test_before_generating_anything(tmp_path, monke
         rp.main(["--embedder", "x", "--split", "test"])
     assert e.value.code == 2 and started == []
     assert "D-028" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("flag", [[], ["--require-clean"]])
+def test_require_clean_reaches_the_run(monkeypatch, flag):
+    """CodeRabbit on #99: the pipeline shares generate_answers' parser, so it must honour
+    --require-clean too, not accept it and ignore it."""
+    rp = load("run_pipeline")
+    seen = {}
+
+    def fake_start_run(config, **kw):
+        seen.update(kw)
+        raise RuntimeError("stop before generating")
+
+    monkeypatch.setattr(rp, "start_run", fake_start_run)
+    with pytest.raises(RuntimeError, match="stop before"):
+        rp.main(["--embedder", "x", *flag])
+    assert seen["require_clean"] is bool(flag)

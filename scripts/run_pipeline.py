@@ -65,7 +65,7 @@ def main(argv: list[str] | None = None) -> int:
     except PermissionError as e:
         p.error(f"{e} (or pass --protocol m0 to reproduce M0 work)")
 
-    with start_run(ga.run_config(args), name=args.name) as run:
+    with start_run(ga.run_config(args), name=args.name, require_clean=args.require_clean) as run:
         records = ga.generate(args, run)
         th = pilot_thresholds(args.detection, det_cfg)
         source = (
