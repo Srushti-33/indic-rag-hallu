@@ -380,3 +380,52 @@ def test_the_tool_accepts_every_span_the_guidelines_mark(answer, text):
     example's span as it is, so an annotator can always reproduce the examples."""
     s = answer.index(text)
     assert core.snap(answer, s, s + len(text)) == (s, s + len(text))
+
+
+def test_a_cut_inside_a_character_does_not_lock_the_file(tmp_path):
+    path = two_saves(tmp_path)
+    head = path.read_bytes()
+    path.write_bytes(head + '{"item_id": "hi-000003", "note": "अ'.encode()[:-2])  # half a character
+    assert core.Store(path).done() == {"hi-000001", "hi-000002"}
+    assert path.read_bytes() == head
+    assert path.with_name("a1.jsonl.torn").read_bytes().startswith(b'{"item_id": "hi-000003"')
+
+
+def test_a_note_with_unicode_line_separators_survives_a_restart(tmp_path):
+    path = tmp_path / "a1.jsonl"
+    note = "line separator paragraph\x85next"
+    ann = core.make_annotation(item(), "a1", "faithful", [], False, note, "0.1", NOW)
+    core.Store(path).save(ann)
+    assert core.Store(path).latest["hi-000001"].note == note
+
+
+def test_a_save_made_on_a_different_answer_is_not_restored(tmp_path):
+    app = make_app(tmp_path)
+    st, _ = app.find(app.saved_state(0), "8,000", 1)
+    app.save(app.add(st, "NUMERICAL", "conflict"), "hallucinated", False, "")
+    before = (tmp_path / "a1.jsonl").read_text(encoding="utf-8")
+    # same id, changed answer: the old offsets would land on other words
+    changed = make_app(tmp_path, answers=(H3.replace("छोटे", "सभी"), H15, S17))
+    assert changed.saved(0) is None and changed.stale(0)
+    assert changed.saved_state(0)["spans"] == [] and changed.saved_state(0)["response"] is None
+    assert "answer changed" in changed.header(0) and changed.done() == set()
+    assert core.first_open(changed.items, changed.done()) == 0
+    assert (tmp_path / "a1.jsonl").read_text(encoding="utf-8") == before  # history kept
+    assert make_app(tmp_path).saved(0) is not None  # the unchanged answer still resumes
+
+
+def test_gradio_passes_the_selection_to_the_select_handler(tmp_path):
+    gr = pytest.importorskip("gradio")
+    from gradio.helpers import special_args
+
+    app = make_app(tmp_path)
+    ui = tool.build(app)
+    (fn,) = [f.fn for f in ui.fns.values() if getattr(f.fn, "__name__", "") == "on_select"]
+    s, e = at(H3, "8,0")
+    evt = gr.SelectData(None, {"index": [s, e], "value": "8,0"})
+    inputs, _, event_index, _ = special_args(fn, inputs=[app.saved_state(0)], event_data=evt)
+    assert event_index == 1  # Gradio found the SelectData parameter and filled it
+    state, msg = fn(*inputs)
+    assert state["pending"] == [s, H3.index("8,000") + 5] and "«8,000»" in msg
+    with pytest.raises(gr.Error, match="still loading"):
+        fn(None, evt)

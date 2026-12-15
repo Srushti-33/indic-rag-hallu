@@ -333,10 +333,12 @@ class Store:
         self.latest: dict[str, Annotation] = {}
         if not self.path.exists():
             return
-        text = self.path.read_text(encoding="utf-8")
-        if text and not text.endswith("\n"):
-            text = self._repair_tail(text)
-        for n, line in enumerate(text.splitlines(), 1):
+        data = self.path.read_bytes()
+        if data and not data.endswith(b"\n"):
+            data = self._repair_tail(data)
+        # split at LF only: a note may hold U+2028, U+2029 or U+0085, which json writes
+        # literally and str.splitlines() would split on
+        for n, line in enumerate(data.decode("utf-8").split("\n"), 1):
             if line.strip():
                 try:
                     ann = Annotation.model_validate_json(line)
@@ -344,25 +346,25 @@ class Store:
                     raise ValueError(f"{self.path}:{n}: {err}") from None
                 self.latest[ann.item_id] = ann
 
-    def _repair_tail(self, text: str) -> str:
+    def _repair_tail(self, data: bytes) -> bytes:
         """A last line without its newline was cut off by a crash mid-save, or is complete
         but unterminated. A complete one gets its newline; a cut one is moved to
-        ``<file>.torn`` (kept, never deleted) and the file is truncated to the earlier
-        saves, so one interrupted save cannot lock the annotator out. A bad line elsewhere
-        still raises."""
-        head, _, tail = text.rpartition("\n")
-        head = head + "\n" if head else ""
+        ``<file>.torn`` (kept as bytes, never deleted: the cut may split a character) and
+        the file is truncated to the earlier saves, so one interrupted save cannot lock the
+        annotator out. A bad line elsewhere still raises."""
+        cut = data.rfind(b"\n") + 1
+        head, tail = data[:cut], data[cut:]
         try:
-            Annotation.model_validate_json(tail)
-        except ValidationError:
+            Annotation.model_validate_json(tail.decode("utf-8"))
+        except (UnicodeDecodeError, ValidationError):
             torn = self.path.with_name(self.path.name + ".torn")
-            with torn.open("a", encoding="utf-8", newline="\n") as f:
-                f.write(tail + "\n")
-            self.path.write_text(head, encoding="utf-8", newline="\n")
+            with torn.open("ab") as f:
+                f.write(tail + b"\n")
+            self.path.write_bytes(head)
             print(f"warning: {self.path}: an interrupted last save was moved to {torn}")
             return head
-        self.path.write_text(text + "\n", encoding="utf-8", newline="\n")
-        return text + "\n"
+        self.path.write_bytes(data + b"\n")
+        return data + b"\n"
 
     def save(self, ann: Annotation) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)

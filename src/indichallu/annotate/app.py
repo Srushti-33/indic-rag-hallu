@@ -19,6 +19,7 @@ under ``data/`` (gitignored) or the team's private storage, never in the public 
 from __future__ import annotations
 
 import argparse
+import functools
 from html import escape
 from pathlib import Path
 
@@ -74,9 +75,29 @@ class App:
     def item(self, idx: int) -> core.Item:
         return self.items[idx]
 
-    def saved_state(self, idx: int) -> dict:
-        """The editable state of an item: its last save, or empty."""
+    def saved(self, idx: int) -> core.Annotation | None:
+        """The item's last save, if it still fits the item's answer. A save made on a
+        different answer (same id, changed text) is never restored: its offsets would land
+        on the wrong words. It stays in the file; the item counts as unsaved."""
         ann = self.store.latest.get(self.items[idx].id)
+        if ann is None:
+            return None
+        try:
+            core.check_against(ann, self.items[idx])
+        except ValueError:
+            return None
+        return ann
+
+    def stale(self, idx: int) -> bool:
+        return self.items[idx].id in self.store.latest and self.saved(idx) is None
+
+    def done(self) -> set[str]:
+        """Ids of the items whose last save fits their answer."""
+        return {it.id for i, it in enumerate(self.items) if self.saved(i) is not None}
+
+    def saved_state(self, idx: int) -> dict:
+        """The editable state of an item: its last valid save, or empty."""
+        ann = self.saved(idx)
         spans = []
         if ann and ann.labels:
             spans = [
@@ -99,8 +120,10 @@ class App:
 
     def header(self, idx: int) -> str:
         it = self.items[idx]
-        done = self.store.done()
+        done = self.done()
         mark = "saved" if it.id in done else "not saved yet"
+        if self.stale(idx):
+            mark = "**the answer changed since your last save: label it again**"
         return (
             f"**Item {idx + 1} of {len(self.items)}** · {mark} · "
             f"{len(done)} saved · annotator `{self.annotator}` · guidelines v{self.guidelines}"
@@ -154,7 +177,7 @@ class App:
         )
         self.store.save(ann)
         rest = self.items[state["idx"] + 1 :] + self.items[: state["idx"] + 1]
-        nxt = core.first_open(rest, self.store.done())
+        nxt = core.first_open(rest, self.done())
         return self.saved_state((state["idx"] + 1 + nxt) % len(self.items))
 
     def move(self, state: dict, step: int) -> dict:
@@ -183,6 +206,9 @@ def build(app: App):
         )
 
     def guarded(fn):
+        # wraps keeps fn's signature and annotations visible: Gradio injects event data
+        # (gr.SelectData) only into a parameter it can see with that type
+        @functools.wraps(fn)
         def run(*args):
             if args and args[0] is None:  # state is set at page load
                 raise gr.Error("the page is still loading; try again")
@@ -233,6 +259,11 @@ def build(app: App):
             start, end = evt.index
             return app.select(st, start, end, evt.value)
 
+        # The module's annotations are strings (``from __future__ import annotations``)
+        # and ``gr`` is local here, so Gradio could not resolve "gr.SelectData" and would
+        # pass no event: give it the class itself.
+        on_select.__annotations__["evt"] = gr.SelectData
+
         def on_add(st, t, r):
             st = app.add(st, t, r)
             it = app.item(st["idx"])
@@ -253,7 +284,7 @@ def build(app: App):
             return show(app.save(st, r, f, n), f"Saved item {saved}.")
 
         def resume():
-            return show(app.saved_state(core.first_open(app.items, app.store.done())))
+            return show(app.saved_state(core.first_open(app.items, app.done())))
 
         ui.load(resume, None, page, api_name="resume")
         answer.input(lambda st: app.item(st["idx"]).answer, [state], [answer], api_name=False)
