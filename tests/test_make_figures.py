@@ -1,6 +1,14 @@
-import json
+"""Issue #78: the Recall@3 figure is generated from the retrieval summary alone."""
 
-from scripts.make_figures import make_figure
+import importlib.util
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("make_figures", ROOT / "scripts" / "make_figures.py")
+make_figures = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(make_figures)
+make_figure = make_figures.make_figure
 
 
 def test_make_figure_creates_png_and_preserves_json_order(tmp_path):
@@ -53,3 +61,11 @@ def test_make_figure_creates_png_and_preserves_json_order(tmp_path):
     assert data["macro_recall_at_3"]["embedder-a"] == 0.75
     assert data["macro_recall_at_3"]["embedder-b"] == 0.875
     assert data["chosen"] == "embedder-b"
+
+
+def test_rerunning_gives_the_same_file(tmp_path):
+    """Fixed size, DPI and metadata: the committed PNG can be checked by regenerating it."""
+    a, b = tmp_path / "a.png", tmp_path / "b.png"
+    make_figure(make_figures.SUMMARY, a)
+    make_figure(make_figures.SUMMARY, b)
+    assert a.read_bytes() == b.read_bytes()

@@ -86,7 +86,8 @@ def make_figure(
     ax.set_xticklabels(language_names)
     ax.set_ylim(0, 1.05)
     ax.grid(axis="y", linestyle=":", alpha=0.5)
-    ax.legend()
+    # below the axes: inside, it covered the highest bars (Gujarati)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=4, frameon=False)
     fig.tight_layout()
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
