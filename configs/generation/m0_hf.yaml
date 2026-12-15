@@ -1,0 +1,15 @@
+# The M0 generator's original weights in HF transformers, for baseline B4 (T59, D-031).
+# M0 generated with Ollama's Q4_K_M build of these weights (m0.yaml, same hf_revision); B4
+# needs the next-token distribution at every answer token, which Ollama does not expose.
+# float16 and unquantised: the closest to those weights that fits a T4 (~8 GB). B4 stops on
+# non-finite logits, so a float16 overflow cannot pass unnoticed.
+backend: hf_transformers
+model: Qwen/Qwen3-4B-Instruct-2507
+hf_revision: cdbee75f17c01a7cc42f958dc650907174af0554
+licence: Apache-2.0
+compute_dtype: float16
+prompt_template: hi                  # unused by B4: each record's prompt uses its own language
+context_passages: 3                  # as m0.yaml: the evidence the answers were written from
+decoding:
+  temperature: 0.0
+  max_new_tokens: 256

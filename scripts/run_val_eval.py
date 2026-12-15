@@ -1,7 +1,9 @@
 """M1 val evaluation: ours + C2 vs ours vs B1 under the M1 protocol (T50, D-028, D-032).
 
 Optional baselines on the same pilot records: ``--b2`` (LettuceDetect v2 zero-shot, D-035),
-``--b3`` (an open LLM as judge, D-048) and ``--b5`` (translate-test with IndicTrans2, D-036).
+``--b3`` (an open LLM as judge, D-048), ``--b4`` (the generator's token uncertainty: max token
+entropy and CCP, thresholds tuned like ours, D-031) and ``--b5`` (translate-test with
+IndicTrans2, D-036).
 
 ``--guard`` adds the evidence-overlap guard (T65, D-038): IDF from the TRAIN passages, the
 off-topic set (every pilot answer with another question's passages, :mod:`eval.offtopic`),
@@ -48,6 +50,11 @@ from indichallu.detection.aggregate import Thresholds, decide
 from indichallu.detection.baselines.judge import B3Stats, b3_detect, load_prompt
 from indichallu.detection.baselines.lettuce import LettuceModel, b2_detect
 from indichallu.detection.baselines.translate_test import B5Stats, b5_detect, source_texts
+from indichallu.detection.baselines.uncertainty import SCORES as B4_SCORES
+from indichallu.detection.baselines.uncertainty import B4Stats, TeacherForcer, claim_scores
+from indichallu.detection.baselines.uncertainty import cross_validated as b4_cross_validated
+from indichallu.detection.baselines.uncertainty import decide as b4_decide
+from indichallu.detection.baselines.uncertainty import tune_threshold as b4_tune
 from indichallu.detection.detector import (
     Detector,
     b1_claims,
@@ -65,7 +72,8 @@ from indichallu.eval.protocol import load_protocol
 from indichallu.eval.refusals import answered, refusal_metrics
 from indichallu.eval.retrieval import Query, retrieval_metrics
 from indichallu.eval.spans import span_metrics_by_type
-from indichallu.generation.generate import Generator, load_generator_config
+from indichallu.generation.generate import Generator, load_generator_config, make_backend
+from indichallu.generation.prompts import build_prompt
 from indichallu.languages import load_languages
 from indichallu.retrieval.embed import REPO_ROOT, Embedder, load_embedder_config
 from indichallu.retrieval.retrieve import Retriever
@@ -288,6 +296,12 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="also run baseline B3 (LLM as judge) with configs/detection/<name>.yaml "
         "(T58, D-048); needs the gpu extra (bitsandbytes) for a 4-bit judge",
+    )
+    p.add_argument(
+        "--b4",
+        default=None,
+        help="also run baseline B4 (token entropy and CCP from the generator's logits) with "
+        "configs/detection/<name>.yaml (T59, D-031)",
     )
     p.add_argument(
         "--b5",
@@ -558,6 +572,99 @@ def main(argv: list[str] | None = None) -> int:
                 stats.as_dict(),
                 flush=True,
             )
+
+        if args.b4:  # baseline B4: the generator's own uncertainty, tuned like ours (D-031)
+            import torch
+
+            b4_cfg = load_detection_config(args.b4)["b4"]
+            gen_cfg = load_generator_config(b4_cfg["generator"])
+            if gen_cfg.backend != "hf_transformers":
+                raise SystemExit("B4 needs the generator's logits: an hf_transformers config")
+            if gen_cfg.context_passages != args.context_passages:
+                raise SystemExit(
+                    f"the B4 generator config sees {gen_cfg.context_passages} passages, the "
+                    f"other systems {args.context_passages}: they must use the same evidence"
+                )
+            run.add_model("b4_generator", gen_cfg.model, revision=gen_cfg.hf_revision)
+            gc.collect()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+                torch.cuda.reset_peak_memory_stats()
+            forcer = TeacherForcer(make_backend(gen_cfg), k=b4_cfg.get("alternatives", 10))
+            b4_stats = B4Stats()
+            ours_claims = {r.id: r.claims for r in systems["ours"]}  # the same claims as ours
+            b4_records = answered(pilot)
+            scored, token_log = {}, []
+            for i, r in enumerate(b4_records, start=1):
+                claims = ours_claims[r.id]
+                prompt = build_prompt(r.lang, r.question, r.retrieved[: gen_cfg.context_passages])
+                toks = forcer.tokens(prompt, r.answer)
+                spans = [(c.start, c.end) for c in claims]
+                values = claim_scores(r.answer, spans, toks, nli.predict, b4_stats) if spans else []
+                scored[r.id] = [
+                    {"text": c.text, "start": c.start, "end": c.end, **v}
+                    for c, v in zip(claims, values, strict=True)
+                ]
+                token_log.append({"id": r.id, "tokens": [asdict(x) for x in toks]})
+                if i % 25 == 0 or i == len(b4_records):
+                    print(f"b4: {i}/{len(b4_records)} scored", flush=True)
+            b4_memory = (
+                round(torch.cuda.max_memory_allocated() / 1e9, 2)
+                if torch.cuda.is_available()
+                else None
+            )
+            del forcer  # free the GPU before a later baseline loads its model
+            gc.collect()
+            run.path("b4_scores.jsonl").write_text(
+                "".join(
+                    json.dumps({"id": k, "claims": v}, ensure_ascii=False) + "\n"
+                    for k, v in scored.items()
+                ),
+                "utf-8",
+            )
+            run.path("b4_tokens.jsonl").write_text(
+                "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in token_log), "utf-8"
+            )
+            scoring = {
+                "generator": gen_cfg.record_info(),
+                "compute_dtype": gen_cfg.compute_dtype,
+                "quantization": gen_cfg.quantization,
+                "alternatives": b4_cfg.get("alternatives", 10),
+                "nli": nli_record(det_cfg, nli),
+                "counts": {k: v for k, v in asdict(b4_stats).items() if k != "examples"},
+                "gpu_max_memory_gb": b4_memory,
+            }
+            for score in B4_SCORES:
+                name = f"b4_{score}"
+                objective = protocol.threshold_objective
+                th, grid = b4_tune(b4_records, scored, score, objective)
+                in_sample = [b4_decide(r, scored[r.id], score, th) for r in b4_records]
+                cv, folds = b4_cross_validated(
+                    b4_records, scored, score, objective, args.folds, fold_of
+                )
+                write_jsonl(cv, run.path(f"{name}.val.cv.jsonl"))
+                write_jsonl(in_sample, run.path(f"{name}.val.in_sample.jsonl"))
+                results[name] = {
+                    "in_sample": {"threshold": th, **untyped(metrics(in_sample))},
+                    "cross_validated": {"k": args.folds, "folds": folds, **untyped(metrics(cv))},
+                    "val_grid_size": len(grid),
+                    "scoring": scoring,
+                }
+                c = results[name]["cross_validated"]
+                print(
+                    name,
+                    "in-sample threshold",
+                    th,
+                    "| CV response F1",
+                    c["response"]["pooled"]["f1"],
+                    "AUROC",
+                    c["response"]["pooled"]["auroc"],
+                    "span F1",
+                    c["spans"]["pooled"]["span_f1"],
+                    "| counts",
+                    scoring["counts"],
+                    flush=True,
+                )
 
         if args.b3:  # baseline B3: LLM as judge, zero-shot, its verdict decides (D-048)
             import torch

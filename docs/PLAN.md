@@ -190,7 +190,7 @@ Paths are relative to `src/indichallu/` unless they start with `configs/`, `scri
 | X1 | B1 sentence-level multilingual NLI | `detection/baselines/b1_sentence_nli.py` | **M0** |
 | X2 | B2 LettuceDetect v2 mmBERT zero-shot | `detection/baselines/b2_lettucedetect.py` | M1 |
 | X3 | B3 LLM-as-judge (open model run locally or on the T4, no paid API) | `detection/baselines/b3_llm_judge.py` | M1 |
-| X4 | B4 LM-Polygraph entropy / CCP | `detection/baselines/b4_uncertainty.py` | M1 |
+| X4 | B4 LM-Polygraph entropy / CCP | `detection/baselines/uncertainty.py` | M1 |
 | X5 | B5 translate-test via IndicTrans2 | `detection/baselines/b5_translate_test.py` | M1 |
 | X6 | C2 typed verifiers (numeric, temporal, entity/location) | `detection/typed/` | M1 |
 | X7 | C3 Indic-tuned aligner | `detection/align.py` + `scripts/train_aligner.py` | M1 |
@@ -338,7 +338,7 @@ Proposed; becomes D-028 once Yousuf approves it:
 |---|---|---|---|---|
 | T57 | B2: `KRLabsOrg/lettucedect-v2-mmbert-base` zero-shot (Apache-2.0); token spans mapped to original offsets — **done 2026-12-04 (D-035)** | S | T44 | done |
 | T58 | B3: LLM-as-judge with an open model on the T4 (no paid API); prompt fixed before evaluation. **Code done 15 Dec (D-048):** `google/gemma-3-12b-it` 4-bit (different family from every generator), verdict + copied spans, P(YES) as the score; `run_val_eval.py --b3 b3_judge`. Next: the first Kaggle run (speed, no degenerate outputs) | K | T44, Q14 | 10 Jan |
-| T59 | B4: LM-Polygraph token entropy and CCP from the generator's logits (needs the generator in HF transformers, not Ollama: D-031 on the Q4-vs-bf16 difference) | Y | T44 | 15 Jan |
+| T59 | B4: LM-Polygraph token entropy and CCP from the generator's logits (needs the generator in HF transformers, not Ollama: D-031 on the Q4-vs-float16 difference). **Code done 15 Dec (D-031):** both estimators re-implemented from LM-Polygraph, the M0 generator's HF weights teacher-forced, CCP with the detector's multilingual NLI, thresholds tuned under CV; `run_val_eval.py --b4 b4_uncertainty`. Next: the first GPU run | Y | T44 | 15 Jan |
 | T60 | B5: translate-test with IndicTrans2 (indic→en, needs HF access), an English detector, and span projection back to the source offsets — **done 2026-12-09 (D-036 outcome; run `20261209-114725-m1-val-232a056d`)** | S | IndicTrans2 access | done |
 
 ### Phase D — data and aligner (to 31 Jan)
