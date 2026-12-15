@@ -184,6 +184,13 @@ class App:
         return self.saved_state(max(0, min(len(self.items) - 1, state["idx"] + step)))
 
 
+def startup_line(app: App) -> str:
+    """What the console says on start; saves made on a changed answer are not counted."""
+    stale = sum(app.stale(i) for i in range(len(app.items)))
+    line = f"{len(app.items)} items, {len(app.done())} already saved -> {app.store.path}"
+    return line + (f"; {stale} to label again (answer changed)" if stale else "")
+
+
 def build(app: App):
     import gradio as gr
 
@@ -322,8 +329,9 @@ def main(argv: list[str] | None = None) -> None:
     core.check_annotator(args.annotator)
     items, _ = core.load_items(args.items)
     store = core.Store(args.out / f"{args.items.stem}.{args.annotator}.jsonl")
-    print(f"{len(items)} items, {len(store.done())} already saved -> {store.path}")
-    build(App(items, store, args.annotator)).launch(server_name="127.0.0.1", server_port=args.port)
+    app = App(items, store, args.annotator)
+    print(startup_line(app))
+    build(app).launch(server_name="127.0.0.1", server_port=args.port)
 
 
 if __name__ == "__main__":

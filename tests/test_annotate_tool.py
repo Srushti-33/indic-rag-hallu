@@ -412,6 +412,8 @@ def test_a_save_made_on_a_different_answer_is_not_restored(tmp_path):
     assert core.first_open(changed.items, changed.done()) == 0
     assert (tmp_path / "a1.jsonl").read_text(encoding="utf-8") == before  # history kept
     assert make_app(tmp_path).saved(0) is not None  # the unchanged answer still resumes
+    assert "0 already saved" in tool.startup_line(changed)
+    assert "1 to label again" in tool.startup_line(changed)
 
 
 def test_gradio_passes_the_selection_to_the_select_handler(tmp_path):
