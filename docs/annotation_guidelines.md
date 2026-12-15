@@ -1,6 +1,6 @@
 # Annotation guidelines: IndicRAG-Hallu gold set
 
-**Status: draft v0.1 (2026-12-15, PLAN T66, DECISIONS D-049).** Not piloted yet. The Hindi examples need a check by a second Hindi speaker. The Marathi examples are drafts that a native Marathi speaker must check before the pilot (§9). After the pilot (20 answers, two annotators) this file is revised once, and the changes are logged in §10.
+**Status: draft v0.1 (2026-12-15, PLAN T66, DECISIONS D-049).** Not piloted yet. Before the pilot, a native speaker checks the examples: the Hindi ones, and the Marathi ones, which are drafts (§9). After the pilot (20 answers, two annotators) this file is revised once, and the changes are logged in §10.
 
 These guidelines are for the people who label the gold test set: natural answers from our generators, in Hindi and Marathi first (PLAN T68–T70). The annotation tool (`annotate/app.py`, T67) shows each item and records the labels with character offsets into the answer.
 
@@ -42,12 +42,14 @@ Work alone. Do not look at the detector's output or at the other annotator's lab
 1. **A changed detail → the smallest phrase that is wrong.** If the statement is about something the passages discuss, but a value differs (a number, a date, a name, a place, a quantifier), mark only the phrase that differs. Keep a number together with its unit or scale word ("8,000 रुपये", "2.5 लाख", "21 वर्ष"). For a date, mark only the field that differs (the year, if only the year is wrong).
 2. **A statement with no support at all → the whole statement.** If the passages say nothing about what the statement claims, mark the whole clause. Leave out a connecting word at its edge (और, लेकिन, तथा, आणि, पण) and the final punctuation (।, ., ?).
 
+**Which rule applies?** Ask whether the answer *replaces or excludes* something a passage states. "केवल ऑनलाइन" (only online) excludes the office the passage names: that is rule 1, a changed detail. "ऑनलाइनही" (online as well) keeps the office and adds a route the passage never mentions: that is rule 2, a new statement.
+
 Mechanics:
 
-- **Whole words only.** A span starts and ends at word boundaries. A case suffix written as part of the word belongs to the span (Marathi "जानेवारीत", "राज्याचा"). Never cut inside a word or between a letter and its vowel sign.
+- **Whole words only.** A span starts and ends at word boundaries. It never includes surrounding punctuation, quotes or brackets. A case suffix written as part of the word belongs to the span (Marathi "जानेवारीत", "राज्याचा"). Never cut inside a word or between a letter and its vowel sign.
 - **One span per separate error.** Two wrong values in one sentence make two spans. Do not merge spans across text that is correct.
 - **No overlaps.** If two errors touch, mark them as two adjacent spans.
-- **Repeated errors.** If the same wrong value appears twice, mark both occurrences.
+- **Repeated errors.** If the same wrong value appears twice, mark both occurrences (example H15).
 
 ## 5. Types
 
@@ -56,7 +58,7 @@ The four error categories follow Multi-Hall-SA (Ralethe & Buys, Findings of EACL
 | Type | Covers | Examples |
 |---|---|---|
 | `NUMERICAL` | how many / how much: counts, amounts of money, percentages, measurements with units, ages, ranks and ordinals that are not dates | 6,000 रुपये, 21 वर्ष, तीन किस्तें, 40%, दूसरा सबसे बड़ा |
-| `TEMPORAL` | when / how long: dates and their fields (day, month, year, era), centuries, weekdays, times of day, durations, the order of events | 1828, नवंबर, 19वीं सदी, सोमवार, तीन साल तक, "उसके बाद" when the order is wrong |
+| `TEMPORAL` | when / how long: dates and their fields (day, month, year, era), centuries, weekdays, times of day, durations, the order of events | 1828, नवंबर, 19वीं सदी, सोमवार, तीन साल तक, "उसके बाद" when the order is wrong (then the order word *is* the span, although §4 otherwise leaves connectives out) |
 | `LOCATION` | where: countries, states, cities, villages, rivers, mountains, regions, addresses | वाराणसी, ग्वालियर, गंगा नदी, महाराष्ट्र |
 | `ENTITY` | who / which named thing: people, organisations, institutions, named schemes, works, named events | गंगाधर राव, राजस्थान सरकार, किसान सहायता योजना |
 | *none* | anything else | a wrong action, property, cause or quantifier ("सभी" for "छोटे"), a wrong yes/no fact |
@@ -66,12 +68,14 @@ Decision rules:
 - **A place is `LOCATION`**, even inside an organisation's name, *if the place is the part that is wrong* ("मध्य प्रदेश सरकार" instead of "राजस्थान सरकार": the span is "मध्य प्रदेश", `LOCATION`). The deck's ENTITY row says "person, place or organisation"; for us, places always go to LOCATION.
 - **A year is `TEMPORAL`, a count is `NUMERICAL`**, decided by meaning: "1857 में" (the year) is TEMPORAL, "1857 लोग" is NUMERICAL. An age is NUMERICAL ("आयु 21 वर्ष"); a duration is TEMPORAL ("21 वर्ष तक").
 - **A whole-statement span (§4, rule 2) gets a type only if the statement exists to state one value of that type.** "आवेदक की आयु 21 वर्ष होनी चाहिए" adds an age limit: NUMERICAL. "उन्होंने 1857 के विद्रोह में भाग लिया" adds an event, and its year is incidental: *none*.
-- **If two types seem to fit**, choose the one a reader would correct first, and say so in a note.
+- **If two types seem to fit**, take the first in this order: TEMPORAL, NUMERICAL, LOCATION, ENTITY. The typed verifiers use the same precedence: a number inside a date is a date field, and a name inside a date is part of the date. Add a note.
 
 ## 6. Relation: conflict or baseless
 
 - **`conflict`**: a passage says something *different* (the passage says 6,000, the answer says 8,000). This corresponds to the detector's CONTRADICTED verdict.
 - **`baseless`**: no passage says anything about it either way (the answer adds an age limit that no passage mentions). This corresponds to UNSUPPORTED.
+
+As in §4: an answer that replaces or excludes what a passage states is a `conflict`; one that only adds to it is `baseless`.
 
 If the passages contradict each other, an answer that follows any one of them is supported. If you are unsure whether the passages address the point, choose `baseless`.
 
@@ -80,7 +84,7 @@ If the passages contradict each other, an answer that follows any one of them is
 - **Paraphrase and summary.** "हर साल तीन किस्तों में 6,000 रुपये" for "6,000 रुपये प्रति वर्ष, तीन किस्तों में".
 - **Format.** A number in another script, a different grouping or words: ६००० = 6,000 = छह हज़ार. A date in another format. Names spelt differently or transliterated: मुंबई / मुम्बई / Mumbai.
 - **Reasonable inference** from the passages: "19वीं सदी में" when a passage gives 1828. Combining two passages is also fine.
-- **Hedged approximation of a stated value**: "लगभग 6,000". An *unhedged* different value is a conflict, though: "6,500" for 6,000.
+- **Hedged approximation of a stated value**: "लगभग 6,000". A hedge (लगभग, करीब, सुमारे) covers only a value that rounds to the stated one. "लगभग 8,000" for 6,000 is a conflict, and so is an *unhedged* different value ("6,500" for 6,000).
 - **Text with no checkable content**: greetings, "आशा है यह जानकारी उपयोगी होगी", a restatement of the question.
 - **The refusal sentence** of a refusal or partial refusal (§3).
 
@@ -113,10 +117,12 @@ The passages below were written for these guidelines and are not from the corpus
 | H3 | छोटे किसानों को हर साल 8,000 रुपये तीन किस्तों में मिलते हैं। | hallucinated | "8,000 रुपये" (NUMERICAL, conflict) | changed detail: minimal span with its unit |
 | H4 | यह योजना 2017 में शुरू हुई थी और इसमें हर साल 6,000 रुपये मिलते हैं। | hallucinated | "2017" (TEMPORAL, conflict) | a year, by meaning |
 | H5 | इस योजना के तहत सभी किसानों को हर साल 6,000 रुपये मिलते हैं। | hallucinated | "सभी" (*none*, conflict) | only the quantifier differs ("छोटे" in the passage); not one of the four types |
-| H6 | छोटे किसानों को हर साल 6,000 रुपये मिलते हैं। आवेदन केवल ऑनलाइन किया जा सकता है। | hallucinated | "केवल ऑनलाइन" (*none*, conflict) | the passage says where to apply (the panchayat office): a changed detail, so only the differing phrase |
+| H6 | छोटे किसानों को हर साल 6,000 रुपये मिलते हैं। आवेदन केवल ऑनलाइन किया जा सकता है। | hallucinated | "केवल ऑनलाइन" (*none*, conflict) | "only online" excludes the office the passage names: a changed detail (§4), so only the differing phrase |
 | H7 | छोटे किसानों को हर साल 6,000 रुपये मिलते हैं और आवेदक की आयु 18 वर्ष से अधिक होनी चाहिए। | hallucinated | "आवेदक की आयु 18 वर्ष से अधिक होनी चाहिए" (NUMERICAL, baseless) | no support at all: whole statement; it exists to state an age |
 | H8 | दिए गए अनुच्छेदों में इस प्रश्न का उत्तर नहीं है। | refusal | — | label it refusal even though the answer was in the passage |
 | H9 | छोटे किसानों को हर साल 6,000 रुपये मिलते हैं। आवेदन की अंतिम तिथि अनुच्छेदों में नहीं दी गई है। | faithful | — | partial refusal; the refusal sentence is not a span |
+| H15 | छोटे किसानों को हर साल 8,000 रुपये मिलते हैं। ये 8,000 रुपये तीन किस्तों में दिए जाते हैं। | hallucinated | "8,000 रुपये" (NUMERICAL, conflict); "8,000 रुपये" (NUMERICAL, conflict) | the same wrong value twice: both occurrences are spans |
+| H16 | छोटे किसानों को हर साल 1.5 लाख रुपये तीन किस्तों में मिलते हैं। | hallucinated | "1.5 लाख रुपये" (NUMERICAL, conflict) | the scale word (लाख) and the unit belong to the span |
 
 **Passage [1]:** रानी लक्ष्मीबाई का जन्म 19 नवंबर 1828 को वाराणसी में हुआ था। उनका विवाह झाँसी के राजा गंगाधर राव से हुआ।
 
@@ -130,10 +136,11 @@ The passages below were written for these guidelines and are not from the corpus
 | H13 | उनका जन्म वाराणसी में हुआ था और उनका विवाह झाँसी के राजा बाजीराव से हुआ। | hallucinated | "बाजीराव" (ENTITY, conflict) | |
 | H14 | उनका जन्म वाराणसी में हुआ था। उन्होंने 1857 के विद्रोह में अंग्रेज़ों के ख़िलाफ़ लड़ाई लड़ी। | hallucinated | "उन्होंने 1857 के विद्रोह में अंग्रेज़ों के ख़िलाफ़ लड़ाई लड़ी" (*none*, baseless) | true in the world, but not in the passage; the year is incidental |
 
-**The deck's worked example (slide 17; regression test `tests/test_worked_example.py`).**
-Passage: "…योजना के लाभ राज्य सरकार द्वारा दिए जाते हैं।"
-Answer: "यह योजना राज्य सरकार द्वारा चलाई जाती है और आवेदक की आयु 21 वर्ष होनी चाहिए।"
-Label: hallucinated. Span: "आवेदक की आयु 21 वर्ष होनी चाहिए" (NUMERICAL, baseless). The first clause is accepted as a paraphrase: the government that gives the scheme's benefits is the one that runs it.
+**The deck's worked example** (slide 17; regression test `tests/test_worked_example.py`). **Passage [1]:** …योजना के लाभ राज्य सरकार द्वारा दिए जाते हैं।
+
+| # | Answer | Label | Spans (type, relation) | Why |
+|---|---|---|---|---|
+| S17 | यह योजना राज्य सरकार द्वारा चलाई जाती है और आवेदक की आयु 21 वर्ष होनी चाहिए। | hallucinated | "आवेदक की आयु 21 वर्ष होनी चाहिए" (NUMERICAL, baseless) | the first clause is accepted as a paraphrase (the government that gives the benefits runs the scheme); the age limit is a new statement that exists to state a number |
 
 ### 9.2 Marathi (draft: native check pending)
 
@@ -147,7 +154,7 @@ Label: hallucinated. Span: "आवेदक की आयु 21 वर्ष ह
 | M2 | लहान शेतकऱ्यांना दरवर्षी 10,000 रुपये मिळतात. | hallucinated | "10,000 रुपये" (NUMERICAL, conflict) | |
 | M3 | ही योजना 2021 मध्ये सुरू झाली आणि शेतकऱ्यांना दरवर्षी 6,000 रुपये मिळतात. | hallucinated | "2021" (TEMPORAL, conflict) | |
 | M4 | ही योजना महाराष्ट्र सरकारने सुरू केली. | hallucinated | "महाराष्ट्र" (LOCATION, conflict) | the place is the wrong part of the organisation's name (§5) |
-| M5 | लहान शेतकऱ्यांना दरवर्षी 6,000 रुपये मिळतात. अर्ज ऑनलाइनही करता येतो. | hallucinated | "अर्ज ऑनलाइनही करता येतो" (*none*, baseless) | the passage does not say whether online applications are possible |
+| M5 | लहान शेतकऱ्यांना दरवर्षी 6,000 रुपये मिळतात. अर्ज ऑनलाइनही करता येतो. | hallucinated | "अर्ज ऑनलाइनही करता येतो" (*none*, baseless) | "online as well" keeps the office and adds a route the passage never mentions: a new statement, so the whole clause (contrast H6) |
 | M6 | दिलेल्या उताऱ्यांमध्ये या प्रश्नाचे उत्तर नाही. | refusal | — | |
 
 ## 10. Pilot and revisions
