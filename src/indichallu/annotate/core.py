@@ -40,6 +40,7 @@ RELATIONS = ("conflict", "baseless")
 ANNOTATOR_PATTERN = r"^[A-Za-z0-9_-]{1,32}$"
 _JOINERS = {"\u200c", "\u200d"}  # ZWNJ, ZWJ: inside a word in Indic scripts
 _NUMBER_INNER = {",", "."}  # "8,000", "1.5": inside a number when digits are on both sides
+_WORD_INNER = {"'", "\u2019"}  # "don't": inside a word when letters are on both sides
 
 
 def guidelines_version(path: Path = GUIDELINES) -> str:
@@ -147,42 +148,51 @@ def from_browser(answer: str, start: int, end: int, selected: str) -> tuple[int,
     s, e = _utf16_to_index(view, start), _utf16_to_index(view, end)
     if view[s:e] != selected:
         raise ValueError("the selection does not match the answer; reload the item")
+    return _to_answer(answer, origin, s, e)
+
+
+def _to_answer(answer: str, origin: list[int], s: int, e: int) -> tuple[int, int]:
+    """Offsets in the original answer of the browser-view range ``[s, e)``."""
     last = origin[e - 1]
-    # a selected line break that was CRLF in the answer covers both characters
-    span_end = last + (2 if answer[last : last + 2] == "\r\n" else 1)
-    return origin[s], span_end
+    # a line break that was CRLF in the answer covers both characters
+    return origin[s], last + (2 if answer[last : last + 2] == "\r\n" else 1)
 
 
 def find_text(answer: str, text: str, occurrence: int = 1) -> tuple[int, int]:
     """Offsets of the ``occurrence``-th (1-based) match of ``text``: the keyboard way to
-    mark a span when a mouse selection is awkward."""
+    mark a span when a mouse selection is awkward. Line breaks match as the annotator
+    sees them (``\\n``), also where the answer has CRLF."""
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
     if not text:
         raise ValueError("type the text to find")
-    starts, i = [], answer.find(text)
+    view, origin = _browser_view(answer)
+    starts, i = [], view.find(text)
     while i != -1:
         starts.append(i)
-        i = answer.find(text, i + 1)
+        i = view.find(text, i + 1)
     if not starts:
         raise ValueError("that text is not in the answer")
     if not 1 <= occurrence <= len(starts):
         raise ValueError(
             f"the text occurs {len(starts)} time(s); occurrence must be 1-{len(starts)}"
         )
-    return starts[occurrence - 1], starts[occurrence - 1] + len(text)
+    s = starts[occurrence - 1]
+    return _to_answer(answer, origin, s, s + len(text))
 
 
 def _in_word(text: str, i: int) -> bool:
-    """Is ``text[i]`` part of a word (letter, digit, combining mark, ZWJ/ZWNJ, or a
-    separator between two digits)?"""
+    """Is ``text[i]`` part of a word (letter, digit, combining mark, ZWJ/ZWNJ, a
+    separator between two digits, or an apostrophe between two letters)? Anything else,
+    ``_`` included, is trimmed from a span's edges."""
     ch = text[i]
     if ch.isalnum() or unicodedata.category(ch).startswith("M") or ch in _JOINERS:
         return True
-    return (
-        ch in _NUMBER_INNER
-        and 0 < i < len(text) - 1
-        and text[i - 1].isdigit()
-        and text[i + 1].isdigit()
-    )
+    if not 0 < i < len(text) - 1:
+        return False
+    before, after = text[i - 1], text[i + 1]
+    if ch in _NUMBER_INNER:
+        return before.isdigit() and after.isdigit()
+    return ch in _WORD_INNER and before.isalpha() and after.isalpha()
 
 
 def snap(answer: str, start: int, end: int) -> tuple[int, int]:
@@ -266,8 +276,9 @@ def make_annotation(
                 response=ResponseLabel(response),
                 spans=[GoldSpan(**s) for s in sorted(spans, key=lambda s: s["start"])],
             )
-        elif spans and not flagged:
-            raise ValueError("choose a response label")
+        elif spans:
+            # never drop marked spans silently, also not on a flag-only save
+            raise ValueError("choose a response label, or remove the spans before flagging")
         ann = Annotation(
             item_id=item.id,
             annotator=annotator,
@@ -320,14 +331,38 @@ class Store:
     def __init__(self, path: str | Path):
         self.path = Path(path)
         self.latest: dict[str, Annotation] = {}
-        if self.path.exists():
-            for n, line in enumerate(self.path.read_text(encoding="utf-8").splitlines(), 1):
-                if line.strip():
-                    try:
-                        ann = Annotation.model_validate_json(line)
-                    except ValidationError as err:
-                        raise ValueError(f"{self.path}:{n}: {err}") from None
-                    self.latest[ann.item_id] = ann
+        if not self.path.exists():
+            return
+        text = self.path.read_text(encoding="utf-8")
+        if text and not text.endswith("\n"):
+            text = self._repair_tail(text)
+        for n, line in enumerate(text.splitlines(), 1):
+            if line.strip():
+                try:
+                    ann = Annotation.model_validate_json(line)
+                except ValidationError as err:
+                    raise ValueError(f"{self.path}:{n}: {err}") from None
+                self.latest[ann.item_id] = ann
+
+    def _repair_tail(self, text: str) -> str:
+        """A last line without its newline was cut off by a crash mid-save, or is complete
+        but unterminated. A complete one gets its newline; a cut one is moved to
+        ``<file>.torn`` (kept, never deleted) and the file is truncated to the earlier
+        saves, so one interrupted save cannot lock the annotator out. A bad line elsewhere
+        still raises."""
+        head, _, tail = text.rpartition("\n")
+        head = head + "\n" if head else ""
+        try:
+            Annotation.model_validate_json(tail)
+        except ValidationError:
+            torn = self.path.with_name(self.path.name + ".torn")
+            with torn.open("a", encoding="utf-8", newline="\n") as f:
+                f.write(tail + "\n")
+            self.path.write_text(head, encoding="utf-8", newline="\n")
+            print(f"warning: {self.path}: an interrupted last save was moved to {torn}")
+            return head
+        self.path.write_text(text + "\n", encoding="utf-8", newline="\n")
+        return text + "\n"
 
     def save(self, ann: Annotation) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)

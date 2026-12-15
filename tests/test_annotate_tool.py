@@ -127,6 +127,20 @@ def test_snap_keeps_zero_width_joiners_inside_a_word():
     assert answer[s:e] == "क्\u200dया"
 
 
+def test_apostrophes_join_letters_and_underscores_are_trimmed():
+    answer = "उसने कहा don't stop और _ID_ लिखा"
+    s, e = core.snap(answer, *at(answer, "don"))
+    assert answer[s:e] == "don't"
+    s, e = core.snap(answer, *at(answer, "_ID_"))
+    assert answer[s:e] == "ID"
+
+
+def test_find_text_matches_line_breaks_as_the_annotator_sees_them():
+    answer = "पहली पंक्ति 8,000।\r\nदूसरी पंक्ति।"
+    s, e = at(answer, "8,000।\nदूसरी")
+    assert answer[s:e] == "8,000।\r\nदूसरी"
+
+
 def test_a_selection_without_a_word_is_refused():
     with pytest.raises(ValueError, match="no word"):
         core.snap(H3, *at(H3, "।"))
@@ -166,6 +180,7 @@ def test_the_worked_example_s17_saves_as_the_guidelines_label_it():
         (None, [], False, "", "choose a response label"),
         (None, "one", False, "", "choose a response label"),
         (None, [], True, "  ", "needs a note"),
+        (None, "one", True, "cut off", "remove the spans"),  # spans are never dropped
     ],
 )
 def test_make_annotation_says_what_is_missing(response, spans, flagged, note, message):
@@ -214,7 +229,8 @@ def test_items_are_blind_to_labels_and_detector_output(tmp_path):
     assert records[rec.id].labels is not None  # kept for export only
     app = tool.App(items, core.Store(tmp_path / "out.jsonl"), "a1")
     shown = app.header(0) + app.question_md(0) + app.passages_md(0)
-    for leak in ("0.9", "is_gold", "UNSUPPORTED", "hallucinated", "NUMERICAL", '"m"'):
+    # the record id is not shown either: an id from an earlier step could hint at the source
+    for leak in ("0.9", "is_gold", "UNSUPPORTED", "hallucinated", "NUMERICAL", '"m"', rec.id):
         assert leak not in shown
 
 
@@ -245,6 +261,37 @@ def test_store_reports_the_line_of_a_corrupt_save(tmp_path):
     path.write_text('{"item_id": "x"}\n', encoding="utf-8")
     with pytest.raises(ValueError, match="a1.jsonl:1"):
         core.Store(path)
+
+
+def two_saves(tmp_path):
+    path = tmp_path / "a1.jsonl"
+    store = core.Store(path)
+    for rid in ("hi-000001", "hi-000002"):
+        it = core.blind_item(record(H3, rid))
+        store.save(core.make_annotation(it, "a1", "faithful", [], guidelines="0.1", now=NOW))
+    return path
+
+
+def test_a_save_cut_off_by_a_crash_is_set_aside_and_the_rest_kept(tmp_path, capsys):
+    path = two_saves(tmp_path)
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text[: len(text) - 20], encoding="utf-8")  # the last line is torn
+    store = core.Store(path)
+    assert store.done() == {"hi-000001"} and "interrupted" in capsys.readouterr().out
+    torn = path.with_name("a1.jsonl.torn").read_text(encoding="utf-8")
+    assert torn.startswith('{"item_id": "hi-000002"')
+    it = core.blind_item(record(H3, "hi-000002"))
+    store.save(core.make_annotation(it, "a1", "faithful", [], guidelines="0.1", now=NOW))
+    assert core.Store(path).done() == {"hi-000001", "hi-000002"}  # the file is clean again
+
+
+def test_a_complete_last_save_without_its_newline_is_kept(tmp_path):
+    path = two_saves(tmp_path)
+    path.write_text(path.read_text(encoding="utf-8").rstrip("\n"), encoding="utf-8")
+    store = core.Store(path)
+    assert store.done() == {"hi-000001", "hi-000002"}
+    assert path.read_text(encoding="utf-8").endswith("}\n")
+    assert not path.with_name("a1.jsonl.torn").exists()
 
 
 def test_labelled_records_carry_the_labels_and_drop_predictions(tmp_path):

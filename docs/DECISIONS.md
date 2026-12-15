@@ -727,8 +727,10 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
   - Mouse selections over Indic text are imprecise, and widening only ever adds the rest of a word that was partly selected. The annotator sees the snapped span before adding it.
   - A test checks that snapping leaves every span in the guidelines' worked examples unchanged.
 - **Explicit choices.** Each span needs a type, or "none (other)", and a relation. Neither has a default, so a skipped choice cannot be mistaken for a decision. Overlapping spans are refused. A save must satisfy the schema's label rules: `hallucinated` needs at least one span, and `faithful` or `refusal` has none. A flagged item (§8) needs a note and may be saved without labels.
-- **Blind.** An item shows the question, the passages in rank order as [1]–[k], and the answer. The tool never shows claims, scores, the gold-passage flag, the generator or existing labels.
+- **Blind.** An item shows the question, the passages in rank order as [1]–[k], and the answer. The tool never shows claims, scores, the gold-passage flag, the generator or existing labels. Nor does it show the record id: items are numbered by their position in the file, because an id made by an earlier step could hint at how the answer was produced (for example a C4 condition).
 - **Storage.** One append-only JSONL per annotator and item file, `data/annotations/<items>.<annotator>.jsonl` (gitignored; private until the release). Each save is written and flushed to disk; the last save per item counts, and the earlier ones stay for adjudication.
+  - A crash mid-save can leave the last line cut off. On the next start that line is moved to `<file>.torn` and the earlier saves load, so one interrupted save cannot lock an annotator out. A bad line anywhere else still stops the tool.
+  - Marked spans are never dropped. A flag-only save with spans still marked is refused until the spans are removed or a label is chosen.
   - The annotator is a pseudonym (`a1`); the tool refuses anything that could be a path.
   - On start, and on a page reload, the tool resumes at the first unsaved item.
   - `labelled_records` turns saves into schema records with gold labels and no predictions, for agreement and the gold set (T70).

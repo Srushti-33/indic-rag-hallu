@@ -8,6 +8,10 @@ span in the answer (or find it by text), choose its type and relation, add it; c
 response label and save. Saves go to ``<out>/<items stem>.<annotator>.jsonl``, append-only;
 restarting resumes at the first unsaved item. All logic is in ``annotate/core.py``.
 
+Use one browser tab at a time: tabs share the saves, but each keeps its own view. Items
+are shown by their position in the file, not their record id, since an id made by an
+earlier step could hint at how the answer was produced (guidelines §2).
+
 The saved files are private until the release (gold test set, annotator data): keep them
 under ``data/`` (gitignored) or the team's private storage, never in the public repo.
 """
@@ -98,7 +102,7 @@ class App:
         done = self.store.done()
         mark = "saved" if it.id in done else "not saved yet"
         return (
-            f"**Item {idx + 1} of {len(self.items)}** · `{it.id}` · {mark} · "
+            f"**Item {idx + 1} of {len(self.items)}** · {mark} · "
             f"{len(done)} saved · annotator `{self.annotator}` · guidelines v{self.guidelines}"
         )
 
@@ -180,6 +184,8 @@ def build(app: App):
 
     def guarded(fn):
         def run(*args):
+            if args and args[0] is None:  # state is set at page load
+                raise gr.Error("the page is still loading; try again")
             try:
                 return fn(*args)
             except ValueError as err:
@@ -243,8 +249,8 @@ def build(app: App):
             return st, render_answer(it.answer, st["spans"]), render_spans(it.answer, st["spans"])
 
         def on_save(st, r, f, n):
-            saved = app.item(st["idx"]).id
-            return show(app.save(st, r, f, n), f"Saved `{saved}`.")
+            saved = st["idx"] + 1  # the position, never the record id
+            return show(app.save(st, r, f, n), f"Saved item {saved}.")
 
         def resume():
             return show(app.saved_state(core.first_open(app.items, app.store.done())))
@@ -268,8 +274,10 @@ def build(app: App):
             api_name="remove_span",
         )
         save_btn.click(guarded(on_save), [state, response, flagged, note], page, api_name="save")
-        prev_btn.click(lambda st: show(app.move(st, -1)), [state], page, api_name="previous")
-        next_btn.click(lambda st: show(app.move(st, 1)), [state], page, api_name="next")
+        prev_btn.click(
+            guarded(lambda st: show(app.move(st, -1))), [state], page, api_name="previous"
+        )
+        next_btn.click(guarded(lambda st: show(app.move(st, 1))), [state], page, api_name="next")
     return ui
 
 
