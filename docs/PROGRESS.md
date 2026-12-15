@@ -9,6 +9,15 @@ Dated log of what was done, what broke, and what's next. Newest first.
 **Done**
 - **T58 baseline B3, code (D-048).** An open LLM judge: `google/gemma-3-12b-it` (approved 15 Dec; a different family from all three generators), 4-bit NF4 with float32 activations through a new `HFTransformersBackend` (also for the T56 generators) and a `gpu` extra (bitsandbytes, accelerate) that only the notebook installs. The prompt is fixed before any evaluation: the reply starts with `VERDICT:`, so P(YES) at the first token is the AUROC score; copied spans are located in the original answer, and a YES with no located span covers the whole answer. `run_val_eval.py --b3 b3_judge` runs it zero-shot and writes every reply to the run folder. Testing caught that YAML reads bare YES/NO as booleans.
 
+- **T66 annotation guidelines, draft v0.1 (D-049).** `docs/annotation_guidelines.md` covers:
+  - the contract (only the shown passages count) and the response labels, including refusals by D-029;
+  - span rules: the minimal wrong phrase for a changed detail, the whole clause for an unsupported statement, word boundaries;
+  - the four types by meaning (places always LOCATION; errors outside the four types untyped) and conflict/baseless relations;
+  - what is not a hallucination (a hedge is checked by rounding the passage's value to the hedged value's precision), when to flag;
+  - 17 Hindi and 6 Marathi worked examples plus slide 17 as row S17; H17 covers an answer that asserts the question's presupposition (the M0 spot-check case).
+
+  `tests/test_annotation_guidelines.py` checks every example's spans and labels; review of PR #88 made it reject malformed span cells and unparsable example rows, fix the set of example IDs and count repeated spans. Review also added a rule for which span rule applies (replace/exclude vs add) and a fixed type precedence that matches the verifiers. CodeRabbit found that the numeric verifier and the injected data mark a number without its unit, so gold spans now do the same ("8,000", not "8,000 रुपये"). Still needed before the pilot: a native speaker's check of the examples (the Marathi ones are drafts) and the type definitions against the Multi-Hall-SA paper. The Stage II deck must update slide 18's ENTITY wording.
+
 **Next**
 - Kaggle: the T61 marker pilot (already in the notebook), then a first B3 run on Hindi val to measure speed and check the outputs.
 
