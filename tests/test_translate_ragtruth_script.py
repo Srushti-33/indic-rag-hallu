@@ -104,8 +104,21 @@ def test_choose_style_prefers_survival_then_order():
     assert trt.choose_style({"a": 0.5, "b": 0.9, "c": 0.9}, ["a", "b", "c"]) == "b"
 
 
-def test_run_refuses_without_a_style(env):
+def test_run_refuses_without_a_style(env, monkeypatch):
+    cfg = trt.load_config()
+    cfg["style"] = None
+    monkeypatch.setattr(trt, "load_config", lambda: cfg)
     assert trt.main(["run", "--langs", "hi"]) == 2
+
+
+def test_the_full_run_settings_follow_the_pilot():
+    """D-047: the style chosen by the pilot's rule and the cap the maintainer fixed."""
+    cfg = trt.load_config()
+    pilot = json.loads((ROOT / "results" / "m1" / "ragtruth_marker_pilot.json").read_text("utf-8"))
+    assert len(pilot["per_language"]) == 9 and pilot["dirty"] is False
+    assert cfg["style"] == pilot["chosen_style"] == "square"
+    assert cfg["style"] == trt.choose_style(pilot["pooled_survival"], list(cfg["markers"]))
+    assert cfg["max_responses"] == 500
 
 
 def test_run_writes_records_and_counts(env, monkeypatch):
@@ -143,7 +156,7 @@ def test_run_keeps_settings_per_language(env, monkeypatch):
     assert not {"style", "max_responses", "translator"} & set(s)
     assert s["per_language"]["mr"] == {"style": "curly"}
     hi = s["per_language"]["hi"]
-    assert hi["style"] == "square" and hi["max_responses"] is None
+    assert hi["style"] == "square" and hi["max_responses"] == cfg["max_responses"]
     assert hi["translator"]["revision"] == cfg["translator"]["revision"]
     one_of_two = {"responses": 2, "hallucinated": 1, "share": 0.5}
     assert hi["prevalence"] == {
