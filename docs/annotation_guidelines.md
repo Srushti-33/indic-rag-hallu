@@ -84,7 +84,7 @@ If the passages contradict each other, an answer that follows any one of them is
 - **Paraphrase and summary.** "हर साल तीन किस्तों में 6,000 रुपये" for "6,000 रुपये प्रति वर्ष, तीन किस्तों में".
 - **Format.** A number in another script, a different grouping or words: ६००० = 6,000 = छह हज़ार. A date in another format. Names spelt differently or transliterated: मुंबई / मुम्बई / Mumbai.
 - **Reasonable inference** from the passages: "19वीं सदी में" when a passage gives 1828. Combining two passages is also fine.
-- **Hedged approximation of a stated value**: "लगभग 6,000". A hedge (लगभग, करीब, सुमारे) covers only a value that rounds to the stated one. "लगभग 8,000" for 6,000 is a conflict, and so is an *unhedged* different value ("6,500" for 6,000).
+- **Hedged approximation of a stated value**: "लगभग 6,000". A hedge (लगभग, करीब, सुमारे) covers a value only if rounding the passage's value to the hedged value's precision (its last non-zero digit) gives the hedged value. For a passage value of 6,240: "लगभग 6,000" and "लगभग 6,200" are fine, "लगभग 6,300" is not. For 6,000: "लगभग 6,500" and "लगभग 8,000" are conflicts. An *unhedged* different value ("6,500" for 6,000) is always a conflict. If the passage gives no exact value to round, flag the answer (§8).
 - **Text with no checkable content**: greetings, "आशा है यह जानकारी उपयोगी होगी", a restatement of the question that asserts nothing new (§1).
 - **The refusal sentence** of a refusal or partial refusal (§3).
 

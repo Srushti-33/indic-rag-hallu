@@ -6,6 +6,7 @@ the response label must agree with the spans, and types and relations must be va
 
 import re
 from collections import Counter
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -59,11 +60,16 @@ def test_each_example_is_consistent(ex):
     assert SPAN_CELL.fullmatch(cell), f"malformed span cell: {cell!r}"
     spans = list(SPAN.finditer(cell))
     listed = Counter(s["text"] for s in spans)
+    ranges = []
     for text, n in listed.items():
         # Every occurrence of a wrong value is a span (§4), so list it as often as it occurs.
         assert answer.count(text) == n, f"{text!r}: listed {n}x, occurs {answer.count(text)}x"
         for m in re.finditer(re.escape(text), answer):
             assert m.start() == 0 or answer[m.start() - 1] in BEFORE  # starts a word
             assert m.end() == len(answer) or answer[m.end()] in AFTER
+            ranges.append((m.start(), m.end()))
+    ranges.sort()
+    for (_, prev_end), (start, _) in pairwise(ranges):
+        assert start >= prev_end, "spans must not overlap (§4)"
     for s in spans:
         assert s["type"] in TYPES and s["relation"] in {"conflict", "baseless"}
