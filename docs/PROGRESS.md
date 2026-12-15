@@ -7,6 +7,13 @@ Dated log of what was done, what broke, and what's next. Newest first.
 ## 2026-12-15
 
 **Done**
+- **T67 annotation tool (D-050).** `src/indichallu/annotate/app.py` (Gradio, local) on top of `annotate/core.py`.
+  - The tool shows the question, passages [1]–[k] and the answer, never the detector's output. Spans are marked with the mouse or found by text, and widened to whole words.
+  - Browser offsets (UTF-16, with every line break as `\n`) are mapped back to code points in the original answer and checked against the selected text. Each save stores the answer's hash.
+  - Saves are append-only JSONL under `data/annotations/` (now gitignored), one file per annotator pseudonym. The tool resumes at the first unsaved item.
+  - `labelled_records` turns saves into gold-labelled records for T70.
+  - Tests: 58, including one that checks every span in the guidelines' worked examples is a whole-word span by the tool's rule. The guidelines gained §11, a how-to for annotators.
+  - A local server run drove find → add → save → resume through the Gradio API. **Not yet checked in a browser:** selecting with the mouse needs a manual try before the pilot.
 - **T61 marker pilot on Kaggle (D-047 outcome).** Run `20261215-084112-t61-pilot-f1458e8b` (commit 6e0b4e8, clean, 2 h, all nine languages); summary `results/m1/ragtruth_marker_pilot.json`.
   - Square brackets survive IndicTrans2 in 86.4% of responses pooled (79% ta to 92% gu); curly braces and `<h>` tags in 2–3%. The config now has `style: square`, chosen by D-047's rule, and a test checks the config against the committed pilot summary.
   - Measured speed: 0.40–1.05 s per text by language. The maintainer chose a cap of 500 responses per split (an estimated ~22 GPU-hours for all nine languages).

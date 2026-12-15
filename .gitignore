@@ -34,6 +34,7 @@ htmlcov/
 data/raw/
 data/interim/
 data/processed/
+data/annotations/
 results/runs/
 
 # ---- Hugging Face, model and framework caches ----
