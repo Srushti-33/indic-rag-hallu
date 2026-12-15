@@ -592,11 +592,13 @@ def main(argv: list[str] | None = None) -> int:
                 torch.cuda.reset_peak_memory_stats()
             forcer = TeacherForcer(make_backend(gen_cfg), k=b4_cfg.get("alternatives", 10))
             b4_stats = B4Stats()
-            ours_claims = {r.id: r.claims for r in systems["ours"]}  # the same claims as ours
-            b4_records = answered(pilot)
+            # ours' records: the same claims, and the same answers set aside as refusals
+            # (the detector marks refusals on its own copies, not on the pilot; CodeRabbit)
+            b4_records = answered(systems["ours"])
+            grid = b4_cfg.get("threshold_grid", 19)
             scored, token_log = {}, []
             for i, r in enumerate(b4_records, start=1):
-                claims = ours_claims[r.id]
+                claims = r.claims
                 prompt = build_prompt(r.lang, r.question, r.retrieved[: gen_cfg.context_passages])
                 toks = forcer.tokens(prompt, r.answer)
                 spans = [(c.start, c.end) for c in claims]
@@ -630,24 +632,29 @@ def main(argv: list[str] | None = None) -> int:
                 "compute_dtype": gen_cfg.compute_dtype,
                 "quantization": gen_cfg.quantization,
                 "alternatives": b4_cfg.get("alternatives", 10),
+                "threshold_grid": grid,
                 "nli": nli_record(det_cfg, nli),
                 "counts": {k: v for k, v in asdict(b4_stats).items() if k != "examples"},
+                # how much of CCP is a real comparison rather than the default of 1 (D-031)
+                "skipped_token_share": (
+                    round(b4_stats.skipped_tokens / b4_stats.tokens, 4) if b4_stats.tokens else None
+                ),
                 "gpu_max_memory_gb": b4_memory,
             }
             for score in B4_SCORES:
                 name = f"b4_{score}"
                 objective = protocol.threshold_objective
-                th, grid = b4_tune(b4_records, scored, score, objective)
+                th, table = b4_tune(b4_records, scored, score, objective, grid)
                 in_sample = [b4_decide(r, scored[r.id], score, th) for r in b4_records]
                 cv, folds = b4_cross_validated(
-                    b4_records, scored, score, objective, args.folds, fold_of
+                    b4_records, scored, score, objective, args.folds, fold_of, grid
                 )
                 write_jsonl(cv, run.path(f"{name}.val.cv.jsonl"))
                 write_jsonl(in_sample, run.path(f"{name}.val.in_sample.jsonl"))
                 results[name] = {
                     "in_sample": {"threshold": th, **untyped(metrics(in_sample))},
                     "cross_validated": {"k": args.folds, "folds": folds, **untyped(metrics(cv))},
-                    "val_grid_size": len(grid),
+                    "val_grid_size": len(table),
                     "scoring": scoring,
                 }
                 c = results[name]["cross_validated"]

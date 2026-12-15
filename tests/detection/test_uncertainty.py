@@ -85,16 +85,19 @@ def test_claim_scores_ccp_and_entropy_by_hand():
     assert stats.skipped_tokens == 1 and stats.tokens == 7 and stats.claims == 2
 
 
-def test_the_ccp_prefix_starts_at_the_claim():
+def test_the_ccp_texts_start_at_the_claims_first_token():
     nli = FakeNLI()
     claim_scores(ANSWER, [(4, 11)], TOKENS, nli.predict)
-    assert (" 8000", " 6000") in nli.calls[0]  # the token begins before the claim: no prefix
-    assert ("8000 है", "8000 था") in nli.calls[0]  # the next token: prefix from the claim start
+    # the first token " 8000" begins one character before the claim: every text starts
+    # there, so the original and the alternatives carry the same whole tokens
+    assert (" 8000", " 6000") in nli.calls[0]
+    assert (" 8000 है", " 8000 था") in nli.calls[0]
 
 
-def test_a_claim_without_tokens_is_an_error():
-    with pytest.raises(ValueError, match="covers no answer token"):
-        claim_scores(ANSWER, [(20, 25)], TOKENS, FakeNLI().predict)
+def test_a_claim_without_tokens_scores_zero_and_is_counted():
+    stats = B4Stats()
+    (s,) = claim_scores(ANSWER, [(20, 25)], TOKENS, FakeNLI().predict, stats)
+    assert s == {"max_token_entropy": 0.0, "ccp": 0.0} and stats.empty_claims == 1
 
 
 def record(rid, hallucinated, split="val"):
@@ -154,6 +157,8 @@ def test_tuning_separates_the_classes_and_refuses_test_records():
     assert [bool(d.claims) for d in decided] == [i % 2 == 0 for i in range(8)]
     with pytest.raises(ValueError, match="val split only"):
         tune_threshold([record("hi-t", True, split="test")], scored, "ccp", "macro_response_f1")
+    _, small = tune_threshold(records, scored, "ccp", "macro_response_f1", grid=3)
+    assert len(small) <= 3
     with pytest.raises(ValueError, match="unknown objective"):
         tune_threshold(records, scored, "ccp", "accuracy")
 
@@ -176,7 +181,13 @@ class FakeTokenizer:
         return {"input_ids": [5, 6], "offset_mapping": [(0, 1), (1, 2)]}
 
     def decode(self, ids):
+        assert ids[0] < len(self), "a padding row was decoded"
         return f"t{ids[0]}"
+
+    def __len__(self):
+        return self.size
+
+    size = 8
 
 
 class FakeLM:
@@ -216,6 +227,17 @@ def test_teacher_forcing_reads_the_distribution_before_each_answer_token():
     assert len(second.alternatives) == 3 and "t6" not in [a for a, _ in second.alternatives[1:]]
 
 
+def test_padding_rows_of_a_wider_output_layer_are_never_alternatives():
+    v = 8
+    peaked = [0.0] * v
+    peaked[7], peaked[6] = 20.0, 10.0  # id 7 is a padding row: the tokenizer has 7 tokens
+    backend = FakeBackend([peaked, [0.0] * v, [0.0] * v])
+    backend.tokenizer.size = 7
+    first, _ = TeacherForcer(backend, k=3).tokens("q", "ab")
+    assert [a for a, _ in first.alternatives] == ["t5", "t6", first.alternatives[2][0]]
+    assert first.alternatives[2][0] != "t7"
+
+
 def test_teacher_forcing_refuses_non_finite_logits():
     bad = [[float("nan")] * 4, [0.0] * 4]
     backend = FakeBackend(bad)
@@ -240,4 +262,4 @@ def test_b4_configs_point_at_the_m0_generator_weights():
     m0 = load_generator_config("m0")
     assert gen.backend == "hf_transformers" and gen.model == m0.hf_source
     assert gen.hf_revision == m0.hf_revision and gen.context_passages == m0.context_passages
-    assert cfg["alternatives"] == 10 and gen.quantization is None
+    assert cfg["alternatives"] == 10 and cfg["threshold_grid"] == 19 and gen.quantization is None

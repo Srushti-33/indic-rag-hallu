@@ -4,3 +4,4 @@
 b4:
   generator: m0_hf                   # configs/generation/m0_hf.yaml
   alternatives: 10                   # LM-Polygraph's n_alternatives default
+  threshold_grid: 19                 # thresholds tried: this many quantiles of the claim scores

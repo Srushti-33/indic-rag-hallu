@@ -11,7 +11,7 @@ Dated log of what was done, what broke, and what's next. Newest first.
   - LM-Polygraph's max token entropy and CCP, re-implemented from its source (MIT, commit `1b24f22`), because the package's ~35 dependencies do not fit the pinned environment.
   - The M0 generator's HF weights (`Qwen/Qwen3-4B-Instruct-2507`, same revision, float16) are teacher-forced on each answer, so the injected val pilot can be scored too.
   - CCP uses the detector's multilingual NLI instead of the English DeBERTa.
-  - Thresholds are tuned under the same grouped CV as ours; `run_val_eval.py --b4 b4_uncertainty`.
+  - Thresholds are tuned under the same grouped CV as ours. The notebook's next val command runs every system at once, `run_val_eval.py --lang hi --embedder bge-m3 --detection m1 --protocol m1 --b2 b2_lettuce --b3 b3_judge --b4 b4_uncertainty --b5 b5_translate --guard --require-clean`, because the run rewrites `results/m1/val_hi.json` and a baseline left out of the command would vanish from the tables (CodeRabbit on #89; the B3 command from #87 had the same gap).
   - Checked before any result: Qwen3 tokenises Hindi almost per character (45 characters → 40 tokens, 13 of them byte-level halves of a character). CCP's alternatives are therefore mostly single characters, which D-031 records as a limitation to report.
   - A local smoke test with a randomly initialised tiny Qwen3, the real tokenizer and chat template, and the real NLI model ran end to end (268 NLI pairs for one 45-character claim, 21 s on the laptop CPU).
 

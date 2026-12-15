@@ -7,8 +7,8 @@ installing the package, whose ~35 dependencies (spacy, fschat, flask, openai, ..
 the pinned environment:
 
 * **max token entropy** (``MaxTokenEntropyClaim``): the largest entropy of the generator's
-  next-token distribution over the claim's tokens. Divided by ``ln |V|`` so it is a
-  probability-like value in [0, 1] (the ranking, hence AUROC, is unchanged);
+  next-token distribution over the claim's tokens. Divided by the log of the number of
+  logits, its maximum, so it lies in [0, 1] (the ranking, hence AUROC, is unchanged);
 * **CCP** (``ClaimConditionedProbabilityClaim``, ``nli_context="fact_pref"``): for every
   claim token, the generator's top alternatives are put in its place after the claim prefix
   and compared with the original by NLI in both directions (``_combine_nli``); the token's
@@ -56,7 +56,7 @@ class TokenInfo:
 
     start: int  # character offsets into the answer
     end: int
-    entropy: float  # of the next-token distribution at this position, divided by ln |V|
+    entropy: float  # of the next-token distribution here, divided by ln(number of logits)
     # (text, log-probability): [0] is the answer's own token, then the most likely others
     alternatives: tuple[tuple[str, float], ...]
 
@@ -96,7 +96,9 @@ NLI_CLASSES = ("entail", "neutral", "contra")  # column order of NLIModel.predic
 
 def token_ccp_log(alternatives: Sequence[tuple[str, float]], classes: Sequence[str]) -> float:
     """log CCP of one token: ``classes[j]`` is the combined NLI class of alternative ``j``
-    against the original (``classes[0]`` is ignored: the original entails itself)."""
+    against the original. ``alternatives[0]`` must be the original token (as
+    :class:`TeacherForcer` builds them); it always counts as entailing, so ``classes[0]`` is
+    ignored."""
     entail = [alternatives[0][1]]
     contra = []
     for (_, logprob), cls in zip(alternatives[1:], classes[1:], strict=True):
@@ -116,6 +118,7 @@ class B4Stats:
     claims: int = 0
     tokens: int = 0
     skipped_tokens: int = 0  # not comparable: CCP 1 (D-031)
+    empty_claims: int = 0  # a claim no token overlaps: both scores 0, never flagged
     nli_pairs: int = 0
     examples: list[dict] = field(default_factory=list)
 
@@ -127,24 +130,34 @@ def claim_scores(
     nli_predict: Callable[[Sequence[tuple[str, str]]], np.ndarray],
     stats: B4Stats | None = None,
 ) -> list[dict[str, float]]:
-    """Both B4 scores for every claim ``(start, end)`` of ``answer``."""
+    """Both B4 scores for every claim ``(start, end)`` of ``answer``.
+
+    The texts NLI compares start at the claim's first token, which may begin before the
+    claim (a leading space): the original and every alternative then carry the same whole
+    tokens. A claim that no token overlaps cannot be scored; it gets 0 for both scores and
+    is counted in ``stats.empty_claims`` instead of stopping a run."""
     stats = stats if stats is not None else B4Stats()
-    plans = []  # per claim: [(token index, prefix, candidate texts)]
+    plans = []  # per claim: (token indices, [(token index, None | (original, texts))])
     pairs: list[tuple[str, str]] = []
     for start, end in claims:
         idx = claim_tokens(tokens, start, end)
         if not idx:
-            raise ValueError(f"claim {start}:{end} covers no answer token")
+            stats.empty_claims += 1
+            plans.append((idx, []))
+            continue
+        first = min(start, tokens[idx[0]].start)
         plan = []
         for i in idx:
             t = tokens[i]
             stats.tokens += 1
             own = answer[t.start : t.end]
+            # A byte-level piece of a character: its answer slice is the whole character
+            # (comparable), but the token itself decodes to U+FFFD; the second test skips it.
             if not comparable(own) or not comparable(t.alternatives[0][0]):
                 stats.skipped_tokens += 1
                 plan.append((i, None))
                 continue
-            prefix = answer[max(start, 0) : t.start]
+            prefix = answer[first : t.start]
             original = prefix + own
             texts = [prefix + alt for alt, _ in t.alternatives[1:]]
             plan.append((i, (original, texts)))
@@ -178,7 +191,7 @@ def claim_scores(
         stats.claims += 1
         out.append(
             {
-                "max_token_entropy": max(tokens[i].entropy for i in idx),
+                "max_token_entropy": max((tokens[i].entropy for i in idx), default=0.0),
                 "ccp": 1.0 - math.exp(log_ccp),
             }
         )
@@ -214,9 +227,13 @@ def candidate_thresholds(values: Sequence[float], n: int = 19) -> list[float]:
     return sorted({round(float(q), 6) for q in qs})
 
 
+def _z(v: float | None) -> float:
+    return v or 0.0  # undefined metrics rank lowest
+
+
 def _rank(row: dict, objective: str) -> tuple[float, ...]:
     """As :func:`detection.tune._rank`, with the higher (more conservative) threshold last."""
-    z = lambda v: v or 0.0  # noqa: E731
+    z = _z
     if objective == "span_f1":
         return (z(row["span_f1"]), z(row["response_f1"]), row["threshold"])
     return (
@@ -228,9 +245,14 @@ def _rank(row: dict, objective: str) -> tuple[float, ...]:
 
 
 def tune_threshold(
-    records: Sequence[Record], scored: dict[str, list[dict]], score: str, objective: str
+    records: Sequence[Record],
+    scored: dict[str, list[dict]],
+    score: str,
+    objective: str,
+    grid: int = 19,
 ) -> tuple[float, list[dict]]:
-    """The best threshold for ``score`` on val records, and every grid point."""
+    """The best threshold for ``score`` on val records among ``grid`` quantiles of their
+    claim scores, and every grid point."""
     if objective not in ("span_f1", "macro_response_f1"):
         raise ValueError(f"unknown objective {objective!r}")
     bad = sorted({r.split.value for r in records if r.split is not Split.VAL})
@@ -238,7 +260,7 @@ def tune_threshold(
         raise ValueError(f"thresholds are tuned on the val split only; got {bad}")
     values = [c[score] for r in records for c in scored[r.id]]
     table = []
-    for th in candidate_thresholds(values):
+    for th in candidate_thresholds(values, n=grid):
         decided = [decide(r, scored[r.id], score, th) for r in records]
         table.append(
             {
@@ -259,6 +281,7 @@ def cross_validated(
     objective: str,
     k: int,
     fold_of: Callable[[Record, int], int],
+    grid: int = 19,
 ) -> tuple[list[Record], list[dict]]:
     """Each fold decided with the threshold tuned on the other folds (D-032)."""
     out: list[Record] = []
@@ -270,7 +293,7 @@ def cross_validated(
             continue
         if not rest:
             raise ValueError(f"fold {f} holds every record; use more folds or more data")
-        th, _ = tune_threshold(rest, scored, score, objective)
+        th, _ = tune_threshold(rest, scored, score, objective, grid)
         out += [decide(r, scored[r.id], score, th) for r in held]
         folds.append({"fold": f, "n_held_out": len(held), "threshold": th})
     order = {r.id: i for i, r in enumerate(records)}
@@ -284,7 +307,8 @@ class TeacherForcer:
     tokenizer, model and chat template). The answer is tokenised on its own with offsets, so
     every token maps to answer characters; the chat prompt is tokenised as the backend does
     when it generates. ``k`` alternatives are kept per position, the answer's own token
-    first (LM-Polygraph's ``n_alternatives`` is 10).
+    first (LM-Polygraph's ``n_alternatives`` is 10). A model's output layer can be wider
+    than its tokenizer (padding rows); those ids are never offered as alternatives.
     """
 
     def __init__(self, backend, k: int = 10):
@@ -312,7 +336,9 @@ class TeacherForcer:
         entropy = -(logp.exp() * logp).sum(-1) / math.log(logp.shape[-1])
         own = torch.tensor(ids, device=logp.device)
         own_lp = logp.gather(1, own[:, None])[:, 0]
-        masked = logp.scatter(1, own[:, None], float("-inf"))
+        masked = logp.scatter(1, own[:, None], float("-inf"))  # the original is alts[0]
+        if masked.shape[-1] > len(tok):
+            masked[:, len(tok) :] = float("-inf")  # padding rows: no token to decode
         top_lp, top_ids = masked.topk(self.k - 1, dim=-1)
         out = []
         for i in range(n):
