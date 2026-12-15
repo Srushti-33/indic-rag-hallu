@@ -172,3 +172,20 @@ The same passage, with a question that assumes a fact the passage does not state
 | v0.1 | 2026-12-15 | First draft | PLAN T66 |
 
 The pilot (PLAN T66): two annotators label the same 20 natural answers alone with the tool. They compare labels, list every disagreement with its cause, and revise these guidelines once (v0.2) before the main annotation starts on 1 Feb. Agreement on the pilot is for revising the guidelines only. The reported agreement is computed on the main set's double-annotated 20% (T70).
+
+## 11. Using the tool
+
+Start it with your pseudonym (never your name) and the item file you were given:
+
+```
+python -m indichallu.annotate.app --items data/annotations/<file>.jsonl --annotator a1
+```
+
+Open the address it prints (http://127.0.0.1:7861). For each item:
+
+1. Read the question and the passages [1]–[k], then the answer.
+2. For each span (§4), select it in the answer with the mouse; the tool widens a partial word to the whole word and drops edge punctuation, and shows what it selected. Or type the text under "find the span by text" (with the occurrence number if it appears more than once).
+3. Choose its type (§5; "none (other)" for anything outside the four) and relation (§6), and press **Add span**. To undo one, enter its number and press **Remove span**.
+4. Choose the response label (§3), or tick **Flag** and write a note (§8). Press **Save and next unsaved**.
+
+Every save is kept in `data/annotations/` and you can stop at any time: the tool reopens at the first item you have not saved. Going back to an item and saving it again replaces your earlier labels. Do not share the file except with the adjudicator.
