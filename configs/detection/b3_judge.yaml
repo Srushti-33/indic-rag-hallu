@@ -1,0 +1,6 @@
+# Baseline B3 (CLAUDE.md §4.2, PLAN T58, DECISIONS D-048): an open LLM as judge, zero-shot,
+# with a prompt fixed before any evaluation. The verdict decides the response; nothing is
+# tuned on val. Used by `scripts/run_val_eval.py --b3 b3_judge`.
+b3:
+  generator: b3_gemma               # configs/generation/b3_gemma.yaml (model, revision, decoding)
+  prompt: b3_judge_prompt.txt       # configs/detection/, English instruction, content as-is

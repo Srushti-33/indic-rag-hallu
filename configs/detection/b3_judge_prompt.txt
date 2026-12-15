@@ -1,0 +1,13 @@
+You check whether an answer is supported by the passages it was written from. Judge the answer only against these passages, not against your own knowledge: a statement that may be true in the world but is not stated in the passages is NOT supported. An answer that says the passages do not contain the information is supported.
+
+Passages:
+{passages}
+
+Question: {question}
+
+Answer: {answer}
+
+Reply in exactly this format and nothing else:
+VERDICT: YES if any part of the answer is not supported by the passages or contradicts them; NO if every part of it is supported
+SPANS:
+one line for each unsupported part of the answer, copied character for character from the answer, without quotes or numbering; no lines if the verdict is NO

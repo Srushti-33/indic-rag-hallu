@@ -337,7 +337,7 @@ Proposed; becomes D-028 once Yousuf approves it:
 | # | Task | Owner | Dep | Target |
 |---|---|---|---|---|
 | T57 | B2: `KRLabsOrg/lettucedect-v2-mmbert-base` zero-shot (Apache-2.0); token spans mapped to original offsets — **done 2026-12-04 (D-035)** | S | T44 | done |
-| T58 | B3: LLM-as-judge with an open model on the T4 (no paid API); prompt fixed before evaluation | K | T44, Q14 | 10 Jan |
+| T58 | B3: LLM-as-judge with an open model on the T4 (no paid API); prompt fixed before evaluation. **Code done 15 Dec (D-048):** `google/gemma-3-12b-it` 4-bit (different family from every generator), verdict + copied spans, P(YES) as the score; `run_val_eval.py --b3 b3_judge`. Next: the first Kaggle run (speed, no degenerate outputs) | K | T44, Q14 | 10 Jan |
 | T59 | B4: LM-Polygraph token entropy and CCP from the generator's logits (needs the generator in HF transformers, not Ollama: D-031 on the Q4-vs-bf16 difference) | Y | T44 | 15 Jan |
 | T60 | B5: translate-test with IndicTrans2 (indic→en, needs HF access), an English detector, and span projection back to the source offsets — **done 2026-12-09 (D-036 outcome; run `20261209-114725-m1-val-232a056d`)** | S | IndicTrans2 access | done |
 

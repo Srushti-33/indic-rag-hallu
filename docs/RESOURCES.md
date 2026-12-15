@@ -61,7 +61,7 @@ Every model and dataset this project plans to use. **Checked against the Hugging
 | `IFM/Llama-3-Nanda-10B-Chat` | `96c2ec3845f8` | Llama 3 Community | **auto** | ~10B; ⚠ **39.9 GB** of fp32 `.bin` shards (no safetensors) | ~6–7 GB → fits | M1 | Hindi-specialised. ⚠ CLAUDE.md says `MBZUAI/Llama-3-Nanda-10B-Chat`. That ID now **redirects** to `IFM/…`, so configs should use `IFM/`. Download is > 10 GB, so needs your approval. |
 | `Qwen/Qwen2.5-7B-Instruct` | `a09a35458c70` | Apache-2.0 | no | 7.62B; ~15.2 GB safetensors | ~5–6 GB → fits | M1 | Apache-2.0, ungated. Download > 10 GB, so needs your approval. |
 | `meta-llama/Llama-3.1-8B-Instruct` | `0e9e39f249a1` | Llama 3.1 Community | **manual** | 8.03B; ~16 GB | ~5.5–6.5 GB → fits | M1 | Request access now; manual approval can be slow. |
-| `google/gemma-3-12b-it` | `96b6f1eccf38` | Gemma terms | **manual** | 12.19B; ~24 GB (*repo* 111 GB) | ~8–9.5 GB → fits, tight with long context | M1 | Multimodal checkpoint; text-only use. |
+| `google/gemma-3-12b-it` | `96b6f1eccf38` | Gemma terms | **manual** | 12.19B; ~24.4 GB safetensors (*repo* 111 GB) | ~8–9.5 GB → fits, tight with long context | M1 | **Used: B3 judge (T58, D-048)**, approved 2026-12-15; 4-bit NF4, float32 activations (`configs/generation/b3_gemma.yaml`). Multimodal checkpoint; text-only use. Request access for the `HF_TOKEN` account. |
 | `google/gemma-3-4b-it` | `093f9f388b31` | Gemma terms | **manual** | 4.30B; ~8.6 GB | ~3–4 GB → fits easily | fallback | Small fallback if VRAM is tight. |
 
 ### 2.3 Claim–evidence alignment (NLI) and aligner backbones

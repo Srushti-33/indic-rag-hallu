@@ -1,0 +1,18 @@
+# B3 judge (PLAN T58, DECISIONS D-048): Gemma 3 12B instruct, a different model family from
+# all three generators (Qwen3-4B, Qwen2.5-7B, Llama-3.1-8B), so it never grades its own
+# outputs. Gated (Gemma Terms of Use): the HF_TOKEN account must have accepted them.
+# ~24.4 GB download (approved 2026-12-15), 4-bit NF4 on the Kaggle T4.
+backend: hf_transformers
+model: google/gemma-3-12b-it
+hf_source: google/gemma-3-12b-it
+hf_revision: 96b6f1eccf38110c56df3a15bffe176da04bfd80
+licence: Gemma Terms of Use
+quantization: 4bit                   # bitsandbytes NF4 (the `gpu` extra)
+compute_dtype: float32               # float16 overflow is reported for Gemma; the T4 has no bfloat16
+prompt_template: b3_judge            # configs/detection/b3_judge_prompt.txt (not a RAG prompt)
+context_passages: 3                  # the judge sees the record's retrieved passages (top-3)
+decoding:
+  temperature: 0.0                   # greedy
+  max_new_tokens: 256
+  assistant_prefix: "VERDICT:"       # the first generated token is the verdict
+  score_tokens: ["YES", "NO"]        # quoted: YAML reads bare YES/NO as booleans
