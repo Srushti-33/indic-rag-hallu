@@ -47,7 +47,7 @@ Every model and dataset this project plans to use. **Checked against the Hugging
 
 | Ollama tag | HF source model | HF revision | Licence | Gated | Params / download | Fits 4 GB laptop? | Notes |
 |---|---|---|---|---|---|---|---|
-| `qwen3:4b-instruct-2507-q4_K_M` | `Qwen/Qwen3-4B-Instruct-2507` | `cdbee75f17c0` | Apache-2.0 | no | 4.0B; Ollama model layer **2.50 GB** (Q4_K_M); digest `0edcdef3…` | runs, but Ollama doesn't detect the GPU: CPU only | **M0 generator.** Non-thinking; answers directly in Hindi. |
+| `qwen3:4b-instruct-2507-q4_K_M` | `Qwen/Qwen3-4B-Instruct-2507` | `cdbee75f17c0` | Apache-2.0 | no | 4.0B; Ollama model layer **2.50 GB** (Q4_K_M); digest `0edcdef3…` | runs, but Ollama doesn't detect the GPU: CPU only | **M0 generator.** Non-thinking; answers directly in Hindi. The same revision's HF weights (8.04 GB safetensors, not gated) give baseline B4's logits, float16 on the T4 (`configs/generation/m0_hf.yaml`, D-031). |
 | `qwen3:4b` | `Qwen/Qwen3-4B-Thinking-2507` (**not** `Qwen/Qwen3-4B`) | — | Apache-2.0 | no | Ollama layer 2.50 GB | — | **Rejected:** the tag is the Thinking-2507 model and always writes reasoning as its answer, even with `think: false` (D-023). |
 | `qwen2.5vl:3b` | `Qwen/Qwen2.5-VL-3B-Instruct` | `66285546d2b8` | ⚠ **Qwen Research Licence** (non-commercial) | no | 3.75B; Ollama layer 3.20 GB | yes | **Rejected for M0**: the licence isn't open source, and its vision encoder goes unused for text-only RAG. |
 | `qwen2.5:1.5b` | `Qwen/Qwen2.5-1.5B-Instruct` | `989aa7980e4c` | Apache-2.0 | no | 1.54B; Ollama layer 0.99 GB | yes | Fast fallback for development and the CPU-only demo. |
@@ -104,7 +104,7 @@ Every model and dataset this project plans to use. **Checked against the Hugging
 | `faiss-cpu` (+ `faiss-gpu` on Colab) | MIT | to check at T01 | Vector index |
 | `llama-index-core` *or* `langchain-core` | MIT | to check at T01 | Thin orchestration only (deck commitment) |
 | `scikit-learn`, `matplotlib`, `jupyter`, `pydantic`, `pyyaml`, `pytest`, `gradio` | BSD/MIT/Apache | to check at T01 | Metrics, plots, schema, tests, demo |
-| `lm-polygraph` | to check | M1 | Baseline B4 |
+| `lm-polygraph` 0.7.0 | MIT (PyPI; source at commit `1b24f22d0cd4`) | 2026-12-15 | **Not installed** (about 35 dependencies). B4's two estimators are re-implemented from its source with attribution (D-031) |
 | `lettucedetect` | not used: B2 and B5 run with plain transformers (D-035, D-036); B5 copies its English QA prompt (MIT) | M1 | — |
 | `IndicTransToolkit` 1.1.1 | MIT (PyPI) | 2026-12-06 | IndicTrans2 pre/post-processing for B5; **side environment only** (`envs/indictrans2.txt`: transformers 4.57.1, huggingface-hub 0.36.2, sentencepiece 0.2.1), because it imports a module transformers 5 removed (D-036) |
 | Unicode CLDR release-49, `common/rbnf/hi.xml` (data, not a package) | Unicode-DFS-2016 | 2026-11-30 | Hindi number words for the NUMERICAL verifier (`configs/numbers/hi.yaml`, SHA-256 `0e36dbbb…` recorded there; D-030) |
