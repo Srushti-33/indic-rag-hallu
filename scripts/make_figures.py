@@ -79,7 +79,7 @@ def make_figure(
             label=f"{embedder} macro",
         )
 
-    ax.set_xlabel("Language")
+    ax.set_xlabel("Languages", labelpad=10)
     ax.set_ylabel("Recall@3")
     ax.set_title("Retrieval Recall@3 by Language")
     ax.set_xticks(positions)
