@@ -20,6 +20,7 @@ import yaml
 from indichallu.generation.backends import (
     Backend,
     Generation,
+    HFTransformersBackend,
     OllamaBackend,
     OpenAICompatibleBackend,
 )
@@ -44,16 +45,25 @@ class GeneratorConfig:
     # Seconds one request may take. Not part of identity(): it never changes an answer.
     # On the laptop CPU a 3-passage Hindi prompt takes 10+ minutes (D-023).
     request_timeout_s: float = 600.0
+    # hf_transformers only: "4bit" (bitsandbytes NF4) or None, and the activation dtype
+    quantization: str | None = None
+    compute_dtype: str | None = None
+    device: str | None = None  # not part of identity(): placement does not change an answer
 
     def identity(self) -> dict[str, Any]:
-        """Everything that determines an answer apart from the prompt."""
-        return {
+        """Everything that determines an answer apart from the prompt. The HF loading
+        settings enter only when set, so earlier cache keys (M0) are unchanged."""
+        out = {
             "backend": self.backend,
             "model": self.model,
             "ollama_digest": self.ollama_digest,
             "hf_revision": self.hf_revision,
             "decoding": self.decoding,
         }
+        for key in ("quantization", "compute_dtype"):
+            if getattr(self, key) is not None:
+                out[key] = getattr(self, key)
+        return out
 
     def record_info(self) -> dict[str, Any]:
         """The ``generator`` field of a record (schema GeneratorInfo)."""
@@ -84,6 +94,16 @@ def make_backend(cfg: GeneratorConfig) -> Backend:
         )
     if cfg.backend == "openai_compatible":
         return OpenAICompatibleBackend(cfg.model, base_url)
+    if cfg.backend == "hf_transformers":
+        if cfg.hf_revision is None:
+            raise ValueError("an hf_transformers generator needs hf_revision")
+        return HFTransformersBackend(
+            cfg.model,
+            cfg.hf_revision,
+            quantization=cfg.quantization,
+            compute_dtype=cfg.compute_dtype or "float16",
+            device=cfg.device,
+        )
     raise ValueError(f"unknown backend {cfg.backend!r}")
 
 

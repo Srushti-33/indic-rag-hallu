@@ -1,7 +1,9 @@
 """M1 val evaluation: ours + C2 vs ours vs B1 under the M1 protocol (T50, D-028, D-032).
 
-Optional baselines on the same pilot records: ``--b2`` (LettuceDetect v2 zero-shot, D-035)
-and ``--b5`` (translate-test with IndicTrans2, D-036).
+Optional baselines on the same pilot records: ``--b2`` (LettuceDetect v2 zero-shot, D-035),
+``--b3`` (an open LLM as judge, D-048), ``--b4`` (the generator's token uncertainty: max token
+entropy and CCP, thresholds tuned like ours, D-031) and ``--b5`` (translate-test with
+IndicTrans2, D-036).
 
 ``--guard`` adds the evidence-overlap guard (T65, D-038): IDF from the TRAIN passages, the
 off-topic set (every pilot answer with another question's passages, :mod:`eval.offtopic`),
@@ -31,6 +33,7 @@ Synthetic data: injected errors in copied passage sentences (``data/synth/pilot.
 from __future__ import annotations
 
 import argparse
+import gc
 import hashlib
 import json
 import sys
@@ -44,8 +47,14 @@ from indichallu.data.schema import Record, ResponseLabel, Split, TypedChecks, wr
 from indichallu.data.split import split_dataset
 from indichallu.data.synth.pilot import build_pilot, candidate_sentences, entity_injector
 from indichallu.detection.aggregate import Thresholds, decide
+from indichallu.detection.baselines.judge import B3Stats, b3_detect, load_prompt
 from indichallu.detection.baselines.lettuce import LettuceModel, b2_detect
 from indichallu.detection.baselines.translate_test import B5Stats, b5_detect, source_texts
+from indichallu.detection.baselines.uncertainty import SCORES as B4_SCORES
+from indichallu.detection.baselines.uncertainty import B4Stats, TeacherForcer, claim_scores
+from indichallu.detection.baselines.uncertainty import cross_validated as b4_cross_validated
+from indichallu.detection.baselines.uncertainty import decide as b4_decide
+from indichallu.detection.baselines.uncertainty import tune_threshold as b4_tune
 from indichallu.detection.detector import (
     Detector,
     b1_claims,
@@ -63,6 +72,8 @@ from indichallu.eval.protocol import load_protocol
 from indichallu.eval.refusals import answered, refusal_metrics
 from indichallu.eval.retrieval import Query, retrieval_metrics
 from indichallu.eval.spans import span_metrics_by_type
+from indichallu.generation.generate import Generator, load_generator_config, make_backend
+from indichallu.generation.prompts import build_prompt
 from indichallu.languages import load_languages
 from indichallu.retrieval.embed import REPO_ROOT, Embedder, load_embedder_config
 from indichallu.retrieval.retrieve import Retriever
@@ -281,6 +292,18 @@ def main(argv: list[str] | None = None) -> int:
         help="also run baseline B2 zero-shot with configs/detection/<name>.yaml (T57, D-035)",
     )
     p.add_argument(
+        "--b3",
+        default=None,
+        help="also run baseline B3 (LLM as judge) with configs/detection/<name>.yaml "
+        "(T58, D-048); needs the gpu extra (bitsandbytes) for a 4-bit judge",
+    )
+    p.add_argument(
+        "--b4",
+        default=None,
+        help="also run baseline B4 (token entropy and CCP from the generator's logits) with "
+        "configs/detection/<name>.yaml (T59, D-031)",
+    )
+    p.add_argument(
         "--b5",
         default=None,
         help="also run baseline B5 (translate-test) with configs/detection/<name>.yaml "
@@ -488,6 +511,7 @@ def main(argv: list[str] | None = None) -> int:
                 max_length=b2_cfg.get("max_length", 4096),
             )
             decided = [b2_detect(r, b2, b2_cfg.get("threshold", 0.5)) for r in pilot]
+            del b2  # free the GPU before a later baseline loads its model
             write_jsonl(decided, run.path("b2_lettucedetect.val.zero_shot.jsonl"))
             results["b2_lettucedetect"] = {
                 "zero_shot": {
@@ -527,6 +551,7 @@ def main(argv: list[str] | None = None) -> int:
             decided = [
                 b5_detect(r, translator, detector, embedder, threshold, stats) for r in pilot
             ]
+            del detector, embedder  # free the GPU before a later baseline loads its model
             write_jsonl(decided, run.path("b5_translate_test.val.zero_shot.jsonl"))
             run.path("b5_examples.json").write_text(
                 json.dumps(stats.examples, ensure_ascii=False, indent=1) + "\n", "utf-8"
@@ -545,6 +570,170 @@ def main(argv: list[str] | None = None) -> int:
                 zs["spans"]["pooled"]["span_f1"],
                 "| projection",
                 stats.as_dict(),
+                flush=True,
+            )
+
+        if args.b4:  # baseline B4: the generator's own uncertainty, tuned like ours (D-031)
+            import torch
+
+            b4_cfg = load_detection_config(args.b4)["b4"]
+            gen_cfg = load_generator_config(b4_cfg["generator"])
+            if gen_cfg.backend != "hf_transformers":
+                raise SystemExit("B4 needs the generator's logits: an hf_transformers config")
+            if gen_cfg.context_passages != args.context_passages:
+                raise SystemExit(
+                    f"the B4 generator config sees {gen_cfg.context_passages} passages, the "
+                    f"other systems {args.context_passages}: they must use the same evidence"
+                )
+            run.add_model("b4_generator", gen_cfg.model, revision=gen_cfg.hf_revision)
+            gc.collect()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+                torch.cuda.reset_peak_memory_stats()
+            forcer = TeacherForcer(make_backend(gen_cfg), k=b4_cfg.get("alternatives", 10))
+            b4_stats = B4Stats()
+            # ours' records: the same claims, and the same answers set aside as refusals
+            # (the detector marks refusals on its own copies, not on the pilot; CodeRabbit)
+            b4_records = answered(systems["ours"])
+            grid = b4_cfg.get("threshold_grid", 19)
+            scored, token_log = {}, []
+            for i, r in enumerate(b4_records, start=1):
+                claims = r.claims
+                prompt = build_prompt(r.lang, r.question, r.retrieved[: gen_cfg.context_passages])
+                toks = forcer.tokens(prompt, r.answer)
+                spans = [(c.start, c.end) for c in claims]
+                values = claim_scores(r.answer, spans, toks, nli.predict, b4_stats) if spans else []
+                scored[r.id] = [
+                    {"text": c.text, "start": c.start, "end": c.end, **v}
+                    for c, v in zip(claims, values, strict=True)
+                ]
+                token_log.append({"id": r.id, "tokens": [asdict(x) for x in toks]})
+                if i % 25 == 0 or i == len(b4_records):
+                    print(f"b4: {i}/{len(b4_records)} scored", flush=True)
+            b4_memory = (
+                round(torch.cuda.max_memory_allocated() / 1e9, 2)
+                if torch.cuda.is_available()
+                else None
+            )
+            del forcer  # free the GPU before a later baseline loads its model
+            gc.collect()
+            run.path("b4_scores.jsonl").write_text(
+                "".join(
+                    json.dumps({"id": k, "claims": v}, ensure_ascii=False) + "\n"
+                    for k, v in scored.items()
+                ),
+                "utf-8",
+            )
+            run.path("b4_tokens.jsonl").write_text(
+                "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in token_log), "utf-8"
+            )
+            scoring = {
+                "generator": gen_cfg.record_info(),
+                "compute_dtype": gen_cfg.compute_dtype,
+                "quantization": gen_cfg.quantization,
+                "alternatives": b4_cfg.get("alternatives", 10),
+                "threshold_grid": grid,
+                "nli": nli_record(det_cfg, nli),
+                "counts": {k: v for k, v in asdict(b4_stats).items() if k != "examples"},
+                # how much of CCP is a real comparison rather than the default of 1 (D-031)
+                "skipped_token_share": (
+                    round(b4_stats.skipped_tokens / b4_stats.tokens, 4) if b4_stats.tokens else None
+                ),
+                "gpu_max_memory_gb": b4_memory,
+            }
+            for score in B4_SCORES:
+                name = f"b4_{score}"
+                objective = protocol.threshold_objective
+                th, table = b4_tune(b4_records, scored, score, objective, grid)
+                in_sample = [b4_decide(r, scored[r.id], score, th) for r in b4_records]
+                cv, folds = b4_cross_validated(
+                    b4_records, scored, score, objective, args.folds, fold_of, grid
+                )
+                write_jsonl(cv, run.path(f"{name}.val.cv.jsonl"))
+                write_jsonl(in_sample, run.path(f"{name}.val.in_sample.jsonl"))
+                results[name] = {
+                    "in_sample": {"threshold": th, **untyped(metrics(in_sample))},
+                    "cross_validated": {"k": args.folds, "folds": folds, **untyped(metrics(cv))},
+                    "val_grid_size": len(table),
+                    "scoring": scoring,
+                }
+                c = results[name]["cross_validated"]
+                print(
+                    name,
+                    "in-sample threshold",
+                    th,
+                    "| CV response F1",
+                    c["response"]["pooled"]["f1"],
+                    "AUROC",
+                    c["response"]["pooled"]["auroc"],
+                    "span F1",
+                    c["spans"]["pooled"]["span_f1"],
+                    "| counts",
+                    scoring["counts"],
+                    flush=True,
+                )
+
+        if args.b3:  # baseline B3: LLM as judge, zero-shot, its verdict decides (D-048)
+            import torch
+
+            b3_cfg = load_detection_config(args.b3)["b3"]
+            gen_cfg = load_generator_config(b3_cfg["generator"])
+            if gen_cfg.context_passages != args.context_passages:
+                raise SystemExit(
+                    f"the B3 judge config sees {gen_cfg.context_passages} passages, the other "
+                    f"systems {args.context_passages}: they must judge the same evidence"
+                )
+            run.add_model("b3_judge", gen_cfg.model, revision=gen_cfg.hf_revision)
+            template = load_prompt(
+                REPO_ROOT / "configs" / "detection" / f"{gen_cfg.prompt_template}.txt"
+            )
+            gc.collect()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+                torch.cuda.reset_peak_memory_stats()
+            judge = Generator(gen_cfg)
+            b3_stats = B3Stats()
+            replies = []
+
+            def judged(rid: str, prompt: str):
+                gen, cached = judge.generate(prompt)
+                replies.append({"id": rid, "raw": gen.raw, "extra": gen.extra, "cached": cached})
+                return gen, cached
+
+            decided = []
+            for i, r in enumerate(pilot, start=1):
+                decided.append(b3_detect(r, lambda p, rid=r.id: judged(rid, p), template, b3_stats))
+                if i % 25 == 0 or i == len(pilot):
+                    print(f"b3: {i}/{len(pilot)} judged", flush=True)
+            write_jsonl(decided, run.path("b3_judge.val.zero_shot.jsonl"))
+            run.path("b3_replies.jsonl").write_text(
+                "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in replies), "utf-8"
+            )
+            b3_log = {k: v for k, v in asdict(b3_stats).items() if k != "examples"}
+            run.path("b3_examples.json").write_text(
+                json.dumps(b3_stats.examples, ensure_ascii=False, indent=1) + "\n", "utf-8"
+            )
+            results["b3_judge"] = {
+                "zero_shot": untyped(metrics(decided)),
+                "parsing": b3_log,
+                "generator": gen_cfg.record_info(),
+                "stop_ids": getattr(judge.backend, "stop_ids", None),
+                "gpu_max_memory_gb": (
+                    round(torch.cuda.max_memory_allocated() / 1e9, 2)
+                    if torch.cuda.is_available()
+                    else None
+                ),
+            }
+            zs = results["b3_judge"]["zero_shot"]
+            print(
+                "b3_judge zero-shot | response F1",
+                zs["response"]["pooled"]["f1"],
+                "AUROC",
+                zs["response"]["pooled"]["auroc"],
+                "span F1",
+                zs["spans"]["pooled"]["span_f1"],
+                "| parsing",
+                b3_log,
                 flush=True,
             )
 

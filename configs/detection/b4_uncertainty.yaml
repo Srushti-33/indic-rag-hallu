@@ -1,0 +1,7 @@
+# Baseline B4: white-box uncertainty from the generator's token distribution (T59, D-031).
+# Scores: max token entropy and CCP (LM-Polygraph, re-implemented); claims come from our
+# decomposition; CCP's NLI model is the detection config's (--detection).
+b4:
+  generator: m0_hf                   # configs/generation/m0_hf.yaml
+  alternatives: 10                   # LM-Polygraph's n_alternatives default
+  threshold_grid: 19                 # thresholds tried: this many quantiles of the claim scores

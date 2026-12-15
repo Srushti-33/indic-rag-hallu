@@ -4,6 +4,31 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 ---
 
+## 2026-12-15
+
+**Done**
+- **T59 baseline B4, code (D-031).**
+  - LM-Polygraph's max token entropy and CCP, re-implemented from its source (MIT, commit `1b24f22`), because the package's ~35 dependencies do not fit the pinned environment.
+  - The M0 generator's HF weights (`Qwen/Qwen3-4B-Instruct-2507`, same revision, float16) are teacher-forced on each answer, so the injected val pilot can be scored too.
+  - CCP uses the detector's multilingual NLI instead of the English DeBERTa.
+  - Thresholds are tuned under the same grouped CV as ours. The notebook's next val command runs every system at once, `run_val_eval.py --lang hi --embedder bge-m3 --detection m1 --protocol m1 --b2 b2_lettuce --b3 b3_judge --b4 b4_uncertainty --b5 b5_translate --guard --require-clean`, because the run rewrites `results/m1/val_hi.json` and a baseline left out of the command would vanish from the tables (CodeRabbit on #89; the B3 command from #87 had the same gap).
+  - Checked before any result: Qwen3 tokenises Hindi almost per character (45 characters → 40 tokens, 13 of them byte-level halves of a character). CCP's alternatives are therefore mostly single characters, which D-031 records as a limitation to report.
+  - A local smoke test with a randomly initialised tiny Qwen3, the real tokenizer and chat template, and the real NLI model ran end to end (268 NLI pairs for one 45-character claim, 21 s on the laptop CPU).
+
+- **T58 baseline B3, code (D-048).** An open LLM judge: `google/gemma-3-12b-it` (approved 15 Dec; a different family from all three generators), 4-bit NF4 with float32 activations through a new `HFTransformersBackend` (also for the T56 generators) and a `gpu` extra (bitsandbytes, accelerate) that only the notebook installs. The prompt is fixed before any evaluation: the reply starts with `VERDICT:`, so P(YES) at the first token is the AUROC score; copied spans are located in the original answer, and a YES with no located span covers the whole answer. `run_val_eval.py --b3 b3_judge` runs it zero-shot and writes every reply to the run folder. Testing caught that YAML reads bare YES/NO as booleans.
+
+- **T66 annotation guidelines, draft v0.1 (D-049).** `docs/annotation_guidelines.md` covers:
+  - the contract (only the shown passages count) and the response labels, including refusals by D-029;
+  - span rules: the minimal wrong phrase for a changed detail, the whole clause for an unsupported statement, word boundaries;
+  - the four types by meaning (places always LOCATION; errors outside the four types untyped) and conflict/baseless relations;
+  - what is not a hallucination (a hedge is checked by rounding the passage's value to the hedged value's precision), when to flag;
+  - 17 Hindi and 6 Marathi worked examples plus slide 17 as row S17; H17 covers an answer that asserts the question's presupposition (the M0 spot-check case).
+
+  `tests/test_annotation_guidelines.py` checks every example's spans and labels; review of PR #88 made it reject malformed span cells and unparsable example rows, fix the set of example IDs and count repeated spans. Review also added a rule for which span rule applies (replace/exclude vs add) and a fixed type precedence that matches the verifiers. CodeRabbit found that the numeric verifier and the injected data mark a number without its unit, so gold spans now do the same ("8,000", not "8,000 रुपये"). Still needed before the pilot: a native speaker's check of the examples (the Marathi ones are drafts) and the type definitions against the Multi-Hall-SA paper. The Stage II deck must update slide 18's ENTITY wording.
+
+**Next**
+- Kaggle: the T61 marker pilot (already in the notebook), then a first B3 run on Hindi val to measure speed and check the outputs.
+
 ## 2026-12-14
 
 **Done**

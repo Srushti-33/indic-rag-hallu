@@ -40,11 +40,11 @@ Paths are relative to `src/indichallu/` unless they start with `configs/`, `scri
 
 | ID | Deck item | Module / file | Test | Metric / evidence | M |
 |---|---|---|---|---|---|
-| D01 | S1 one-line framing: "verify whether an LLM answer … is supported by its retrieved evidence" | `README.md`, `detection/aggregate.py` (verdict semantics) | `tests/test_worked_example.py` | README states the contract; verdicts are evidence-relative only | M0 |
+| D01 | S1 one-line framing: "verify whether an LLM answer … is supported by its retrieved evidence" | `README.md`, `detection/aggregate.py` (verdict semantics) | `tests/detection/test_detection.py` (`test_worked_example_regression`) | README states the contract; verdicts are evidence-relative only | M0 |
 | D02 | S1 pipeline strip QUERY → RETRIEVE → CONTEXT → GENERATE → DETECT | `scripts/run_pipeline.py` (one stage per step) | `tests/test_pipeline_smoke.py` (mock models, CPU) | Every stage's output is present in the record JSONL | M0 |
 | D03 | S1 title slide team/guide placeholders | Stage II deck, `README.md` authors | — | Names filled (Q7, Q9) | M0 |
 | D04 | S4 definition: "fluent text that no source supports" | `docs/annotation_guidelines.md` §definitions | — | Definition used verbatim in guidelines and paper | M2 |
-| D05 | S4 illustrative Hindi example (scheme eligibility, age 21 unsupported) | `tests/test_worked_example.py` | same | Passes (also D57) | M0 |
+| D05 | S4 illustrative Hindi example (scheme eligibility, age 21 unsupported) | `tests/detection/test_detection.py` (`test_worked_example_regression`) | same | Passes (also D57) | M0 |
 | D06 | S4 high-stakes domains (health, legal, agri, govt schemes) | `docs/dataset_card.md` domain breakdown; corpus metadata `domain` field | `tests/test_schema.py` (field allowed) | Per-domain counts in dataset card (where source provides domain) | M2 |
 | D07 | S5 motivation 01 — sparse corpora | `scripts/corpus_stats.py` → `docs/dataset_card.md` | `tests/test_corpus_stats.py` | Per-language #passages, #tokens, #QA table (auto-generated) | M0 (hi) / M1 |
 | D08 | S5 motivation 02 — script & morphology | `text/normalize.py`, `text/offsets.py`, `text/numerals.py` | `tests/text/test_normalize.py`, `test_offsets.py`, `test_numerals.py` | Offset round-trip on all 9 scripts | M0 (hi + digit tables for all) |
@@ -112,7 +112,7 @@ Paths are relative to `src/indichallu/` unless they start with `configs/`, `scri
 
 | ID | Deck item | Module / file | Test | Metric / evidence | M |
 |---|---|---|---|---|---|
-| D57 | Worked example: claim 1 `योजना राज्य सरकार द्वारा चलाई जाती है` → SUPPORTED; claim 2 `आवेदक की आयु 21 वर्ष होनी चाहिए` → UNSUPPORTED, type NUMERICAL, span offsets on the age clause | `tests/test_worked_example.py` (CL19) | CI version with mocked NLI scores; `@slow` version with the real M0 aligner | Both pass. If the real model fails, that is reported as a finding, **not** patched with special-case code. | M0 |
+| D57 | Worked example: claim 1 `योजना राज्य सरकार द्वारा चलाई जाती है` → SUPPORTED; claim 2 `आवेदक की आयु 21 वर्ष होनी चाहिए` → UNSUPPORTED, type NUMERICAL, span offsets on the age clause | `tests/detection/test_detection.py` (`test_worked_example_regression`) (CL19) | CI version with mocked NLI scores; `@slow` version with the real M0 aligner | Both pass. If the real model fails, that is reported as a finding, **not** patched with special-case code. | M0 |
 
 ### 1.6 Dataset & languages (S18)
 
@@ -190,7 +190,7 @@ Paths are relative to `src/indichallu/` unless they start with `configs/`, `scri
 | X1 | B1 sentence-level multilingual NLI | `detection/baselines/b1_sentence_nli.py` | **M0** |
 | X2 | B2 LettuceDetect v2 mmBERT zero-shot | `detection/baselines/b2_lettucedetect.py` | M1 |
 | X3 | B3 LLM-as-judge (open model run locally or on the T4, no paid API) | `detection/baselines/b3_llm_judge.py` | M1 |
-| X4 | B4 LM-Polygraph entropy / CCP | `detection/baselines/b4_uncertainty.py` | M1 |
+| X4 | B4 LM-Polygraph entropy / CCP | `detection/baselines/uncertainty.py` | M1 |
 | X5 | B5 translate-test via IndicTrans2 | `detection/baselines/b5_translate_test.py` | M1 |
 | X6 | C2 typed verifiers (numeric, temporal, entity/location) | `detection/typed/` | M1 |
 | X7 | C3 Indic-tuned aligner | `detection/align.py` + `scripts/train_aligner.py` | M1 |
@@ -260,7 +260,7 @@ Each task is half a day or less. "Dep" = must be done first. Dates are target fi
 | T24 | `detection/decompose.py`: rule-based Hindi clause splitter with offsets; tests incl. the slide-17 sentence | Y | T09 | 30 Nov |
 | T25 | `detection/align.py`: claim × every passage NLI scores (label-order check against model config); score matrix; mock test + `@slow` real test | Y | T04 | 1 Dec |
 | T26 | `detection/aggregate.py`: verdict rules (SUPPORTED / UNSUPPORTED / CONTRADICTED), thresholds from config, `best_passage_id`, response label + tests | Y | T25 | 1 Dec |
-| T27 | `tests/test_worked_example.py`: slide-17 regression (CI mock version + `@slow` real-model version) | Y | T24–T26 | 2 Dec |
+| T27 | `tests/detection/test_detection.py` (`test_worked_example_regression`): slide-17 regression (CI mock version + `@slow` real-model version) | Y | T24–T26 | 2 Dec |
 | T28 | `data/synth/inject.py` NUMERICAL + TEMPORAL: change Indic/ASCII numbers and Hindi month/day names; record the span and type; tests | M | T08 | 30 Nov |
 | T29 | `data/synth/inject.py` ENTITY + LOCATION: swap IndicNER entities with same-type entities from other passages; tests | M | T00, T28 | 2 Dec |
 | T30 | `scripts/build_pilot_set.py`: supported gold-passage sentences + injected variants → Hindi pilot set (val/test follow the passage split) | M | T12, T29 | 3 Dec |
@@ -337,8 +337,8 @@ Proposed; becomes D-028 once Yousuf approves it:
 | # | Task | Owner | Dep | Target |
 |---|---|---|---|---|
 | T57 | B2: `KRLabsOrg/lettucedect-v2-mmbert-base` zero-shot (Apache-2.0); token spans mapped to original offsets — **done 2026-12-04 (D-035)** | S | T44 | done |
-| T58 | B3: LLM-as-judge with an open model on the T4 (no paid API); prompt fixed before evaluation | K | T44, Q14 | 10 Jan |
-| T59 | B4: LM-Polygraph token entropy and CCP from the generator's logits (needs the generator in HF transformers, not Ollama: D-031 on the Q4-vs-bf16 difference) | Y | T44 | 15 Jan |
+| T58 | B3: LLM-as-judge with an open model on the T4 (no paid API); prompt fixed before evaluation. **Code done 15 Dec (D-048):** `google/gemma-3-12b-it` 4-bit (different family from every generator), verdict + copied spans, P(YES) as the score; `run_val_eval.py --b3 b3_judge`. Next: the first Kaggle run (speed, no degenerate outputs) | K | T44, Q14 | 10 Jan |
+| T59 | B4: LM-Polygraph token entropy and CCP from the generator's logits (needs the generator in HF transformers, not Ollama: D-031 on the Q4-vs-float16 difference). **Code done 15 Dec (D-031):** both estimators re-implemented from LM-Polygraph, the M0 generator's HF weights teacher-forced, CCP with the detector's multilingual NLI, thresholds tuned under CV. Next: the first GPU run, with every system in one command (the run rewrites the summary file): `run_val_eval.py --lang hi --embedder bge-m3 --detection m1 --protocol m1 --b2 b2_lettuce --b3 b3_judge --b4 b4_uncertainty --b5 b5_translate --guard --require-clean` | Y | T44 | 15 Jan |
 | T60 | B5: translate-test with IndicTrans2 (indic→en, needs HF access), an English detector, and span projection back to the source offsets — **done 2026-12-09 (D-036 outcome; run `20261209-114725-m1-val-232a056d`)** | S | IndicTrans2 access | done |
 
 ### Phase D — data and aligner (to 31 Jan)
@@ -372,10 +372,10 @@ Proposed; becomes D-028 once Yousuf approves it:
 ### M2 — gold set (annotation 1 – 28 Feb; preparation in January)
 | # | Task | Owner | Dep | Target |
 |---|---|---|---|---|
-| T66 | `docs/annotation_guidelines.md`: span rules, the four error types, refusals, worked Hindi and Marathi examples; piloted on 20 answers by two annotators, revised once | Y + M | — | 15 Jan |
-| T67 | Annotation tool (`annotate/app.py`, Gradio): answer and its retrieved passages, select a span, pick a type, JSONL with original character offsets; tests for offset round-trips | K | T66 | 22 Jan |
+| T66 | `docs/annotation_guidelines.md`: span rules, the four error types, refusals, worked Hindi and Marathi examples; piloted on 20 answers by two annotators, revised once. **Draft v0.1 done 15 Dec (D-049)**. v0.2 by 15 Jan: a native speaker's check of the examples and the Multi-Hall-SA definitions. v1.0 by 31 Jan: the pilot with the T67 tool, then one revision. The Stage II deck updates slide 18's ENTITY wording | Y + M | — (pilot: T67) | 15 Jan (v0.2), 31 Jan (v1.0) |
+| T67 | Annotation tool (`annotate/app.py`, Gradio): answer and its retrieved passages, select a span, pick a type, JSONL with original character offsets; tests for offset round-trips | K | T66 v0.1 | 22 Jan |
 | T68 | Gold sample: natural generations (T56) for **test** questions in hi and mr, stratified by generator and by whether the gold passage was retrieved; size per language fixed before sampling | S | T56 | 31 Jan |
-| T69 | Annotation: every item by one annotator, at least 20% by two, blind to detector output | all | T67, T68 | 21 Feb |
+| T69 | Annotation: every item by one annotator, at least 20% by two, blind to detector output | all | T66 v1.0, T67, T68 | 21 Feb |
 | T70 | Agreement (Cohen's κ, Krippendorff's α, span level) by `eval/agreement.py`; adjudication of disagreements; `docs/dataset_card.md` gold section generated | Y | T69 | 28 Feb |
 
 ### M3 — final experiments (1 – 15 Mar)

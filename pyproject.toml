@@ -39,6 +39,12 @@ dev = [
     "pytest==9.2.0",
     "ruff==0.17.6",
 ]
+# GPU runs only (Kaggle/Colab notebook): 4-bit loading of the B3 judge and the 7-10B
+# generators (T58, T56). Not in the CPU Docker image or requirements-lock.txt.
+gpu = [
+    "accelerate==1.16.0",        # Apache-2.0
+    "bitsandbytes==0.51.0",      # MIT
+]
 
 [tool.setuptools.package-data]
 indichallu = ["generation/prompts/*.txt"]
@@ -48,7 +54,6 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "src"]
-pythonpath = ["."]
 # --doctest-modules: examples in docstrings are executed, so they can't drift from the code.
 addopts = "-ra --strict-markers --doctest-modules -m 'not slow and not gpu and not network'"
 markers = [
