@@ -7,6 +7,10 @@ Dated log of what was done, what broke, and what's next. Newest first.
 ## 2026-12-15
 
 **Done**
+- **T56 generators set up (D-051).** Configs for the three generators, pinned to revisions checked on the Hub: Qwen3-4B-Instruct-2507 (float16, the M0 model's own weights, so B4 scores the exact generator), Qwen2.5-7B-Instruct and Llama-3.1-8B-Instruct (4-bit NF4).
+  - Found before generating: Qwen2.5-7B's `generation_config.json` sets `repetition_penalty: 1.05`, which transformers applies even in greedy mode. The HF backend now states greedy in full (`num_beams=1`, `repetition_penalty=1.0`, `no_repeat_ngram_size=0`), so all three generators share one decoding. Checked on a small model.
+  - `generate_answers.py` writes `generations.jsonl` and `summary.json` (speed, tokens, answers cut at the token limit, empty answers) and accepts `--require-clean`. `scripts/free_model_cache.py` frees disk between models.
+  - Next: a Kaggle speed pilot (20 Hindi val questions per generator, commands commented in the notebook), then the maintainer picks the per-language cap.
 - **T67 annotation tool (D-050).** `src/indichallu/annotate/app.py` (Gradio, local) on top of `annotate/core.py`.
   - The tool shows the question, passages [1]–[k] and the answer, never the detector's output. Spans are marked with the mouse or found by text, and widened to whole words.
   - Browser offsets (UTF-16, with every line break as `\n`) are mapped back to code points in the original answer and checked against the selected text. Each save stores the answer's hash.

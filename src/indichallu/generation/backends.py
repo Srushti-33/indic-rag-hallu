@@ -227,7 +227,13 @@ class HFTransformersBackend:
         with torch.inference_mode():
             out = self.model.generate(
                 **enc,
+                # greedy, stated in full: a model's own generation_config.json can carry
+                # settings that change greedy output (Qwen2.5-7B: repetition_penalty 1.05),
+                # and every generator must decode under the same fixed config (D-051)
                 do_sample=False,
+                num_beams=1,
+                repetition_penalty=1.0,
+                no_repeat_ngram_size=0,
                 max_new_tokens=decoding["max_new_tokens"],
                 output_scores=bool(decoding.get("score_tokens")),
                 return_dict_in_generate=True,

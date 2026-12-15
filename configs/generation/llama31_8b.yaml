@@ -1,0 +1,16 @@
+# T56 generator 3 of 3 (PLAN T56, DECISIONS D-051): Llama-3.1-8B-Instruct, approved for
+# download (16.06 GB) on 2026-12-14. Llama 3.1 Community Licence, gated "manual": the
+# HF_TOKEN account must have been granted access. 4-bit NF4 on the Kaggle T4. Decoding is
+# greedy and fixed; the backend overrides the model's own generation_config.json.
+backend: hf_transformers
+model: meta-llama/Llama-3.1-8B-Instruct
+hf_source: meta-llama/Llama-3.1-8B-Instruct
+hf_revision: 0e9e39f249a16976918f6564b8830bc894c89659
+licence: Llama 3.1 Community License
+quantization: 4bit                   # bitsandbytes NF4 (the `gpu` extra)
+compute_dtype: float16               # the T4 has no bfloat16; the pilot checks for overflow
+prompt_template: hi                  # unused: generate_answers.py builds each language's prompt
+context_passages: 3                  # as m0.yaml: the top-3 retrieved passages
+decoding:
+  temperature: 0.0
+  max_new_tokens: 256
