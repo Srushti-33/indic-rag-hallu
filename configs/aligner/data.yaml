@@ -1,0 +1,18 @@
+# Training and validation pairs for the C3 aligner (PLAN T63, DECISIONS D-053).
+# Fixed before any training. Built by scripts/build_aligner_data.py.
+seed: 13
+langs: [hi, bn, ta, te, mr, kn, ml, gu, pa]
+# The premise windows of inference (configs/detection/m1.yaml: nli.window_sentences and
+# nli.window_stride), so training pairs look like the pairs the aligner scores.
+window_sentences: 3
+window_stride: 2
+# IndicQA neutral pairs: the share taken from the same passage ("near-topic"); the rest are
+# windows of another passage ("off-topic").
+near_topic_share: 0.5
+# IndicXNLI train pairs per label and language (D-053). Its dev files are used whole, for
+# reporting only: model selection uses the claim-evidence val pairs.
+xnli_train_per_label: 3000
+# Translated RAGTruth (T61): every language whose file exists is used, and the summary
+# lists which ones were.
+ragtruth_dir: data/processed/ragtruth
+out_dir: data/processed/aligner

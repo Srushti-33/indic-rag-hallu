@@ -7,6 +7,13 @@ Dated log of what was done, what broke, and what's next. Newest first.
 ## 2026-12-15
 
 **Done**
+- **T63 aligner data, before any training (D-053).** `src/indichallu/data/synth/aligner_pairs.py` and `scripts/build_aligner_data.py` build premise–hypothesis pairs in the aligner's inference windows from three sources:
+  - IndicXNLI, 3,000 pairs per label per language;
+  - IndicQA claim–evidence triples (copy / injected / near- or off-topic);
+  - translated RAGTruth sentences labelled by their spans.
+
+  Train and val never share a passage or response, and test passages are never read. D-053 also fixes the five candidates (the current mDeBERTa aligner added), one recipe and the selection rule (macro val AUROC of P(entail)). IndicXNLI is pinned by SHA-256.
+- **Bug found while building:** `inject_numerical` listed every candidate value, and a 13-digit number in a Tamil passage exhausted memory (it also hung Docker). The value is now drawn as an index; the draw is unchanged for every value and seed tested, so the pilots are rebuilt as before.
 - **T70 agreement measures, before any annotation (D-052).** `src/indichallu/eval/agreement.py` reports:
   - response level: Cohen's κ (three labels, and hallucinated vs not), observed agreement and confusion counts;
   - span level: Krippendorff's α (nominal) on tokens (primary) and non-space characters, binary and by type and relation, plus character F1, token IoU and exact-span F1 on the same scale as the detector results.

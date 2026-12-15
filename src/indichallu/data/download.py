@@ -22,6 +22,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_DATA_ROOT = REPO_ROOT / "data" / "raw"
 INDICQA_CONFIG = REPO_ROOT / "configs" / "data" / "indicqa.yaml"
 RAGTRUTH_CONFIG = REPO_ROOT / "configs" / "data" / "ragtruth.yaml"
+INDICXNLI_CONFIG = REPO_ROOT / "configs" / "data" / "indicxnli.yaml"
 
 USER_AGENT = "indichallu-downloader"  # generic; no personal details (CLAUDE.md privacy)
 CHUNK = 1 << 16
@@ -45,6 +46,8 @@ class PinnedDataset:
     revision: str
     licence: str
     files: dict[str, PinnedFile]  # keyed by language code (IndicQA) or file role (RAGTruth)
+    # keep the repository path on disk, for repos whose folders reuse file names (IndicXNLI)
+    keep_paths: bool = False
 
     def url(self, lang: str) -> str:
         if self.repo_type == "github":
@@ -52,9 +55,13 @@ class PinnedDataset:
         return hf_resolve_url(self.repo, self.files[lang].path, self.revision, self.repo_type)
 
     def local_path(self, lang: str, data_root: str | Path = DEFAULT_DATA_ROOT) -> Path:
-        """``<data_root>/<repo name>/<revision[:12]>/<file name>``: versioned on disk."""
+        """``<data_root>/<repo name>/<revision[:12]>/<file name>``: versioned on disk. With
+        ``keep_paths`` the file's whole repository path replaces its name."""
         name = self.repo.split("/")[-1].lower()
-        return Path(data_root) / name / self.revision[:12] / Path(self.files[lang].path).name
+        path = Path(self.files[lang].path)
+        return (
+            Path(data_root) / name / self.revision[:12] / (path if self.keep_paths else path.name)
+        )
 
 
 def hf_resolve_url(repo: str, path: str, revision: str, repo_type: str = "dataset") -> str:
@@ -84,6 +91,7 @@ def load_pinned_dataset(config: str | Path = INDICQA_CONFIG) -> PinnedDataset:
         revision=raw["revision"],
         licence=raw["licence"],
         files=files,
+        keep_paths=bool(raw.get("keep_paths", False)),
     )
 
 
