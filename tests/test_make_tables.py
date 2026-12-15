@@ -334,6 +334,7 @@ def ragtruth_summary():
         "run_id": "20261215-000000-t61-translate-deadbeef",
         "git_commit": "0123456789abcdef",
         "selected": 10,
+        "skipped: response contains the markers": 4,
         "dropped: markers broken": 2,
         "dropped: ambiguous relation": 1,
         "kept (train, faithful)": 3,
@@ -366,7 +367,17 @@ def test_ragtruth_block_reports_drops_span_bias_and_prevalence_per_language():
     with the multi-span and prevalence biases the decision says the card must state."""
     md = mt.render_ragtruth(ragtruth_summary())
     assert "(runs `20261215-000000-t61-translate-deadbeef` (commit `0123456`))" in md
-    assert "| Hindi (`hi`) | 10 | 7 | 2 | 1 | 0 | 3 / 2 / 0 | 1 / 1 / 0 | 2.00 |" in md
+    row = "| Hindi (`hi`) | 4 | 10 | 7 | 3 (1 ambiguous relation, 2 markers broken) "
+    assert row + "| 3 / 2 / 0 | 1 / 1 / 0 | 2.00 |" in md
     assert "| Hindi (`hi`) | 4/4 (100.0%) | 2/3 (66.7%) | 1/2 (50.0%) | 0/1 (0.0%) |" in md
     assert "| Hindi (`hi`) | 30/100 (30.0%) | 5/10 (50.0%) | 2/10 (20.0%) | 2/5 (40.0%) |" in md
     assert md.index("Hindi") < md.index("Marathi")  # configs/languages.yaml order, not file order
+
+
+def test_ragtruth_block_refuses_counts_that_do_not_add_up():
+    """A dropped reason the renderer did not count (renamed, or new) must fail loudly, not
+    show as 0 (Claude on #101)."""
+    bad = ragtruth_summary()
+    bad["per_language"]["hi"] = {**bad["per_language"]["hi"], "selected": 11}
+    with pytest.raises(ValueError, match="hi: kept 7 \\+ dropped 3 != selected 11"):
+        mt.render_ragtruth(bad)
