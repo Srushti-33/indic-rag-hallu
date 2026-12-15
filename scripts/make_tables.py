@@ -46,6 +46,7 @@ M1_SYSTEMS = {
     "ours": "Ours (claims → NLI)",
     "b1_sentence_nli": "B1 sentence-level NLI",
     "b2_lettucedetect": "B2 LettuceDetect v2 mmBERT (zero-shot)",
+    "b3_judge": "B3 LLM judge: Gemma 3 12B (zero-shot)",
     "b5_translate_test": "B5 translate-test: IndicTrans2 → English LettuceDetect (zero-shot)",
 }
 

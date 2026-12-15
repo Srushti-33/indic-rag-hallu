@@ -4,6 +4,14 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 ---
 
+## 2026-12-15
+
+**Done**
+- **T58 baseline B3, code (D-048).** An open LLM judge: `google/gemma-3-12b-it` (approved 15 Dec; a different family from all three generators), 4-bit NF4 with float32 activations through a new `HFTransformersBackend` (also for the T56 generators) and a `gpu` extra (bitsandbytes, accelerate) that only the notebook installs. The prompt is fixed before any evaluation: the reply starts with `VERDICT:`, so P(YES) at the first token is the AUROC score; copied spans are located in the original answer, and a YES with no located span covers the whole answer. `run_val_eval.py --b3 b3_judge` runs it zero-shot and writes every reply to the run folder. Testing caught that YAML reads bare YES/NO as booleans.
+
+**Next**
+- Kaggle: the T61 marker pilot (already in the notebook), then a first B3 run on Hindi val to measure speed and check the outputs.
+
 ## 2026-12-14
 
 **Done**
