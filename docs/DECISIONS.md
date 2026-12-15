@@ -757,3 +757,19 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
   - The cap is fixed in a PR before the full run.
 - **Float16 overflow** usually shows as answers with no letter at all ("!!!!"), and sometimes as empty answers or answers cut at the token limit. `summary.json` counts all three. A generator that degenerates in the pilot moves to float32 activations before the full run. That changes its cache identity, so mixed answers are impossible.
 - **Disk.** The three downloads total about 39 GB in one session. `scripts/free_model_cache.py` deletes Qwen2.5's cached files before Llama downloads.
+
+## D-052 · Inter-annotator agreement: what is measured, on which units (2026-12-15, T70, before any annotation)
+
+- **Context.** CLAUDE.md §3 row 12 requires annotator agreement on the gold set, computed by script, as Cohen's κ and/or Krippendorff's α, span-level. The measures are fixed now, before the pilot (T66) and the main annotation (T69), so that no choice is made after seeing the labels. The code is `src/indichallu/eval/agreement.py`.
+- **Items.** Agreement is computed on the items both annotators labelled. Items one annotator flagged without labels (guidelines §8) are left out, and their number is reported. The two answers must be identical texts.
+- **Response level.** Cohen's κ on the three labels (faithful / hallucinated / refusal), and on hallucinated vs not. Both are reported with the observed agreement and the confusion counts.
+- **Span level.** Krippendorff's α (nominal) on two units:
+  - **tokens**, the primary unit: the tokeniser of the span metrics (`text.sentseg.tokens`). A token is marked if any of its characters is in a span. Spans are whole words (D-050), so a token is either inside one span or outside all;
+  - **non-space characters**, the secondary unit: a space inside a span carries no content.
+
+  On tokens, α is also computed by type (`O`, the four types, `UNTYPED`) and by relation (`O`, conflict, baseless). Every token of the item counts, unmarked ones included. α is used here rather than κ because it extends to a third annotator and to missing values without a new definition.
+- **Overlap scores**, so annotator–annotator agreement reads on the same scale as detector–gold results: character F1, token IoU and exact-span F1, defined as in `eval/spans.py`. All three are symmetric, so neither annotator plays "gold".
+- **Per language and pooled.** Every measure is reported for each language and for all languages together (CLAUDE.md §3 row 16). Unpaired items are counted within their language.
+- **Undefined values** are reported as missing, never as 0 or 1: no item in common, or no variation (for example every token unmarked by both annotators).
+- **Checked.** On Krippendorff's worked example (2011, "Computing Krippendorff's Alpha-Reliability", nominal data, 4 coders × 12 units with missing values) the implementation gives α = 0.7434; the paper reports 0.743. On 300 random tables with missing values it matches the `krippendorff` package (installed for this check only, not a dependency) to within 1e-15, and κ matches scikit-learn's `cohen_kappa_score` to within 1e-15.
+- **Not decided here:** how agreement is reported in the paper (per language and pooled, with confidence intervals) and the adjudication procedure. Both are left for T70, once the double-annotated set exists.

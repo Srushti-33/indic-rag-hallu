@@ -376,7 +376,7 @@ Proposed; becomes D-028 once Yousuf approves it:
 | T67 | Annotation tool (`annotate/app.py`, Gradio): answer and its retrieved passages, select a span, pick a type, JSONL with original character offsets; tests for offset round-trips. **Built 15 Dec (D-050)**: whole-word spans, blind items, append-only saves that resume; a mouse-selection check in a real browser is left for before the pilot | K | T66 v0.1 | 22 Jan |
 | T68 | Gold sample: natural generations (T56) for **test** questions in hi and mr, stratified by generator and by whether the gold passage was retrieved; size per language fixed before sampling | S | T56 | 31 Jan |
 | T69 | Annotation: every item by one annotator, at least 20% by two, blind to detector output | all | T66 v1.0, T67, T68 | 21 Feb |
-| T70 | Agreement (Cohen's κ, Krippendorff's α, span level) by `eval/agreement.py`; adjudication of disagreements; `docs/dataset_card.md` gold section generated | Y | T69 | 28 Feb |
+| T70 | Agreement (Cohen's κ, Krippendorff's α, span level) by `eval/agreement.py`; adjudication of disagreements; `docs/dataset_card.md` gold section generated. **Measures fixed and coded 15 Dec (D-052)**, checked against Krippendorff's worked example; reporting and adjudication wait for T69 | Y | T69 | 28 Feb |
 
 ### M3 — final experiments (1 – 15 Mar)
 | # | Task | Owner | Dep | Target |
