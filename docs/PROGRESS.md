@@ -7,6 +7,11 @@ Dated log of what was done, what broke, and what's next. Newest first.
 ## 2026-12-15
 
 **Done**
+- **T70 agreement measures, before any annotation (D-052).** `src/indichallu/eval/agreement.py` reports:
+  - response level: Cohen's κ (three labels, and hallucinated vs not), observed agreement and confusion counts;
+  - span level: Krippendorff's α (nominal) on tokens (primary) and non-space characters, binary and by type and relation, plus character F1, token IoU and exact-span F1 on the same scale as the detector results.
+
+  α reproduces Krippendorff's worked example (0.7434; the paper reports 0.743) and matches the `krippendorff` package on 300 random tables; κ matches scikit-learn. The pilot (T66) can be scored as soon as it is annotated.
 - **T56 generators set up (D-051).** Configs for the three generators, pinned to revisions checked on the Hub: Qwen3-4B-Instruct-2507 (float16, the M0 model's own weights, so B4 scores the exact generator), Qwen2.5-7B-Instruct and Llama-3.1-8B-Instruct (4-bit NF4).
   - Found before generating: Qwen2.5-7B's `generation_config.json` sets `repetition_penalty: 1.05`, which transformers applies even in greedy mode. The HF backend now states greedy in full (`num_beams=1`, `repetition_penalty=1.0`, `no_repeat_ngram_size=0`), so all three generators share one decoding. Checked on a small model.
   - `generate_answers.py` writes `generations.jsonl` and `summary.json` (speed, tokens, answers cut at the token limit, empty answers) and accepts `--require-clean`. `scripts/free_model_cache.py` frees disk between models.
