@@ -81,6 +81,7 @@ def test_replace_block_and_check(tmp_path, monkeypatch):
     monkeypatch.setattr(mt, "M1_VAL", tmp_path / "no-m1.json")  # M0-only document
     monkeypatch.setattr(mt, "M1_ENTITY", tmp_path / "no-entity.json")
     monkeypatch.setattr(mt, "RETRIEVAL_VAL", tmp_path / "no-retrieval.json")
+    monkeypatch.setattr(mt, "RAGTRUTH", tmp_path / "no-ragtruth.json")
     assert mt.main(["--check"]) == 1  # stale
     assert mt.main([]) == 0
     assert mt.main(["--check"]) == 0
@@ -326,3 +327,46 @@ def test_retrieval_block_names_the_rule_the_choice_and_every_language():
     assert "| Tamil (`ta`) | 20 | 2 | 0.600 | 0.400 | 0.500 | 0.300 |" in md
     assert "| **Pooled** | 30 | 6 | 0.700 | 0.700 | 0.600 | 0.600 |" in md
     assert "| **Macro** (mean over languages) | — | — | 0.700 | 0.500 | 0.600 | 0.400 |" in md
+
+
+def ragtruth_summary():
+    lang = {
+        "run_id": "20261215-000000-t61-translate-deadbeef",
+        "git_commit": "0123456789abcdef",
+        "selected": 10,
+        "dropped: markers broken": 2,
+        "dropped: ambiguous relation": 1,
+        "kept (train, faithful)": 3,
+        "kept (train, hallucinated)": 2,
+        "kept (val, faithful)": 1,
+        "kept (val, hallucinated)": 1,
+        "seconds": 7200.0,
+        "by_spans": {
+            "0": {"kept": 4, "selected": 4},
+            "1": {"kept": 2, "selected": 3},
+            "2": {"kept": 1, "selected": 2},
+            "3+": {"kept": 0, "selected": 1},
+        },
+        "prevalence": {
+            "train": {
+                "available": {"hallucinated": 30, "responses": 100},
+                "selected": {"hallucinated": 5, "responses": 10},
+            },
+            "test": {
+                "available": {"hallucinated": 2, "responses": 10},
+                "selected": {"hallucinated": 2, "responses": 5},
+            },
+        },
+    }
+    return {"label": "translated RAGTruth", "per_language": {"mr": lang, "hi": dict(lang)}}
+
+
+def test_ragtruth_block_reports_drops_span_bias_and_prevalence_per_language():
+    """T61 / D-047: the dataset card's translated-RAGTruth tables come from the run summary,
+    with the multi-span and prevalence biases the decision says the card must state."""
+    md = mt.render_ragtruth(ragtruth_summary())
+    assert "(runs `20261215-000000-t61-translate-deadbeef` (commit `0123456`))" in md
+    assert "| Hindi (`hi`) | 10 | 7 | 2 | 1 | 0 | 3 / 2 / 0 | 1 / 1 / 0 | 2.00 |" in md
+    assert "| Hindi (`hi`) | 4/4 (100.0%) | 2/3 (66.7%) | 1/2 (50.0%) | 0/1 (0.0%) |" in md
+    assert "| Hindi (`hi`) | 30/100 (30.0%) | 5/10 (50.0%) | 2/10 (20.0%) | 2/5 (40.0%) |" in md
+    assert md.index("Hindi") < md.index("Marathi")  # configs/languages.yaml order, not file order
