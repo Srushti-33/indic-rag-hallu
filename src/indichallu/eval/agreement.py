@@ -167,7 +167,20 @@ def span_overlap(pairs: Sequence[tuple[Record, Record]]) -> dict[str, float | in
 
 
 def agreement(a: Sequence[Record], b: Sequence[Record]) -> dict:
-    """Everything T70 reports for one pair of annotators."""
+    """Everything T70 reports for one pair of annotators, pooled and per language
+    (CLAUDE.md §3 row 16: every metric per language AND pooled). Unpaired items are
+    counted within their language too."""
+    langs = sorted({r.lang for r in [*a, *b]})
+    return {
+        "pooled": _agreement(a, b),
+        "per_language": {
+            lang: _agreement([r for r in a if r.lang == lang], [r for r in b if r.lang == lang])
+            for lang in langs
+        },
+    }
+
+
+def _agreement(a: Sequence[Record], b: Sequence[Record]) -> dict:
     pairs = pair_records(a, b)
     resp_a = [ra.labels.response.value for ra, _ in pairs]
     resp_b = [rb.labels.response.value for _, rb in pairs]

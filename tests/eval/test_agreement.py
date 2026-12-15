@@ -19,7 +19,7 @@ H11 = "उनका जन्म 19 नवंबर 1828 को ग्वाल�
 N = None
 
 
-def rec(rid, answer, response, *spans):
+def rec(rid, answer, response, *spans, lang="hi"):
     """spans: (text, type or None, relation)"""
     out = []
     for text, type_, relation in spans:
@@ -28,7 +28,7 @@ def rec(rid, answer, response, *spans):
     return Record.model_validate(
         {
             "id": rid,
-            "lang": "hi",
+            "lang": lang,
             "split": "test",
             "source": "natural",
             "question": "प्रश्न?",
@@ -82,7 +82,7 @@ def test_identical_annotators_agree_perfectly():
         rec("hi-2", H11, "hallucinated", ("ग्वालियर", "LOCATION", "conflict")),
         rec("hi-3", H3, "faithful"),
     ]
-    r = agreement(items, items)
+    r = agreement(items, items)["pooled"]
     assert r["items_both"] == 3 and r["response"]["kappa"] == 1.0
     spans = r["spans"]
     assert spans["alpha_token"] == spans["alpha_char"] == spans["alpha_token_type"] == 1.0
@@ -92,7 +92,7 @@ def test_identical_annotators_agree_perfectly():
 def test_a_wider_span_and_a_different_type_cost_what_they_should():
     a = [rec("hi-1", H3, "hallucinated", ("8,000", "NUMERICAL", "conflict"))]
     b = [rec("hi-1", H3, "hallucinated", ("8,000 रुपये", None, "conflict"))]
-    r = agreement(a, b)
+    r = agreement(a, b)["pooled"]
     assert r["response"]["observed"] == 1.0
     s = r["spans"]
     assert s["exact_f1"] == 0.0  # different offsets
@@ -115,14 +115,14 @@ def test_span_units_count_tokens_and_non_space_characters():
 def test_pairs_need_labels_on_both_sides_and_the_same_answer():
     a = [rec("hi-1", H3, "faithful"), rec("hi-2", H11, "faithful")]
     b = [rec("hi-2", H11, "faithful"), rec("hi-3", H3, "faithful")]
-    r = agreement(a, b)
+    r = agreement(a, b)["pooled"]
     assert (r["items_both"], r["items_only_a"], r["items_only_b"]) == (1, 1, 1)
     with pytest.raises(ValueError, match="different answer"):
         pair_records([rec("hi-1", H3, "faithful")], [rec("hi-1", H3 + " ", "faithful")])
 
 
 def test_nothing_in_common_gives_undefined_values():
-    r = agreement([rec("hi-1", H3, "faithful")], [rec("hi-2", H3, "faithful")])
+    r = agreement([rec("hi-1", H3, "faithful")], [rec("hi-2", H3, "faithful")])["pooled"]
     assert r["items_both"] == 0 and r["response"]["kappa"] is None
     assert r["response"]["observed"] is None and r["spans"]["alpha_token"] is None
 
@@ -130,7 +130,7 @@ def test_nothing_in_common_gives_undefined_values():
 def test_one_annotator_marks_a_span_the_other_does_not():
     a = [rec("hi-1", H3, "hallucinated", ("8,000", "NUMERICAL", "conflict"))]
     b = [rec("hi-1", H3, "faithful")]
-    r = agreement(a, b)
+    r = agreement(a, b)["pooled"]
     assert r["response"]["confusion"] == {"hallucinated|faithful": 1}
     assert r["spans"]["token_iou"] == 0.0 and r["spans"]["exact_f1"] == 0.0
     assert r["spans"]["alpha_token"] < 1
@@ -159,3 +159,23 @@ def test_overlap_scores_equal_the_detector_span_metrics():
         m["token_iou"],
         m["exact_f1"],
     )
+
+
+def test_every_measure_is_reported_per_language_and_pooled():
+    """CodeRabbit on #100: a Hindi 1.0 and a Marathi 0.0 must not hide in a pooled 0.5."""
+    a = [
+        rec("hi-1", H3, "hallucinated", ("8,000", "NUMERICAL", "conflict")),
+        rec("mr-1", H3, "faithful", lang="mr"),
+        rec("mr-2", H11, "faithful", lang="mr"),
+    ]
+    b = [
+        rec("hi-1", H3, "hallucinated", ("8,000", "NUMERICAL", "conflict")),
+        rec("mr-1", H3, "hallucinated", ("8,000", "NUMERICAL", "conflict"), lang="mr"),
+    ]
+    r = agreement(a, b)
+    assert set(r) == {"pooled", "per_language"} and set(r["per_language"]) == {"hi", "mr"}
+    hi, mr = r["per_language"]["hi"], r["per_language"]["mr"]
+    assert hi["response"]["observed"] == 1.0 and mr["response"]["observed"] == 0.0
+    assert r["pooled"]["response"]["observed"] == 0.5
+    assert (mr["items_both"], mr["items_only_a"], hi["items_only_a"]) == (1, 1, 0)
+    assert hi["spans"]["exact_f1"] == 1.0 and mr["spans"]["exact_f1"] == 0.0
