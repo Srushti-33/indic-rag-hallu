@@ -116,6 +116,7 @@ def test_the_full_run_settings_follow_the_pilot():
     cfg = trt.load_config()
     pilot = json.loads((ROOT / "results" / "m1" / "ragtruth_marker_pilot.json").read_text("utf-8"))
     assert len(pilot["per_language"]) == 9 and pilot["dirty"] is False
+    assert pilot["git_commit"].startswith("6e0b4e8")  # the run D-047's outcome cites
     assert cfg["style"] == pilot["chosen_style"] == "square"
     assert cfg["style"] == trt.choose_style(pilot["pooled_survival"], list(cfg["markers"]))
     assert cfg["max_responses"] == 500
@@ -141,6 +142,20 @@ def test_run_writes_records_and_counts(env, monkeypatch):
     s = json.loads((tmp / "run.json").read_text("utf-8"))["per_language"]["hi"]
     assert s["skipped: response contains the markers"] == 1 and s["selected"] == 4
     assert s["kept (train, hallucinated)"] == 1 and s["spans kept"] == 2
+    # rt1 (2 spans), rt2 (1 span), rt3, rt4 (none): every selected response was kept
+    assert sum(v["selected"] for v in s["by_spans"].values()) == s["selected"] == 4
+    assert all(v["kept"] == v["selected"] for v in s["by_spans"].values())
+
+
+def test_by_spans_shows_which_responses_lose_their_markers():
+    rows = [rt(str(i), "x.", [("x", "baseless")] * i) for i in range(5)]
+    got = trt.by_spans(rows, kept_ids={"0", "1", "3"})
+    assert got == {
+        "0": {"selected": 1, "kept": 1},
+        "1": {"selected": 1, "kept": 1},
+        "2": {"selected": 1, "kept": 0},
+        "3+": {"selected": 2, "kept": 1},
+    }
 
 
 def test_run_keeps_settings_per_language(env, monkeypatch):
