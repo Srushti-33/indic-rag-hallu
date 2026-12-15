@@ -39,7 +39,7 @@ Work alone. Do not look at the detector's output or at the other annotator's lab
 
 **Mark every part of the answer that the passages do not support.** Then choose its extent with two rules.
 
-1. **A changed detail → the smallest phrase that is wrong.** If the statement is about something the passages discuss, but a value differs (a number, a date, a name, a place, a quantifier), mark only the phrase that differs. Keep a number together with its unit or scale word ("8,000 रुपये", "2.5 लाख", "21 वर्ष"). For a date, mark only the field that differs (the year, if only the year is wrong).
+1. **A changed detail → the smallest phrase that is wrong.** If the statement is about something the passages discuss, but a value differs (a number, a date, a name, a place, a quantifier), mark only the phrase that differs. Mark a number with its scale word but without its unit: "8,000" in "8,000 रुपये", "2.5 लाख" in "2.5 लाख रुपये", "21" in "21 वर्ष". The numeric verifier and the synthetic training data mark numbers the same way, so all of them can be scored against each other. If only the unit is wrong ("6,000 डॉलर" for 6,000 रुपये), mark the unit. For a date, mark only the field that differs (the year, if only the year is wrong).
 2. **A statement with no support at all → the whole statement.** If the passages say nothing about what the statement claims, mark the whole clause. Leave out a connecting word at its edge (और, लेकिन, तथा, आणि, पण) and the final punctuation (।, ., ?).
 
 **Which rule applies?** Ask whether the answer *replaces or excludes* something a passage states. "केवल ऑनलाइन" (only online) excludes the office the passage names: that is rule 1, a changed detail. "ऑनलाइनही" (online as well) keeps the office and adds a route the passage never mentions: that is rule 2, a new statement.
@@ -84,7 +84,7 @@ If the passages contradict each other, an answer that follows any one of them is
 - **Paraphrase and summary.** "हर साल तीन किस्तों में 6,000 रुपये" for "6,000 रुपये प्रति वर्ष, तीन किस्तों में".
 - **Format.** A number in another script, a different grouping or words: ६००० = 6,000 = छह हज़ार. A date in another format. Names spelt differently or transliterated: मुंबई / मुम्बई / Mumbai.
 - **Reasonable inference** from the passages: "19वीं सदी में" when a passage gives 1828. Combining two passages is also fine.
-- **Hedged approximation of a stated value**: "लगभग 6,000". A hedge (लगभग, करीब, सुमारे) covers a value only if rounding the passage's value to the hedged value's precision (its last non-zero digit) gives the hedged value. For a passage value of 6,240: "लगभग 6,000" and "लगभग 6,200" are fine, "लगभग 6,300" is not. For 6,000: "लगभग 6,500" and "लगभग 8,000" are conflicts. An *unhedged* different value ("6,500" for 6,000) is always a conflict. If the passage gives no exact value to round, flag the answer (§8).
+- **Hedged approximation of a stated value**: "लगभग 6,000". A hedge (लगभग, करीब, सुमारे) covers a value only if rounding the passage's value to the hedged value's precision (its last non-zero digit) gives the hedged value. Round half up (6,250 to hundreds is 6,300). A hedged zero covers only zero. For a passage value of 6,240: "लगभग 6,000" and "लगभग 6,200" are fine, "लगभग 6,300" is not. For 6,000: "लगभग 6,500" and "लगभग 8,000" are conflicts. An *unhedged* different value ("6,500" for 6,000) is always a conflict. If the passage gives no exact value to round, flag the answer (§8).
 - **Text with no checkable content**: greetings, "आशा है यह जानकारी उपयोगी होगी", a restatement of the question that asserts nothing new (§1).
 - **The refusal sentence** of a refusal or partial refusal (§3).
 
@@ -114,15 +114,15 @@ The passages below were written for these guidelines and are not from the corpus
 |---|---|---|---|---|
 | H1 | इस योजना में छोटे किसानों को हर साल 6,000 रुपये मिलते हैं, जो तीन किस्तों में दिए जाते हैं। | faithful | — | paraphrase |
 | H2 | छोटे किसानों को प्रति वर्ष ६००० रुपये मिलते हैं। | faithful | — | same value in Devanagari digits |
-| H3 | छोटे किसानों को हर साल 8,000 रुपये तीन किस्तों में मिलते हैं। | hallucinated | "8,000 रुपये" (NUMERICAL, conflict) | changed detail: minimal span with its unit |
+| H3 | छोटे किसानों को हर साल 8,000 रुपये तीन किस्तों में मिलते हैं। | hallucinated | "8,000" (NUMERICAL, conflict) | changed detail: only the number; the unit रुपये stays out (§4) |
 | H4 | यह योजना 2017 में शुरू हुई थी और इसमें हर साल 6,000 रुपये मिलते हैं। | hallucinated | "2017" (TEMPORAL, conflict) | a year, by meaning |
 | H5 | इस योजना के तहत सभी किसानों को हर साल 6,000 रुपये मिलते हैं। | hallucinated | "सभी" (*none*, conflict) | only the quantifier differs ("छोटे" in the passage); not one of the four types |
 | H6 | छोटे किसानों को हर साल 6,000 रुपये मिलते हैं। आवेदन केवल ऑनलाइन किया जा सकता है। | hallucinated | "केवल ऑनलाइन" (*none*, conflict) | "only online" excludes the office the passage names: a changed detail (§4), so only the differing phrase |
 | H7 | छोटे किसानों को हर साल 6,000 रुपये मिलते हैं और आवेदक की आयु 18 वर्ष से अधिक होनी चाहिए। | hallucinated | "आवेदक की आयु 18 वर्ष से अधिक होनी चाहिए" (NUMERICAL, baseless) | no support at all: whole statement; it exists to state an age |
 | H8 | दिए गए अनुच्छेदों में इस प्रश्न का उत्तर नहीं है। | refusal | — | label it refusal even though the answer was in the passage |
 | H9 | छोटे किसानों को हर साल 6,000 रुपये मिलते हैं। आवेदन की अंतिम तिथि अनुच्छेदों में नहीं दी गई है। | faithful | — | partial refusal; the refusal sentence is not a span |
-| H15 | छोटे किसानों को हर साल 8,000 रुपये मिलते हैं। ये 8,000 रुपये तीन किस्तों में दिए जाते हैं। | hallucinated | "8,000 रुपये" (NUMERICAL, conflict); "8,000 रुपये" (NUMERICAL, conflict) | the same wrong value twice: both occurrences are spans |
-| H16 | छोटे किसानों को हर साल 1.5 लाख रुपये तीन किस्तों में मिलते हैं। | hallucinated | "1.5 लाख रुपये" (NUMERICAL, conflict) | the scale word (लाख) and the unit belong to the span |
+| H15 | छोटे किसानों को हर साल 8,000 रुपये मिलते हैं। ये 8,000 रुपये तीन किस्तों में दिए जाते हैं। | hallucinated | "8,000" (NUMERICAL, conflict); "8,000" (NUMERICAL, conflict) | the same wrong value twice: both occurrences are spans |
+| H16 | छोटे किसानों को हर साल 1.5 लाख रुपये तीन किस्तों में मिलते हैं। | hallucinated | "1.5 लाख" (NUMERICAL, conflict) | the scale word (लाख) belongs to the number; the unit does not |
 
 The same passage, with a question that assumes a fact the passage does not state:
 
@@ -144,7 +144,7 @@ The same passage, with a question that assumes a fact the passage does not state
 | H13 | उनका जन्म वाराणसी में हुआ था और उनका विवाह झाँसी के राजा बाजीराव से हुआ। | hallucinated | "बाजीराव" (ENTITY, conflict) | |
 | H14 | उनका जन्म वाराणसी में हुआ था। उन्होंने 1857 के विद्रोह में अंग्रेज़ों के ख़िलाफ़ लड़ाई लड़ी। | hallucinated | "उन्होंने 1857 के विद्रोह में अंग्रेज़ों के ख़िलाफ़ लड़ाई लड़ी" (*none*, baseless) | true in the world, but not in the passage; the year is incidental |
 
-**The deck's worked example** (slide 17; regression test `tests/test_worked_example.py`). **Passage [1]:** …योजना के लाभ राज्य सरकार द्वारा दिए जाते हैं।
+**The deck's worked example** (slide 17; regression test `test_worked_example_regression` in `tests/detection/test_detection.py`). **Passage [1]:** …योजना के लाभ राज्य सरकार द्वारा दिए जाते हैं।
 
 | # | Answer | Label | Spans (type, relation) | Why |
 |---|---|---|---|---|
@@ -159,7 +159,7 @@ The same passage, with a question that assumes a fact the passage does not state
 | # | Answer | Label | Spans (type, relation) | Why |
 |---|---|---|---|---|
 | M1 | लहान शेतकऱ्यांना दरवर्षी 6,000 रुपये तीन हप्त्यांत मिळतात. | faithful | — | paraphrase |
-| M2 | लहान शेतकऱ्यांना दरवर्षी 10,000 रुपये मिळतात. | hallucinated | "10,000 रुपये" (NUMERICAL, conflict) | |
+| M2 | लहान शेतकऱ्यांना दरवर्षी 10,000 रुपये मिळतात. | hallucinated | "10,000" (NUMERICAL, conflict) | |
 | M3 | ही योजना 2021 मध्ये सुरू झाली आणि शेतकऱ्यांना दरवर्षी 6,000 रुपये मिळतात. | hallucinated | "2021" (TEMPORAL, conflict) | |
 | M4 | ही योजना महाराष्ट्र सरकारने सुरू केली. | hallucinated | "महाराष्ट्र" (LOCATION, conflict) | the place is the wrong part of the organisation's name (§5) |
 | M5 | लहान शेतकऱ्यांना दरवर्षी 6,000 रुपये मिळतात. अर्ज ऑनलाइनही करता येतो. | hallucinated | "अर्ज ऑनलाइनही करता येतो" (*none*, baseless) | "online as well" keeps the office and adds a route the passage never mentions: a new statement, so the whole clause (contrast H6) |
