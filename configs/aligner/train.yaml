@@ -16,6 +16,11 @@ recipe:
   max_grad_norm: 1.0
   length_group: 50             # batches cut from length-sorted groups of 50 batches
   log_every: 50
+  # divergence guard, from 500 optimizer steps on (the fp16 scaler skips a few at the start)
+  guard_from_steps: 500
+  max_nonfinite_share: 0.01    # of micro-batch losses
+  max_skipped_share: 0.05      # of optimizer steps skipped by the fp16 gradient scaler
+  timing_skip_steps: 10        # first steps left out of seconds per step (CUDA start-up)
 eval_batch_size: 32
 # Smallest first. batch_size x grad_accum = effective_batch; the split only sets GPU memory.
 # Revisions and licences as in docs/RESOURCES.md.

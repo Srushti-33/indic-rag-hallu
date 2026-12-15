@@ -58,6 +58,8 @@ CONFIG = REPO_ROOT / "configs" / "aligner" / "train.yaml"
 DETECTION = REPO_ROOT / "configs" / "detection" / "m1.yaml"
 SELECTION = REPO_ROOT / "results" / "m1" / "aligner_selection.json"
 DATA_FILES = ("train", "val", "xnli_dev")
+# run settings every candidate and the reference must share (D-053: one recipe for all)
+SHARED = ("seed", "recipe", "normalize", "eval_batch_size", "data", "ragtruth_langs")
 EVAL_FILES = ("val", "xnli_dev")
 
 
@@ -252,6 +254,8 @@ def train_candidate(candidate, cfg, recipe, summary, prepared, args) -> Path:
                 max_steps=args.time_steps,
             )
         if timing:
+            if result["training"]["timing_includes_startup"]:
+                print("note: too few steps to leave out CUDA start-up from the timing")
             _write(run.path("timing.json"), result)
             est = result["training"]["estimated_total_seconds"] / 3600
             print(f"{candidate.name}: about {est:.2f} h for the full training", flush=True)
@@ -301,13 +305,17 @@ def reference(cfg, summary, prepared, args) -> Path:
 
 
 def select_runs(run_dirs: list[Path], out: Path) -> dict:
-    """D-053's rule over finished candidate runs; a reference run is shown, never selected."""
-    candidates, ref = [], None
+    """D-053's rule over finished candidate runs; a reference run is shown, never selected.
+    Every run must share the recipe, normalisation, seed and pair files; only a candidate's
+    own settings (model, learning rate, batch split) may differ. The commits are recorded."""
+    candidates, ref, shared = [], None, set()
     for d in run_dirs:
         meta = json.loads((Path(d) / "meta.json").read_text(encoding="utf-8"))
         if meta["status"] != "completed":
             raise ValueError(f"{d}: run status {meta['status']!r}, not completed")
-        mode = yaml.safe_load((Path(d) / "config.yaml").read_text(encoding="utf-8"))["mode"]
+        run_cfg = yaml.safe_load((Path(d) / "config.yaml").read_text(encoding="utf-8"))
+        mode = run_cfg["mode"]
+        shared.add(json.dumps({k: run_cfg[k] for k in SHARED}, sort_keys=True))
         if mode not in ("train", "reference"):
             raise ValueError(f"{d}: a {mode} run cannot be selected")
         m = json.loads((Path(d) / "metrics.json").read_text(encoding="utf-8"))
@@ -318,14 +326,21 @@ def select_runs(run_dirs: list[Path], out: Path) -> dict:
             raise ValueError("more than one reference run")
         else:
             ref = m
-    data = {json.dumps(m["data"], sort_keys=True) for m in candidates + ([ref] if ref else [])}
-    if len(data) != 1:
-        raise ValueError("the runs were trained or scored on different pair files")
+    if not candidates:
+        raise ValueError("no completed candidate runs among --runs")
+    if len(shared) != 1:
+        raise ValueError(f"the runs differ in recipe, normalisation, seed or pair files ({SHARED})")
+    commits = sorted({m["commit"] for m in candidates + ([ref] if ref else [])})
     rows = [
         {"name": m["candidate"]["name"], "n_params": m["n_params"], "selection": m["selection"]}
         for m in candidates
     ]
-    result = {"task": "T63 C3 aligner selection (D-053)", "data": candidates[0]["data"]}
+    result = {
+        "task": "T63 C3 aligner selection (D-053)",
+        "data": candidates[0]["data"],
+        "commits": commits,
+        "same_commit": len(commits) == 1,
+    }
     result.update(select(rows))
 
     def brief(m: dict) -> dict:

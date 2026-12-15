@@ -8,13 +8,14 @@ one-layer model learns in a few steps.
 import importlib.util
 import json
 import random
+import shutil
 from pathlib import Path
 
 import pytest
 import yaml
 
 from indichallu.data.synth.aligner_pairs import LABELS, NLIPair, write_pairs
-from indichallu.detection.aligner_train import encode_pairs
+from indichallu.detection.aligner_train import Candidate, Recipe, encode_pairs, train
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("ta", ROOT / "scripts" / "train_aligner.py")
@@ -200,6 +201,19 @@ def test_train_reference_and_select_end_to_end(setup):
     assert sel["selected"] in {"tiny-new", "tiny-nli"} and sel["langs"] == ["hi", "mr"]
     assert set(sel["candidates"]) == {"tiny-new", "tiny-nli"}
     assert sel["reference"]["model_id"].endswith("nli")
+    assert sel["same_commit"] and len(sel["commits"]) == 1
+    assert sel["margin_over_runner_up"] >= 0
+
+    # runs made with another recipe are never ranked together (Claude review on #103)
+    other = s["root"] / "other-recipe"
+    shutil.copytree(runs["t63-aligner-tiny-nli"], other)
+    cfg = yaml.safe_load((other / "config.yaml").read_text("utf-8"))
+    cfg["recipe"]["epochs"] = 3
+    (other / "config.yaml").write_text(yaml.safe_dump(cfg), "utf-8")
+    with pytest.raises(ValueError, match="differ in recipe"):
+        ta.select_runs([runs["t63-aligner-tiny-new"], other], s["root"] / "x.json")
+    with pytest.raises(ValueError, match="no completed candidate runs"):
+        ta.select_runs([runs["t63-aligner-reference"]], s["root"] / "x.json")
 
 
 def test_timing_run_saves_and_scores_nothing(setup):
@@ -210,6 +224,7 @@ def test_timing_run_saves_and_scores_nothing(setup):
     timing = json.loads((run / "timing.json").read_text("utf-8"))
     assert timing["training"]["optimizer_steps"] == 3 and timing["mode"] == "timing"
     assert timing["training"]["estimated_total_seconds"] >= 0
+    assert timing["training"]["timing_includes_startup"]  # 3 steps <= the 10 left out
     assert not (run / "metrics.json").exists() and not (run / "val_scores.jsonl").exists()
     assert set((s["root"] / "ckpt").glob("*")) == ckpts
     with pytest.raises(ValueError, match="timing run cannot be selected"):
@@ -249,6 +264,40 @@ def test_only_the_premise_is_truncated(tmp_path):
     assert stats == {"premise truncated": 1, "hypothesis truncated": 0, "pairs": 2}
     feats, stats = encode_pairs(tok, [("w2 w3", " ".join(WORDS))], 16)
     assert len(feats[0]["input_ids"]) == 16 and stats["hypothesis truncated"] == 1
+    # the chunk size only bounds memory: the encoding does not depend on it
+    pairs = [(long_premise, "w1 yes"), ("w2 w3", "w4 no"), ("w5", " ".join(WORDS))] * 3
+    assert encode_pairs(tok, pairs, 16, chunk=2) == encode_pairs(tok, pairs, 16)
+
+
+def test_uneven_micro_batches_give_the_mean_over_examples(tmp_path):
+    """3 + 1 examples in two micro-batches update the weights exactly as one batch of 4
+    (CodeRabbit on #103: the old 1/len(accum) weighting gave the lone example half)."""
+    import torch
+    from transformers import BertConfig, BertForSequenceClassification
+
+    tok, n = tiny_tokenizer(tmp_path)
+    conf = BertConfig(
+        vocab_size=n,
+        hidden_size=16,
+        num_hidden_layers=1,
+        num_attention_heads=2,
+        intermediate_size=32,
+        max_position_embeddings=64,
+        num_labels=3,
+        hidden_dropout_prob=0.0,
+        attention_probs_dropout_prob=0.0,
+    )
+    pairs = [("w1 w2 w3", "w4 yes"), ("w5", "w6 no"), ("w7 w8", "w9 maybe"), ("w10", "w11 yes")]
+    feats, _ = encode_pairs(tok, pairs, 32)
+    recipe = Recipe(epochs=1, effective_batch=4, max_length=32, warmup_ratio=0.0)
+    weights = []
+    for batch_size, accum in ((3, 2), (4, 1)):
+        torch.manual_seed(0)
+        model = BertForSequenceClassification(conf)
+        c = Candidate("x", "m", "r", "t", 1e-2, batch_size, accum)
+        train(model, tok, feats, [0, 2, 1, 0], c, recipe, seed=13, device="cpu", log=lambda r: None)
+        weights.append(torch.cat([p.detach().flatten() for p in model.parameters()]))
+    assert torch.allclose(weights[0], weights[1], atol=1e-6)
 
 
 def test_committed_config_is_d053():

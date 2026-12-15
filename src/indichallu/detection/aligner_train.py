@@ -43,12 +43,22 @@ class Recipe:
     max_grad_norm: float = 1.0
     length_group: int = 50  # batches are cut from length-sorted groups of this many batches
     log_every: int = 50  # optimizer steps between log lines
+    # divergence guard, checked at each log line from this many optimizer steps on
+    guard_from_steps: int = 500
+    max_nonfinite_share: float = 0.01  # of micro-batch losses
+    max_skipped_share: float = 0.05  # of optimizer steps skipped by the fp16 gradient scaler
+    timing_skip_steps: int = 10  # first steps left out of seconds per step (CUDA start-up)
 
     def __post_init__(self) -> None:
-        if self.epochs < 1 or self.effective_batch < 1 or self.max_length < 8:
-            raise ValueError(f"bad recipe {self}")
+        positive = ("epochs", "effective_batch", "length_group", "log_every", "guard_from_steps")
+        bad = [f for f in positive if not isinstance(getattr(self, f), int) or getattr(self, f) < 1]
+        if bad or self.max_length < 8 or self.max_grad_norm <= 0 or self.timing_skip_steps < 0:
+            raise ValueError(f"bad recipe {self}: {bad or 'max_length, max_grad_norm or timing'}")
         if not 0 <= self.warmup_ratio < 1:
             raise ValueError(f"warmup_ratio must be in [0, 1), got {self.warmup_ratio}")
+        for f in ("max_nonfinite_share", "max_skipped_share"):
+            if not 0 <= getattr(self, f) < 1:
+                raise ValueError(f"{f} must be in [0, 1), got {getattr(self, f)}")
 
 
 @dataclass(frozen=True)
@@ -198,8 +208,12 @@ def train(
     """Fine-tune ``model`` in place. ``labels`` are the model's own output indices.
 
     AdamW with weight decay except on biases and norms, linear decay after warm-up,
-    gradient clipping, float16 autocast on CUDA. ``max_steps`` stops early, for timing
-    only: such a model is never saved or scored."""
+    gradient clipping, float16 autocast on CUDA. The loss of an optimizer step is the mean
+    over its examples, however the micro-batches are sized. A step the fp16 gradient scaler
+    skips (inf or NaN gradients) does not advance the schedule, as in the HF Trainer, and is
+    counted; the run stops when too many losses are not finite or too many steps are
+    skipped. ``max_steps`` stops early, for timing only: such a model is never saved or
+    scored."""
     import torch
     from transformers import get_linear_schedule_with_warmup
 
@@ -226,7 +240,7 @@ def train(
     model.to(device)
     model.train()
 
-    step, micro, nonfinite = 0, 0, 0
+    step, micro, nonfinite, skipped = 0, 0, 0, 0
     window: list = []
     started = time.monotonic()
     step_times: list[float] = []
@@ -237,21 +251,26 @@ def train(
         for b0 in range(0, len(batches), candidate.grad_accum):
             t0 = time.monotonic()
             accum = batches[b0 : b0 + candidate.grad_accum]
+            n_examples = sum(len(b) for b in accum)
             for idx in accum:
                 enc = tokenizer.pad([dict(feats[i]) for i in idx], return_tensors="pt")
                 enc = {k: v.to(device) for k, v in enc.items()}
                 with torch.autocast(device_type="cuda", dtype=torch.float16, enabled=use_amp):
                     logits = model(**enc).logits
                 loss = torch.nn.functional.cross_entropy(logits.float(), y[idx].to(device))
-                scaler.scale(loss / len(accum)).backward()
+                scaler.scale(loss * (len(idx) / n_examples)).backward()
                 window.append(loss.detach())
                 micro += 1
             scaler.unscale_(opt)
             torch.nn.utils.clip_grad_norm_(model.parameters(), recipe.max_grad_norm)
+            scale = scaler.get_scale()
             scaler.step(opt)
             scaler.update()
             opt.zero_grad(set_to_none=True)
-            sched.step()
+            if use_amp and scaler.get_scale() < scale:  # the scaler skipped this update
+                skipped += 1
+            else:
+                sched.step()
             step += 1
             if torch.device(device).type == "cuda":
                 torch.cuda.synchronize()
@@ -268,29 +287,53 @@ def train(
                         "epoch": epoch,
                         "loss": float(losses[finite].mean()) if finite.any() else None,
                         "nonfinite_losses": nonfinite,
+                        "skipped_steps": skipped,
+                        "grad_scale": scaler.get_scale() if use_amp else None,
                         "lr": sched.get_last_lr()[0],
                         "elapsed_s": round(time.monotonic() - started, 1),
                     }
                 )
                 window = []
-                if micro >= 100 and nonfinite > 0.01 * micro:
-                    raise RuntimeError(
-                        f"{nonfinite} of {micro} losses were not finite: training diverged"
-                    )
+                check_divergence(step, micro, nonfinite, skipped, recipe)
             if done and max_steps is not None:
-                return _train_stats(step, total, warmup, micro, nonfinite, started, step_times)
-    return _train_stats(step, total, warmup, micro, nonfinite, started, step_times)
+                break
+        if max_steps is not None and step >= max_steps:
+            break
+    counts = {"micro_batches": micro, "nonfinite_losses": nonfinite, "skipped_steps": skipped}
+    return _train_stats(step, total, warmup, counts, started, step_times, recipe)
 
 
-def _train_stats(step, total, warmup, micro, nonfinite, started, step_times) -> dict:
-    steady = step_times[10:] or step_times  # the first steps include CUDA start-up
-    per_step = float(np.mean(steady)) if steady else 0.0
+def check_divergence(step: int, micro: int, nonfinite: int, skipped: int, recipe: Recipe) -> None:
+    """Stop a run whose losses or fp16 updates have gone bad, once ``guard_from_steps``
+    optimizer steps are done (the fp16 scaler skips a few steps at the start by design).
+
+    >>> check_divergence(499, 998, 998, 499, Recipe())  # too early to judge
+    >>> check_divergence(500, 1000, 10, 25, Recipe())  # at the limits
+    >>> check_divergence(500, 1000, 0, 26, Recipe())
+    Traceback (most recent call last):
+    RuntimeError: 26 of 500 optimizer steps were skipped by the fp16 gradient scaler
+    """
+    if step < recipe.guard_from_steps:
+        return
+    if nonfinite > recipe.max_nonfinite_share * micro:
+        raise RuntimeError(f"{nonfinite} of {micro} losses were not finite: training diverged")
+    if skipped > recipe.max_skipped_share * step:
+        raise RuntimeError(
+            f"{skipped} of {step} optimizer steps were skipped by the fp16 gradient scaler"
+        )
+
+
+def _train_stats(step, total, warmup, counts, started, step_times, recipe) -> dict:
+    skip = recipe.timing_skip_steps
+    steady = len(step_times) > skip
+    times = step_times[skip:] if steady else step_times
+    per_step = float(np.mean(times)) if times else 0.0
     return {
         "optimizer_steps": step,
         "total_steps": total,
         "warmup_steps": warmup,
-        "micro_batches": micro,
-        "nonfinite_losses": nonfinite,
+        **counts,
+        "timing_includes_startup": not steady,
         "train_seconds": round(time.monotonic() - started, 1),
         "seconds_per_step": round(per_step, 4),
         "estimated_total_seconds": round(per_step * total, 1),
@@ -414,4 +457,10 @@ def select(rows: Sequence[Mapping]) -> dict:
             for r in ranked
         ],
         "selected": ranked[0]["name"],
+        # unrounded, so a near-tie is visible next to the rounded rule
+        "margin_over_runner_up": (
+            ranked[0]["selection"]["value"] - ranked[1]["selection"]["value"]
+            if len(ranked) > 1
+            else None
+        ),
     }

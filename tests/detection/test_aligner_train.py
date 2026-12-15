@@ -39,6 +39,12 @@ def test_candidate_batches_must_make_the_effective_batch():
         cand(revision=" ")
     with pytest.raises(ValueError, match="warmup_ratio"):
         Recipe(warmup_ratio=1.0)
+    # a bad interval would train zero steps or divide by zero (CodeRabbit on #103)
+    for bad in ({"length_group": -1}, {"log_every": 0}, {"guard_from_steps": 0}):
+        with pytest.raises(ValueError, match="bad recipe"):
+            Recipe(**bad)
+    with pytest.raises(ValueError, match="max_skipped_share"):
+        Recipe(max_skipped_share=1.5)
 
 
 def test_head_labels_are_matched_by_name_and_other_heads_are_replaced():
