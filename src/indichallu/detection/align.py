@@ -89,7 +89,7 @@ class HFNLIModel:
     def __init__(
         self,
         model_id: str,
-        revision: str,
+        revision: str | None,  # None only for a local checkpoint folder (T63)
         max_length: int = 512,
         batch_size: int = 16,
         device: str | None = None,
