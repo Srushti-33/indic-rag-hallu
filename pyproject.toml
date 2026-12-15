@@ -48,6 +48,7 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "src"]
+pythonpath = ["."]
 # --doctest-modules: examples in docstrings are executed, so they can't drift from the code.
 addopts = "-ra --strict-markers --doctest-modules -m 'not slow and not gpu and not network'"
 markers = [
