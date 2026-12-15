@@ -14,6 +14,10 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
   Train and val never share a passage or response, and test passages are never read. D-053 also fixes the five candidates (the current mDeBERTa aligner added), one recipe and the selection rule (macro AUROC of P(entail) on the translated-RAGTruth val pairs). IndicXNLI is pinned by SHA-256.
 - **Bug found while building:** `inject_numerical` listed every candidate value, and a 13-digit number in a Tamil passage exhausted memory (it also hung Docker). The value is now drawn as an index; the draw is unchanged for every value and seed tested, so the pilots are rebuilt as before.
+- **T61 full run, hi and mr (D-047 outcome).** Run `20261215-122636-t61-translate-2a92482c` on Kaggle, commit a460bf6, clean. Summary committed as `results/m1/ragtruth_translation.json`; the translated records (`data/processed/ragtruth/{hi,mr}.jsonl`) stay out of git.
+  - hi kept 963 of 1,000 responses and mr 954. Responses with 3+ spans are kept less often (74.5% and 72.7%) than those with one (94.8% and 93.6%): a bias the dataset card must state.
+  - Each language took about 2 h, 12–15 times the pilot's time per language. The other seven are estimated at 20–24 GPU-hours.
+  - `spans kept` counts per-sentence pieces and `spans selected` counts English spans, so the two are not comparable (noted in D-047).
 - **T70 agreement measures, before any annotation (D-052).** `src/indichallu/eval/agreement.py` reports:
   - response level: Cohen's κ (three labels, and hallucinated vs not), observed agreement and confusion counts;
   - span level: Krippendorff's α (nominal) on tokens (primary) and non-space characters, binary and by type and relation, plus character F1, token IoU and exact-span F1 on the same scale as the detector results.
