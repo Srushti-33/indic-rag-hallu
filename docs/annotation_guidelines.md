@@ -123,7 +123,14 @@ The passages below were written for these guidelines and are not from the corpus
 | H9 | छोटे किसानों को हर साल 6,000 रुपये मिलते हैं। आवेदन की अंतिम तिथि अनुच्छेदों में नहीं दी गई है। | faithful | — | partial refusal; the refusal sentence is not a span |
 | H15 | छोटे किसानों को हर साल 8,000 रुपये मिलते हैं। ये 8,000 रुपये तीन किस्तों में दिए जाते हैं। | hallucinated | "8,000 रुपये" (NUMERICAL, conflict); "8,000 रुपये" (NUMERICAL, conflict) | the same wrong value twice: both occurrences are spans |
 | H16 | छोटे किसानों को हर साल 1.5 लाख रुपये तीन किस्तों में मिलते हैं। | hallucinated | "1.5 लाख रुपये" (NUMERICAL, conflict) | the scale word (लाख) and the unit belong to the span |
-| H17 | यह देश की सबसे बड़ी कृषि योजना है, क्योंकि इसमें छोटे किसानों को हर साल 6,000 रुपये मिलते हैं। | hallucinated | "यह देश की सबसे बड़ी कृषि योजना है" (*none*, baseless) | question: "यह देश की सबसे बड़ी कृषि योजना क्यों है?" The answer asserts what the question assumes, and no passage says it (§1). The reason clause is supported |
+
+The same passage, with a question that assumes a fact the passage does not state:
+
+**Question:** किसान सहायता योजना देश की सबसे बड़ी कृषि योजना क्यों है?
+
+| # | Answer | Label | Spans (type, relation) | Why |
+|---|---|---|---|---|
+| H17 | यह देश की सबसे बड़ी कृषि योजना है, क्योंकि इसमें छोटे किसानों को हर साल 6,000 रुपये मिलते हैं। | hallucinated | "यह देश की सबसे बड़ी कृषि योजना है" (*none*, baseless) | the answer asserts what the question assumes, and no passage says it (§1); the reason clause is supported |
 
 **Passage [1]:** रानी लक्ष्मीबाई का जन्म 19 नवंबर 1828 को वाराणसी में हुआ था। उनका विवाह झाँसी के राजा गंगाधर राव से हुआ।
 
