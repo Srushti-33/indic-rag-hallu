@@ -82,7 +82,13 @@ def krippendorff_alpha_nominal(units: Sequence[Sequence[Hashable | None]]) -> fl
 
 def pair_records(a: Sequence[Record], b: Sequence[Record]) -> list[tuple[Record, Record]]:
     """Items both annotators labelled, in id order. The answers must be identical: offsets
-    into different texts cannot be compared."""
+    into different texts cannot be compared. A duplicate id on either side (a bad merge of
+    save files) is refused, since it would count one item twice or drop one silently."""
+    for side, records in (("A", a), ("B", b)):
+        ids = [r.id for r in records]
+        dupes = sorted({i for i in ids if ids.count(i) > 1})
+        if dupes:
+            raise ValueError(f"annotator {side} has duplicate item ids: {dupes[:5]}")
     by_id = {r.id: r for r in b if r.labels is not None}
     pairs = []
     for ra in sorted((r for r in a if r.labels is not None), key=lambda r: r.id):
@@ -96,7 +102,9 @@ def pair_records(a: Sequence[Record], b: Sequence[Record]) -> list[tuple[Record,
 
 
 def _char_labels(record: Record, how: str) -> list[str]:
-    """One label per character of the answer: OUTSIDE, or the covering span's label."""
+    """One label per character of the answer: OUTSIDE, or the covering span's label. The
+    schema (``Labels``, ``Record``) guarantees gold spans do not overlap and end inside
+    the answer, so each character has at most one span."""
     out = [OUTSIDE] * len(record.answer)
     for s in record.labels.spans:
         if how == "binary":

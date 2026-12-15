@@ -9,8 +9,10 @@ from indichallu.eval.agreement import (
     cohen_kappa,
     krippendorff_alpha_nominal,
     pair_records,
+    span_overlap,
     span_units,
 )
+from indichallu.eval.spans import span_metrics
 
 H3 = "छोटे किसानों को हर साल 8,000 रुपये तीन किस्तों में मिलते हैं।"
 H11 = "उनका जन्म 19 नवंबर 1828 को ग्वालियर में हुआ था।"
@@ -123,3 +125,37 @@ def test_nothing_in_common_gives_undefined_values():
     r = agreement([rec("hi-1", H3, "faithful")], [rec("hi-2", H3, "faithful")])
     assert r["items_both"] == 0 and r["response"]["kappa"] is None
     assert r["response"]["observed"] is None and r["spans"]["alpha_token"] is None
+
+
+def test_one_annotator_marks_a_span_the_other_does_not():
+    a = [rec("hi-1", H3, "hallucinated", ("8,000", "NUMERICAL", "conflict"))]
+    b = [rec("hi-1", H3, "faithful")]
+    r = agreement(a, b)
+    assert r["response"]["confusion"] == {"hallucinated|faithful": 1}
+    assert r["spans"]["token_iou"] == 0.0 and r["spans"]["exact_f1"] == 0.0
+    assert r["spans"]["alpha_token"] < 1
+
+
+def test_duplicate_ids_are_refused():
+    one = rec("hi-1", H3, "faithful")
+    with pytest.raises(ValueError, match="annotator A has duplicate"):
+        pair_records([one, one], [one])
+    with pytest.raises(ValueError, match="annotator B has duplicate"):
+        pair_records([one], [one, one])
+
+
+def test_overlap_scores_equal_the_detector_span_metrics():
+    """Agreement and detector results are on one scale: B's spans scored as predictions
+    against A's as gold give the same numbers through eval/spans.py."""
+    a = rec("hi-1", H3, "hallucinated", ("8,000", "NUMERICAL", "conflict"))
+    b = rec("hi-1", H3, "hallucinated", ("8,000 रुपये", None, "conflict"))
+    s = H3.index("8,000 रुपये")
+    claim = {"text": "8,000 रुपये", "start": s, "end": s + 11, "verdict": "UNSUPPORTED"}
+    as_prediction = Record.model_validate({**a.model_dump(mode="json"), "claims": [claim]})
+    m = span_metrics([as_prediction])
+    o = span_overlap(pair_records([a], [b]))
+    assert (o["char_f1"], o["token_iou"], o["exact_f1"]) == (
+        m["span_f1"],
+        m["token_iou"],
+        m["exact_f1"],
+    )
