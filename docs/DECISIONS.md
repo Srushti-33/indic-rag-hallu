@@ -780,3 +780,71 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
 - **Undefined values** are reported as missing, never as 0 or 1: no item in common, or no variation (for example every token unmarked by both annotators).
 - **Checked.** On Krippendorff's worked example (2011, "Computing Krippendorff's Alpha-Reliability", nominal data, 4 coders × 12 units with missing values) the implementation gives α = 0.7434; the paper reports 0.743. On 300 random tables with missing values it matches the `krippendorff` package (installed for this check only, not a dependency) to within 1e-15, and κ matches scikit-learn's `cohen_kappa_score` to within 1e-15.
 - **Not decided here:** how agreement is reported in the paper (per language and pooled, with confidence intervals) and the adjudication procedure. Both are left for T70, once the double-annotated set exists.
+
+## D-053 · C3 aligner: training data, candidates, recipe and selection rule (2026-12-15, T63, before any training)
+
+- **Context.** C3 (CLAUDE.md §4.3) fine-tunes the claim–evidence aligner, which is now the off-the-shelf `MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7`. Its training data did not include te, kn, ml, gu or pa (RESOURCES.md). Everything below is fixed before any training, so that no choice is made after seeing a fine-tuned model's scores. Code: `src/indichallu/data/synth/aligner_pairs.py` and `scripts/build_aligner_data.py`; config `configs/aligner/data.yaml`.
+- **Pairs look like inference.** The premise is a window of up to 3 consecutive passage sentences, starting every 2 sentences, as `nli.window_sentences` and `nli.window_stride` in `configs/detection/m1.yaml`. The hypothesis is one sentence. The trainer applies the aligner's normalisation (NFC, IndicNLP, ASCII digits) to both sides, as inference does. Three labels: entailment, neutral, contradiction.
+- **Sources.**
+  1. **IndicXNLI** (`Divyanshu/indicxnli`, pinned in `configs/data/indicxnli.yaml`; licence below): the "forward" files, with premise and hypothesis in the same language. From train, **3,000 pairs per label per language** (81,000 in all), drawn by a seeded shuffle. The dev files (2,490 pairs per language) are scored for reporting only. A repeat of an earlier premise–hypothesis pair is dropped before sampling: the Tamil dev file has 3,238 rows but 2,489 distinct pairs.
+  2. **IndicQA passages**, one triple per sentence into which a NUMERICAL or TEMPORAL error can be injected (D-046):
+     - the sentence against a window that contains it: entailment;
+     - the injected sentence against the same window: contradiction;
+     - the sentence against a window that does not contain it: neutral. The window comes from the same passage ("near-topic") with probability 0.5, otherwise from another passage of the same split ("off-topic", the T65 finding).
+
+     Sentences under 3 tokens are skipped. Measured on the data: about 17,600 train pairs over the nine languages (kn 1,038 to te 2,994) and 6,100 val pairs.
+  3. **Translated RAGTruth** (T61, D-047), every language translated when the data is built (hi and mr now). Each response sentence of 3+ tokens is paired with the window of its passages that shares the largest share of its tokens. The label comes from its spans:
+     - overlapping a conflict span: contradiction;
+     - overlapping only baseless spans: neutral;
+     - no span: entailment.
+
+     A sentence overlapping a span by any character takes its label: it states part of the unsupported content, so it is not entailed as a whole. Refusals are skipped. Measured for hi: 2,924 train pairs, 83% entailment and 2.5% contradiction.
+- **Rebuilt before training.** Translated RAGTruth exists for hi and mr only so far, so the val pairs of the other seven languages are IndicQA pairs only. The pairs are rebuilt when T61 has translated all nine languages, and training starts from that build; the committed summary records which languages had RAGTruth.
+- **Splits.**
+  - Train pairs come only from IndicQA train passages, RAGTruth train and IndicXNLI train.
+  - Val pairs come from IndicQA val passages and from our RAGTruth val split, which is RAGTruth's own test split (D-047).
+  - Our test passages are never read.
+  - A passage or response is in one split only, and `check_groups` refuses the build otherwise. It also refuses any IndicQA or RAGTruth premise text present in both splits.
+  - RAGTruth splits by question, but two questions can share a passage under different ids (2 passage texts per language between train and val). A val response with a passage that is also a train passage is skipped.
+  - An off-topic or near-topic window never contains the sentence it is paired with, since another passage can repeat it.
+- **Known noise, not checked by hand.**
+  - A near-topic window can restate the sentence, since Wikipedia repeats itself.
+  - The best-overlap window for RAGTruth is a heuristic.
+  - IndicQA entailments are verbatim copies, so they are easy; paraphrase comes from IndicXNLI and RAGTruth.
+  - IndicQA contradictions are single number or date edits.
+- **Candidates**, each fine-tuned with the same recipe on the same pairs, smallest first:
+  - `google/muril-base-cased`;
+  - `ai4bharat/IndicBERTv2-MLM-only`;
+  - `jhu-clsp/mmBERT-base`;
+  - `MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7`, the current aligner, trained further. This candidate is added here to PLAN T63's list. It separates the effect of our data from the effect of a different backbone;
+  - `FacebookAI/xlm-roberta-large`.
+
+  The four backbones get a new 3-way head. mDeBERTa keeps its own head, with labels matched by name.
+- **Recipe**, the same for every candidate:
+  - 2 epochs, AdamW with linear decay after 10% warm-up, weight decay 0.01;
+  - learning rate 2e-5, or 1e-5 for xlm-roberta-large;
+  - effective batch 32 (xlm-roberta-large: 16 × 2 accumulation steps);
+  - max length 512 tokens, as the aligner at inference, with only the premise truncated;
+  - float16 mixed precision, seed 13;
+  - the checkpoint at the end of training is kept, with no early stopping, so val decides nothing during training.
+
+  The first candidate's measured time plans the sessions. If all five would not fit in two Kaggle sessions, the maintainer decides which candidate to drop before any score is seen.
+- **Selection rule.**
+  - **Metric:** the macro mean over the nine languages of the AUROC of P(entailment) for entailment vs the rest, on the **translated RAGTruth val pairs** only.
+  - **Why RAGTruth only** (revised 2026-12-16 after review, still before any training). IndicQA val pairs are verbatim copies, single-value edits and windows without the sentence, which lexical containment nearly solves, so candidates could tie on them and the tie rule would pick by size. RAGTruth responses paraphrase their passages, and their labels come from human annotation. If T61 does not reach every language, the macro runs over the languages it reached, and the summary names them.
+  - **Why AUROC:** the detector thresholds P(entailment), and the threshold is tuned on val afterwards, so ranking quality matters, not the argmax.
+  - **Ties** (equal to 3 decimals) go to the smaller model.
+  - **Also reported, but not selected on:**
+    - 3-way macro-F1;
+    - the AUROC of P(contradiction) for contradiction vs the rest;
+    - the same scores per language, per source and per pair kind;
+    - IndicXNLI dev accuracy.
+  - **Reference row:** the off-the-shelf aligner without fine-tuning, scored on the same pairs.
+  - **Contamination of the mDeBERTa rows.** Its model card says it was trained on the XNLI validation set and on multilingual-NLI-26lang-2mil7, which includes machine-translated MNLI. IndicXNLI dev translates XNLI dev, and IndicXNLI train translates MNLI. So IndicXNLI scores of the off-the-shelf aligner and of the mDeBERTa candidate are not held-out results; they are reported with that note, and IndicXNLI dev plays no part in selection.
+  - **Scope:** the selected checkpoint is then compared with the off-the-shelf aligner inside the detector, on the val pilots (T64). Those pilots are injected NUMERICAL, TEMPORAL and ENTITY errors, the same kind of edit as the IndicQA training contradictions, so that comparison is **in-distribution** and is reported as such. The headline C3 result is the comparison on the human-annotated natural answers (T71).
+- **IndicXNLI licence: conflicting, so the stricter terms apply.** The dataset card's metadata says CC0-1.0, but its "Licensing Information" section says CC BY-NC 4.0, non-commercial research purposes only (CodeRabbit on #102, checked in the card at the pinned revision). The stricter terms are recorded.
+  - **Decision (maintainer, 2026-12-16): IndicXNLI is kept.** Our use is non-commercial research, which those terms allow.
+  - **Release:** the C3 aligner weights are released under **CC BY-NC 4.0** (T79). The released dataset (T78) leaves out the IndicXNLI pairs, so the rest keeps its own licences (IndicQA CC-BY-4.0, RAGTruth MIT). The code stays Apache-2.0.
+  - The current off-the-shelf aligner was itself trained on XNLI, which is CC BY-NC 4.0 as well.
+- **Where the data lives.** The built pair files are gitignored, like every processed dataset. Only `results/m1/aligner_data.json` is committed: counts per language, source, label and kind, skip reasons, and each file's SHA-256. The training run checks those hashes before reading the files. The files reach the GPU by upload to a private Kaggle dataset; they are built from public data, but kept private with the C3 checkpoints until release.
+- **Found while building.** `inject_numerical` listed every candidate value. A 13-digit number in a Tamil passage made that list exhaust memory, and the Docker engine with it. The value is now drawn as an index into the range. The draw is the same as before for every value and seed tested, so the M0 and M1 pilots are rebuilt unchanged.

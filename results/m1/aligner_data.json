@@ -1,0 +1,899 @@
+{
+ "task": "T63 aligner data (D-053)",
+ "config": {
+  "langs": [
+   "hi",
+   "bn",
+   "ta",
+   "te",
+   "mr",
+   "kn",
+   "ml",
+   "gu",
+   "pa"
+  ],
+  "near_topic_share": 0.5,
+  "out_dir": "data/processed/aligner",
+  "ragtruth_dir": "data/processed/ragtruth",
+  "seed": 13,
+  "window_sentences": 3,
+  "window_stride": 2,
+  "xnli_train_per_label": 3000
+ },
+ "langs": [
+  "hi",
+  "bn",
+  "ta",
+  "te",
+  "mr",
+  "kn",
+  "ml",
+  "gu",
+  "pa"
+ ],
+ "ragtruth_langs": [
+  "hi",
+  "mr"
+ ],
+ "sources": {
+  "indicxnli": "Divyanshu/indicxnli@7092c27872e919f31d0496fb8b9c47bd2cba3f6c",
+  "indicqa": "ai4bharat/IndicQA@d7e91454f5c8a85b82e2549453521a2b7a185c44"
+ },
+ "files": {
+  "train": {
+   "path": "data/processed/aligner/train.jsonl",
+   "pairs": 104530,
+   "sha256": "9fd1badbb8e7d403fc96b7ca4ef00ea5589ba59f44f3ad8a5c382e7a45ff829b"
+  },
+  "val": {
+   "path": "data/processed/aligner/val.jsonl",
+   "pairs": 11494,
+   "sha256": "948a88084cf8482eb16f13842f60a498580ffae8681c946745605d712b2f3f10"
+  },
+  "xnli_dev": {
+   "path": "data/processed/aligner/xnli_dev.jsonl",
+   "pairs": 22406,
+   "sha256": "d7eeef7c190e3c3342e004f99f782accda8a79cbb7671ecc05976b0bcd1ca5b6"
+  }
+ },
+ "train": {
+  "labels": {
+   "bn": {
+    "indicqa": {
+     "contradiction": 831,
+     "entailment": 831,
+     "neutral": 831
+    },
+    "indicxnli": {
+     "contradiction": 3000,
+     "entailment": 3000,
+     "neutral": 3000
+    }
+   },
+   "gu": {
+    "indicqa": {
+     "contradiction": 357,
+     "entailment": 357,
+     "neutral": 357
+    },
+    "indicxnli": {
+     "contradiction": 3000,
+     "entailment": 3000,
+     "neutral": 3000
+    }
+   },
+   "hi": {
+    "indicqa": {
+     "contradiction": 839,
+     "entailment": 839,
+     "neutral": 839
+    },
+    "indicxnli": {
+     "contradiction": 3000,
+     "entailment": 3000,
+     "neutral": 3000
+    },
+    "ragtruth": {
+     "contradiction": 73,
+     "entailment": 2432,
+     "neutral": 419
+    }
+   },
+   "kn": {
+    "indicqa": {
+     "contradiction": 346,
+     "entailment": 346,
+     "neutral": 346
+    },
+    "indicxnli": {
+     "contradiction": 3000,
+     "entailment": 3000,
+     "neutral": 3000
+    }
+   },
+   "ml": {
+    "indicqa": {
+     "contradiction": 667,
+     "entailment": 667,
+     "neutral": 667
+    },
+    "indicxnli": {
+     "contradiction": 3000,
+     "entailment": 3000,
+     "neutral": 3000
+    }
+   },
+   "mr": {
+    "indicqa": {
+     "contradiction": 586,
+     "entailment": 586,
+     "neutral": 586
+    },
+    "indicxnli": {
+     "contradiction": 3000,
+     "entailment": 3000,
+     "neutral": 3000
+    },
+    "ragtruth": {
+     "contradiction": 78,
+     "entailment": 2499,
+     "neutral": 434
+    }
+   },
+   "pa": {
+    "indicqa": {
+     "contradiction": 475,
+     "entailment": 475,
+     "neutral": 475
+    },
+    "indicxnli": {
+     "contradiction": 3000,
+     "entailment": 3000,
+     "neutral": 3000
+    }
+   },
+   "ta": {
+    "indicqa": {
+     "contradiction": 766,
+     "entailment": 766,
+     "neutral": 766
+    },
+    "indicxnli": {
+     "contradiction": 3000,
+     "entailment": 3000,
+     "neutral": 3000
+    }
+   },
+   "te": {
+    "indicqa": {
+     "contradiction": 998,
+     "entailment": 998,
+     "neutral": 998
+    },
+    "indicxnli": {
+     "contradiction": 3000,
+     "entailment": 3000,
+     "neutral": 3000
+    }
+   }
+  },
+  "kinds": {
+   "bn": {
+    "indicqa": {
+     "copy": 831,
+     "injected-NUMERICAL": 347,
+     "injected-TEMPORAL": 484,
+     "near-topic": 417,
+     "off-topic": 414
+    },
+    "indicxnli": {
+     "xnli": 9000
+    }
+   },
+   "gu": {
+    "indicqa": {
+     "copy": 357,
+     "injected-NUMERICAL": 185,
+     "injected-TEMPORAL": 172,
+     "near-topic": 169,
+     "off-topic": 188
+    },
+    "indicxnli": {
+     "xnli": 9000
+    }
+   },
+   "hi": {
+    "indicqa": {
+     "copy": 839,
+     "injected-NUMERICAL": 428,
+     "injected-TEMPORAL": 411,
+     "near-topic": 417,
+     "off-topic": 422
+    },
+    "indicxnli": {
+     "xnli": 9000
+    },
+    "ragtruth": {
+     "baseless": 419,
+     "conflict": 73,
+     "span-free": 2432
+    }
+   },
+   "kn": {
+    "indicqa": {
+     "copy": 346,
+     "injected-NUMERICAL": 170,
+     "injected-TEMPORAL": 176,
+     "near-topic": 159,
+     "off-topic": 187
+    },
+    "indicxnli": {
+     "xnli": 9000
+    }
+   },
+   "ml": {
+    "indicqa": {
+     "copy": 667,
+     "injected-NUMERICAL": 316,
+     "injected-TEMPORAL": 351,
+     "near-topic": 337,
+     "off-topic": 330
+    },
+    "indicxnli": {
+     "xnli": 9000
+    }
+   },
+   "mr": {
+    "indicqa": {
+     "copy": 586,
+     "injected-NUMERICAL": 296,
+     "injected-TEMPORAL": 290,
+     "near-topic": 270,
+     "off-topic": 316
+    },
+    "indicxnli": {
+     "xnli": 9000
+    },
+    "ragtruth": {
+     "baseless": 434,
+     "conflict": 78,
+     "span-free": 2499
+    }
+   },
+   "pa": {
+    "indicqa": {
+     "copy": 475,
+     "injected-NUMERICAL": 190,
+     "injected-TEMPORAL": 285,
+     "near-topic": 229,
+     "off-topic": 246
+    },
+    "indicxnli": {
+     "xnli": 9000
+    }
+   },
+   "ta": {
+    "indicqa": {
+     "copy": 766,
+     "injected-NUMERICAL": 348,
+     "injected-TEMPORAL": 418,
+     "near-topic": 384,
+     "off-topic": 382
+    },
+    "indicxnli": {
+     "xnli": 9000
+    }
+   },
+   "te": {
+    "indicqa": {
+     "copy": 998,
+     "injected-NUMERICAL": 500,
+     "injected-TEMPORAL": 498,
+     "near-topic": 508,
+     "off-topic": 490
+    },
+    "indicxnli": {
+     "xnli": 9000
+    }
+   }
+  }
+ },
+ "val": {
+  "labels": {
+   "bn": {
+    "indicqa": {
+     "contradiction": 298,
+     "entailment": 298,
+     "neutral": 298
+    }
+   },
+   "gu": {
+    "indicqa": {
+     "contradiction": 110,
+     "entailment": 110,
+     "neutral": 110
+    }
+   },
+   "hi": {
+    "indicqa": {
+     "contradiction": 279,
+     "entailment": 279,
+     "neutral": 279
+    },
+    "ragtruth": {
+     "contradiction": 29,
+     "entailment": 2333,
+     "neutral": 268
+    }
+   },
+   "kn": {
+    "indicqa": {
+     "contradiction": 140,
+     "entailment": 140,
+     "neutral": 140
+    }
+   },
+   "ml": {
+    "indicqa": {
+     "contradiction": 306,
+     "entailment": 306,
+     "neutral": 306
+    }
+   },
+   "mr": {
+    "indicqa": {
+     "contradiction": 177,
+     "entailment": 177,
+     "neutral": 177
+    },
+    "ragtruth": {
+     "contradiction": 29,
+     "entailment": 2434,
+     "neutral": 269
+    }
+   },
+   "pa": {
+    "indicqa": {
+     "contradiction": 149,
+     "entailment": 149,
+     "neutral": 149
+    }
+   },
+   "ta": {
+    "indicqa": {
+     "contradiction": 205,
+     "entailment": 205,
+     "neutral": 205
+    }
+   },
+   "te": {
+    "indicqa": {
+     "contradiction": 380,
+     "entailment": 380,
+     "neutral": 380
+    }
+   }
+  },
+  "kinds": {
+   "bn": {
+    "indicqa": {
+     "copy": 298,
+     "injected-NUMERICAL": 86,
+     "injected-TEMPORAL": 212,
+     "near-topic": 148,
+     "off-topic": 150
+    }
+   },
+   "gu": {
+    "indicqa": {
+     "copy": 110,
+     "injected-NUMERICAL": 55,
+     "injected-TEMPORAL": 55,
+     "near-topic": 56,
+     "off-topic": 54
+    }
+   },
+   "hi": {
+    "indicqa": {
+     "copy": 279,
+     "injected-NUMERICAL": 144,
+     "injected-TEMPORAL": 135,
+     "near-topic": 142,
+     "off-topic": 137
+    },
+    "ragtruth": {
+     "baseless": 268,
+     "conflict": 29,
+     "span-free": 2333
+    }
+   },
+   "kn": {
+    "indicqa": {
+     "copy": 140,
+     "injected-NUMERICAL": 77,
+     "injected-TEMPORAL": 63,
+     "near-topic": 62,
+     "off-topic": 78
+    }
+   },
+   "ml": {
+    "indicqa": {
+     "copy": 306,
+     "injected-NUMERICAL": 117,
+     "injected-TEMPORAL": 189,
+     "near-topic": 157,
+     "off-topic": 149
+    }
+   },
+   "mr": {
+    "indicqa": {
+     "copy": 177,
+     "injected-NUMERICAL": 80,
+     "injected-TEMPORAL": 97,
+     "near-topic": 81,
+     "off-topic": 96
+    },
+    "ragtruth": {
+     "baseless": 269,
+     "conflict": 29,
+     "span-free": 2434
+    }
+   },
+   "pa": {
+    "indicqa": {
+     "copy": 149,
+     "injected-NUMERICAL": 55,
+     "injected-TEMPORAL": 94,
+     "near-topic": 74,
+     "off-topic": 75
+    }
+   },
+   "ta": {
+    "indicqa": {
+     "copy": 205,
+     "injected-NUMERICAL": 98,
+     "injected-TEMPORAL": 107,
+     "near-topic": 98,
+     "off-topic": 107
+    }
+   },
+   "te": {
+    "indicqa": {
+     "copy": 380,
+     "injected-NUMERICAL": 171,
+     "injected-TEMPORAL": 209,
+     "near-topic": 193,
+     "off-topic": 187
+    }
+   }
+  }
+ },
+ "xnli_dev": {
+  "labels": {
+   "bn": {
+    "indicxnli": {
+     "contradiction": 830,
+     "entailment": 830,
+     "neutral": 830
+    }
+   },
+   "gu": {
+    "indicxnli": {
+     "contradiction": 830,
+     "entailment": 830,
+     "neutral": 830
+    }
+   },
+   "hi": {
+    "indicxnli": {
+     "contradiction": 830,
+     "entailment": 830,
+     "neutral": 830
+    }
+   },
+   "kn": {
+    "indicxnli": {
+     "contradiction": 830,
+     "entailment": 830,
+     "neutral": 830
+    }
+   },
+   "ml": {
+    "indicxnli": {
+     "contradiction": 830,
+     "entailment": 830,
+     "neutral": 829
+    }
+   },
+   "mr": {
+    "indicxnli": {
+     "contradiction": 829,
+     "entailment": 830,
+     "neutral": 830
+    }
+   },
+   "pa": {
+    "indicxnli": {
+     "contradiction": 829,
+     "entailment": 830,
+     "neutral": 830
+    }
+   },
+   "ta": {
+    "indicxnli": {
+     "contradiction": 830,
+     "entailment": 830,
+     "neutral": 829
+    }
+   },
+   "te": {
+    "indicxnli": {
+     "contradiction": 830,
+     "entailment": 830,
+     "neutral": 830
+    }
+   }
+  },
+  "kinds": {
+   "bn": {
+    "indicxnli": {
+     "xnli": 2490
+    }
+   },
+   "gu": {
+    "indicxnli": {
+     "xnli": 2490
+    }
+   },
+   "hi": {
+    "indicxnli": {
+     "xnli": 2490
+    }
+   },
+   "kn": {
+    "indicxnli": {
+     "xnli": 2490
+    }
+   },
+   "ml": {
+    "indicxnli": {
+     "xnli": 2489
+    }
+   },
+   "mr": {
+    "indicxnli": {
+     "xnli": 2489
+    }
+   },
+   "pa": {
+    "indicxnli": {
+     "xnli": 2489
+    }
+   },
+   "ta": {
+    "indicxnli": {
+     "xnli": 2489
+    }
+   },
+   "te": {
+    "indicxnli": {
+     "xnli": 2490
+    }
+   }
+  }
+ },
+ "build_stats": {
+  "hi": {
+   "indicqa train": {
+    "injected NUMERICAL": 428,
+    "injected TEMPORAL": 411,
+    "neutral near-topic": 417,
+    "neutral off-topic": 422,
+    "sentences used": 839,
+    "skipped: nothing to inject": 2928,
+    "skipped: short sentence": 7
+   },
+   "indicqa val": {
+    "injected NUMERICAL": 144,
+    "injected TEMPORAL": 135,
+    "neutral near-topic": 142,
+    "neutral off-topic": 137,
+    "sentences used": 279,
+    "skipped: nothing to inject": 923,
+    "skipped: short sentence": 1
+   },
+   "ragtruth train": {
+    "skipped: refusal": 11,
+    "skipped: short sentence": 18,
+    "used baseless": 419,
+    "used conflict": 73,
+    "used span-free": 2432
+   },
+   "ragtruth val": {
+    "skipped: passage shared with train": 9,
+    "skipped: refusal": 5,
+    "skipped: short sentence": 18,
+    "used baseless": 268,
+    "used conflict": 29,
+    "used span-free": 2333
+   },
+   "indicxnli train": {
+    "skipped: repeated pair": 330,
+    "used contradiction": 3000,
+    "used entailment": 3000,
+    "used neutral": 3000
+   },
+   "indicxnli dev": {
+    "used contradiction": 830,
+    "used entailment": 830,
+    "used neutral": 830
+   }
+  },
+  "bn": {
+   "indicqa train": {
+    "injected NUMERICAL": 347,
+    "injected TEMPORAL": 484,
+    "neutral near-topic": 417,
+    "neutral off-topic": 414,
+    "sentences used": 831,
+    "skipped: nothing to inject": 2358,
+    "skipped: short sentence": 5
+   },
+   "indicqa val": {
+    "injected NUMERICAL": 86,
+    "injected TEMPORAL": 212,
+    "neutral near-topic": 148,
+    "neutral off-topic": 150,
+    "sentences used": 298,
+    "skipped: nothing to inject": 1014,
+    "skipped: short sentence": 4
+   },
+   "indicxnli train": {
+    "skipped: repeated pair": 377,
+    "used contradiction": 3000,
+    "used entailment": 3000,
+    "used neutral": 3000
+   },
+   "indicxnli dev": {
+    "used contradiction": 830,
+    "used entailment": 830,
+    "used neutral": 830
+   }
+  },
+  "ta": {
+   "indicqa train": {
+    "injected NUMERICAL": 348,
+    "injected TEMPORAL": 418,
+    "neutral near-topic": 384,
+    "neutral off-topic": 382,
+    "sentences used": 766,
+    "skipped: nothing to inject": 2189,
+    "skipped: short sentence": 81
+   },
+   "indicqa val": {
+    "injected NUMERICAL": 98,
+    "injected TEMPORAL": 107,
+    "neutral near-topic": 98,
+    "neutral off-topic": 107,
+    "sentences used": 205,
+    "skipped: nothing to inject": 717,
+    "skipped: short sentence": 9
+   },
+   "indicxnli train": {
+    "skipped: repeated pair": 416,
+    "used contradiction": 3000,
+    "used entailment": 3000,
+    "used neutral": 3000
+   },
+   "indicxnli dev": {
+    "skipped: repeated pair": 749,
+    "used contradiction": 830,
+    "used entailment": 830,
+    "used neutral": 829
+   }
+  },
+  "te": {
+   "indicqa train": {
+    "injected NUMERICAL": 500,
+    "injected TEMPORAL": 498,
+    "neutral near-topic": 508,
+    "neutral off-topic": 490,
+    "sentences used": 998,
+    "skipped: nothing to inject": 3737,
+    "skipped: short sentence": 117
+   },
+   "indicqa val": {
+    "injected NUMERICAL": 171,
+    "injected TEMPORAL": 209,
+    "neutral near-topic": 193,
+    "neutral off-topic": 187,
+    "sentences used": 380,
+    "skipped: nothing to inject": 1237,
+    "skipped: short sentence": 40
+   },
+   "indicxnli train": {
+    "skipped: repeated pair": 460,
+    "used contradiction": 3000,
+    "used entailment": 3000,
+    "used neutral": 3000
+   },
+   "indicxnli dev": {
+    "used contradiction": 830,
+    "used entailment": 830,
+    "used neutral": 830
+   }
+  },
+  "mr": {
+   "indicqa train": {
+    "injected NUMERICAL": 296,
+    "injected TEMPORAL": 290,
+    "neutral near-topic": 270,
+    "neutral off-topic": 316,
+    "sentences used": 586,
+    "skipped: nothing to inject": 2261,
+    "skipped: short sentence": 67
+   },
+   "indicqa val": {
+    "injected NUMERICAL": 80,
+    "injected TEMPORAL": 97,
+    "neutral near-topic": 81,
+    "neutral off-topic": 96,
+    "sentences used": 177,
+    "skipped: nothing to inject": 698,
+    "skipped: short sentence": 15
+   },
+   "ragtruth train": {
+    "skipped: refusal": 11,
+    "skipped: short sentence": 26,
+    "used baseless": 434,
+    "used conflict": 78,
+    "used span-free": 2499
+   },
+   "ragtruth val": {
+    "skipped: passage shared with train": 10,
+    "skipped: refusal": 5,
+    "skipped: short sentence": 34,
+    "used baseless": 269,
+    "used conflict": 29,
+    "used span-free": 2434
+   },
+   "indicxnli train": {
+    "skipped: repeated pair": 367,
+    "used contradiction": 3000,
+    "used entailment": 3000,
+    "used neutral": 3000
+   },
+   "indicxnli dev": {
+    "skipped: repeated pair": 1,
+    "used contradiction": 829,
+    "used entailment": 830,
+    "used neutral": 830
+   }
+  },
+  "kn": {
+   "indicqa train": {
+    "injected NUMERICAL": 170,
+    "injected TEMPORAL": 176,
+    "neutral near-topic": 159,
+    "neutral off-topic": 187,
+    "sentences used": 346,
+    "skipped: nothing to inject": 1084,
+    "skipped: short sentence": 55
+   },
+   "indicqa val": {
+    "injected NUMERICAL": 77,
+    "injected TEMPORAL": 63,
+    "neutral near-topic": 62,
+    "neutral off-topic": 78,
+    "sentences used": 140,
+    "skipped: nothing to inject": 375,
+    "skipped: short sentence": 18
+   },
+   "indicxnli train": {
+    "skipped: repeated pair": 377,
+    "used contradiction": 3000,
+    "used entailment": 3000,
+    "used neutral": 3000
+   },
+   "indicxnli dev": {
+    "used contradiction": 830,
+    "used entailment": 830,
+    "used neutral": 830
+   }
+  },
+  "ml": {
+   "indicqa train": {
+    "injected NUMERICAL": 316,
+    "injected TEMPORAL": 351,
+    "neutral near-topic": 337,
+    "neutral off-topic": 330,
+    "sentences used": 667,
+    "skipped: nothing to inject": 3025,
+    "skipped: short sentence": 129
+   },
+   "indicqa val": {
+    "injected NUMERICAL": 117,
+    "injected TEMPORAL": 189,
+    "neutral near-topic": 157,
+    "neutral off-topic": 149,
+    "sentences used": 306,
+    "skipped: nothing to inject": 992,
+    "skipped: short sentence": 20
+   },
+   "indicxnli train": {
+    "skipped: repeated pair": 572,
+    "used contradiction": 3000,
+    "used entailment": 3000,
+    "used neutral": 3000
+   },
+   "indicxnli dev": {
+    "skipped: repeated pair": 1,
+    "used contradiction": 830,
+    "used entailment": 830,
+    "used neutral": 829
+   }
+  },
+  "gu": {
+   "indicqa train": {
+    "injected NUMERICAL": 185,
+    "injected TEMPORAL": 172,
+    "neutral near-topic": 169,
+    "neutral off-topic": 188,
+    "sentences used": 357,
+    "skipped: nothing to inject": 990,
+    "skipped: short sentence": 31
+   },
+   "indicqa val": {
+    "injected NUMERICAL": 55,
+    "injected TEMPORAL": 55,
+    "neutral near-topic": 56,
+    "neutral off-topic": 54,
+    "sentences used": 110,
+    "skipped: nothing to inject": 362,
+    "skipped: short sentence": 10
+   },
+   "indicxnli train": {
+    "skipped: repeated pair": 392,
+    "used contradiction": 3000,
+    "used entailment": 3000,
+    "used neutral": 3000
+   },
+   "indicxnli dev": {
+    "used contradiction": 830,
+    "used entailment": 830,
+    "used neutral": 830
+   }
+  },
+  "pa": {
+   "indicqa train": {
+    "injected NUMERICAL": 190,
+    "injected TEMPORAL": 285,
+    "neutral near-topic": 229,
+    "neutral off-topic": 246,
+    "sentences used": 475,
+    "skipped: nothing to inject": 1374,
+    "skipped: short sentence": 6
+   },
+   "indicqa val": {
+    "injected NUMERICAL": 55,
+    "injected TEMPORAL": 94,
+    "neutral near-topic": 74,
+    "neutral off-topic": 75,
+    "sentences used": 149,
+    "skipped: nothing to inject": 431
+   },
+   "indicxnli train": {
+    "skipped: repeated pair": 368,
+    "used contradiction": 3000,
+    "used entailment": 3000,
+    "used neutral": 3000
+   },
+   "indicxnli dev": {
+    "skipped: repeated pair": 1,
+    "used contradiction": 829,
+    "used entailment": 830,
+    "used neutral": 830
+   }
+  }
+ }
+}

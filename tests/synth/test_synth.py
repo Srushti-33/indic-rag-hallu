@@ -150,3 +150,25 @@ def test_a_val_only_build_cannot_be_changed_by_test_questions():
     a, _ = build_pilot(ds, split, val_only, splits=(Split.VAL,))
     b, _ = build_pilot(ds, split, with_test, splits=(Split.VAL,))
     assert a and a == b and all(r.split is Split.VAL for r in a)
+
+
+def test_numerical_value_draw_matches_the_list_it_replaced_and_handles_huge_numbers():
+    """T63: a 13-digit number in a passage made the old candidate list exhaust memory.
+    The new draw must pick exactly what the old list did, so pilots stay byte-identical."""
+    from indichallu.data.synth.inject import _other_value
+
+    for v in [0, 1, 2, 3, 7, 21, 99, 100, 1234, 99999]:
+        for seed in range(30):
+            spread = max(2, v // 2)
+            old = [x for x in range(max(1, v - spread), v + spread + 1) if x != v]
+            assert _other_value(v, random.Random(seed)) == random.Random(seed).choice(old)
+    for huge in (9876543210123, 12345678901234567890):  # 13 and 20 digits (past 2**63)
+        for seed in range(20):
+            x = _other_value(huge, random.Random(seed))
+            assert x != huge and huge - huge // 2 <= x <= huge + huge // 2
+    huge = 9876543210123
+    for seed in range(20):
+        x = _other_value(huge, random.Random(seed))
+        assert x != huge and huge - huge // 2 <= x <= huge + huge // 2
+    out = inject_numerical("फ़ोन नंबर 9876543210123 है।", random.Random(0))
+    assert out is not None and out.text != "फ़ोन नंबर 9876543210123 है।"

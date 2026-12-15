@@ -7,6 +7,13 @@ Dated log of what was done, what broke, and what's next. Newest first.
 ## 2026-12-15
 
 **Done**
+- **T63 aligner data, before any training (D-053).** `src/indichallu/data/synth/aligner_pairs.py` and `scripts/build_aligner_data.py` build premise–hypothesis pairs in the aligner's inference windows from three sources:
+  - IndicXNLI, 3,000 pairs per label per language;
+  - IndicQA claim–evidence triples (copy / injected / near- or off-topic);
+  - translated RAGTruth sentences labelled by their spans.
+
+  Train and val never share a passage or response, and test passages are never read. D-053 also fixes the five candidates (the current mDeBERTa aligner added), one recipe and the selection rule (macro AUROC of P(entail) on the translated-RAGTruth val pairs). IndicXNLI is pinned by SHA-256.
+- **Bug found while building:** `inject_numerical` listed every candidate value, and a 13-digit number in a Tamil passage exhausted memory (it also hung Docker). The value is now drawn as an index; the draw is unchanged for every value and seed tested, so the pilots are rebuilt as before.
 - **T61 full run, hi and mr (D-047 outcome).** Run `20261215-122636-t61-translate-2a92482c` on Kaggle, commit a460bf6, clean. Summary committed as `results/m1/ragtruth_translation.json`; the translated records (`data/processed/ragtruth/{hi,mr}.jsonl`) stay out of git.
   - hi kept 963 of 1,000 responses and mr 954. Responses with 3+ spans are kept less often (74.5% and 72.7%) than those with one (94.8% and 93.6%): a bias the dataset card must state.
   - Each language took about 2 h, 12–15 times the pilot's time per language. The other seven are estimated at 20–24 GPU-hours.

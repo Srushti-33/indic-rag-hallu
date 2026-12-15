@@ -155,11 +155,24 @@ def inject_numerical(text: str, rng: random.Random) -> Injection | None:
     if not nums:
         return None
     s, e, v = rng.choice(nums)
+    return _replace(text, s, e, _in_script_of(_other_value(v, rng), text[s:e]), SpanType.NUMERICAL)
+
+
+def _other_value(v: int, rng: random.Random) -> int:
+    """A value in [max(1, v - spread), v + spread], spread = max(2, v // 2), other than v.
+
+    Drawn as an index into that range with ``v`` skipped, never by listing the range: a
+    long digit string (an ID or phone number in a passage) would otherwise build a list of
+    billions of ints (T63 hit this). ``rng.choice`` over a range draws the same index as over
+    a list of the same length, and ``rng.randrange(n)`` draws that same index without
+    ``len()``, which overflows past 2**63 (a 20-digit number; CodeRabbit on #102). So every
+    pilot built with the list is rebuilt byte for byte.
+    """
     spread = max(2, v // 2)
-    candidates = [x for x in range(max(1, v - spread), v + spread + 1) if x != v]
-    return _replace(
-        text, s, e, _in_script_of(rng.choice(candidates), text[s:e]), SpanType.NUMERICAL
-    )
+    lo, hi = max(1, v - spread), v + spread
+    skip = lo <= v <= hi
+    x = lo + rng.randrange(hi - lo + 1 - skip)
+    return x + 1 if skip and x >= v else x
 
 
 def inject(

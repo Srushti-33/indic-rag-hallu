@@ -1,0 +1,33 @@
+# IndicXNLI (Aggarwal et al., EMNLP 2022), pinned. NLI training data for the C3 aligner
+# (PLAN T63, DECISIONS D-053). The "forward" files are premise and hypothesis both in the
+# Indic language; train is MNLI translated by IndicTrans, dev is XNLI dev translated.
+# Labels: 0 entailment, 1 neutral, 2 contradiction (dataset card). Licence: the card's
+# metadata says CC0-1.0, but its "Licensing Information" section says CC BY-NC 4.0,
+# non-commercial research only; the stricter terms are recorded (D-053). Sizes and SHA-256 hashes are the Git LFS object ids at this revision, read from
+# the Hugging Face API on 2026-12-15 (dev_hi was downloaded and its hash checked). Every
+# split folder uses the same file names, so files keep their repository path on disk
+# (keep_paths). Test files are not pinned: the aligner never needs them.
+repo: Divyanshu/indicxnli
+repo_type: dataset
+revision: 7092c27872e919f31d0496fb8b9c47bd2cba3f6c
+licence: CC-BY-NC-4.0
+keep_paths: true
+files:
+  train.hi: {path: forward/train/xnli_hi.json, size: 219214334, sha256: ae4d2d59c807a70e699fbc51ad2cc5bf5b1030c0cdfd443c3fa44c1b446a4b3c}
+  train.bn: {path: forward/train/xnli_bn.json, size: 217731050, sha256: db47a0ac20d923368435fceb1bb8187d40467025e821c9e3790ea7447a3b79b0}
+  train.ta: {path: forward/train/xnli_ta.json, size: 249842892, sha256: dd4f8af022cb01c05256874913aa253dbfaae3ab923aeb0bf57f3f00b1f8786a}
+  train.te: {path: forward/train/xnli_te.json, size: 219354557, sha256: d946b5c572b7a0704e2c338af2ab32c2a3019993c85d0d056b8a5d6973d2bbf6}
+  train.mr: {path: forward/train/xnli_mr.json, size: 214474350, sha256: 3d35fee934d7b94376270acf847a39e464dcbbffac89396e626f492f0d363021}
+  train.kn: {path: forward/train/xnli_kn.json, size: 232528973, sha256: daf0363b7f6f7e35869a87182c865d68e2840885a705c47126cc01d9e18b21b0}
+  train.ml: {path: forward/train/xnli_ml.json, size: 231529686, sha256: 4c8d0dc9ccf981e897f2f63f1317fb885aee1668bff197362dedb489a83c8a70}
+  train.gu: {path: forward/train/xnli_gu.json, size: 210846802, sha256: 59ee8bd0573068d9e68e227cd9cbf3aa97483cd50b217cf1ebd7053b542bb6e4}
+  train.pa: {path: forward/train/xnli_pa.json, size: 216397776, sha256: 9da57a93b81ddfe0009a8454617d8a52b01285ad2f506dbc8ea67ac7332987b1}
+  dev.hi: {path: forward/dev/xnli_hi.json, size: 1320152, sha256: 7b0c52e0d0f42625b8128aed61a1bc61929558e78be4bc92b892adfac9726f1b}
+  dev.bn: {path: forward/dev/xnli_bn.json, size: 1321253, sha256: c3641a06b2fa51391007ecc92dbd6b692dd88699c0381619374abec8aff06b83}
+  dev.ta: {path: forward/dev/xnli_ta.json, size: 1998124, sha256: a623dc05e9241a153e20e5095b3b99a850ab1ccad7ef89c2665d81c61f2c1cc1}
+  dev.te: {path: forward/dev/xnli_te.json, size: 1333535, sha256: 0dfd0e4e61d4b763b735eaf0ac01f38e18895e366b71c838e37773e4d280f33f}
+  dev.mr: {path: forward/dev/xnli_mr.json, size: 1305493, sha256: 88ef25acfd3d407a76a58e7bc2d04ba8481681b3ef7e738f6f325358021be742}
+  dev.kn: {path: forward/dev/xnli_kn.json, size: 1416625, sha256: d36cfcef9e5154fc95b419e3a5dce61733cdebc09699cd8c78058e011b121fe6}
+  dev.ml: {path: forward/dev/xnli_ml.json, size: 1448827, sha256: 78829e0a4148118ed6d4b4c11302417201eadaae42650c0118d4aaeff2f66c17}
+  dev.gu: {path: forward/dev/xnli_gu.json, size: 1270205, sha256: 7d2bbc7f9d606f3727332366398031b433a4ab6de0fa044aeaa00381961c2f4b}
+  dev.pa: {path: forward/dev/xnli_pa.json, size: 1307633, sha256: be6fe373fd9a0dfa32b219d202e97c452c32e438918cf96e97008d02894ba271}

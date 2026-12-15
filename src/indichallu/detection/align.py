@@ -231,19 +231,33 @@ def reduce_max_entail(probs: np.ndarray, owner: Sequence[int], n: int) -> np.nda
     return best
 
 
-def premise_windows(text: str, lang: str, window_sentences: int = 3, stride: int = 1) -> list[str]:
-    """Windows of up to ``window_sentences`` consecutive sentences, starting every
-    ``stride`` sentences; the last window always reaches the final sentence."""
+def window_ranges(n: int, window_sentences: int = 3, stride: int = 1) -> list[tuple[int, int]]:
+    """[start, end) sentence ranges of :func:`premise_windows` for ``n`` sentences; the
+    aligner's training pairs (T63) use the same windows as inference.
+
+    >>> window_ranges(5, 3, 2)
+    [(0, 3), (2, 5)]
+    >>> window_ranges(6, 3, 2)
+    [(0, 3), (2, 5), (3, 6)]
+    >>> window_ranges(2, 3, 1)
+    [(0, 2)]
+    """
     if not 1 <= stride <= window_sentences:
         raise ValueError("need 1 <= stride <= window_sentences")
-    sents = [s.text for s in sentences(text, lang)] or [text]
-    if len(sents) <= window_sentences:
-        return [" ".join(sents)]
-    last = len(sents) - window_sentences
+    if n <= window_sentences:
+        return [(0, n)]
+    last = n - window_sentences
     starts = list(range(0, last + 1, stride))
     if starts[-1] != last:
         starts.append(last)
-    return [" ".join(sents[i : i + window_sentences]) for i in starts]
+    return [(i, i + window_sentences) for i in starts]
+
+
+def premise_windows(text: str, lang: str, window_sentences: int = 3, stride: int = 1) -> list[str]:
+    """Windows of up to ``window_sentences`` consecutive sentences, starting every
+    ``stride`` sentences; the last window always reaches the final sentence."""
+    sents = [s.text for s in sentences(text, lang)] or [text]
+    return [" ".join(sents[a:b]) for a, b in window_ranges(len(sents), window_sentences, stride)]
 
 
 class Aligner:
