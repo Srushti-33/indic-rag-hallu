@@ -735,3 +735,25 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
   - On start, and on a page reload, the tool resumes at the first unsaved item.
   - `labelled_records` turns saves into schema records with gold labels and no predictions, for agreement and the gold set (T70).
 - **Checked in a real server, not yet in a browser.** A local run drove find, add, save and resume through the API. Selecting with the mouse needs a check in a real browser before the pilot.
+
+## D-051 · T56 generators, one fixed greedy decoding, and a speed pilot before the cap (2026-12-15, T56, before any generation)
+
+- **Context.** T56 generates natural answers for the val and test questions with three open generators. These answers feed the gold set (T68), the natural-hallucination data (T62) and every later evaluation. The maintainer approved the two downloads over 10 GB on 2026-12-14.
+- **The three generators**, all through HF transformers on the Kaggle T4, each pinned to the revision checked on the Hub on 2026-12-15:
+  - `Qwen/Qwen3-4B-Instruct-2507` @ `cdbee75f17c0` (Apache-2.0, not gated, 8.04 GB), float16 and unquantised (`configs/generation/m0_hf.yaml`).
+    - This is the M0 model, but not M0's Ollama Q4_K_M build. On Kaggle the model runs in transformers, and then B4 (D-031) teacher-forces the exact weights that wrote the answers.
+    - The M0 laptop answers are not reused: their cache identity differs.
+  - `Qwen/Qwen2.5-7B-Instruct` @ `a09a35458c70` (Apache-2.0, not gated, 15.23 GB), 4-bit NF4 with float16 activations (`qwen25_7b.yaml`).
+  - `meta-llama/Llama-3.1-8B-Instruct` @ `0e9e39f249a1` (Llama 3.1 Community Licence, gated "manual"; the `HF_TOKEN` account has access; 16.06 GB), 4-bit NF4 with float16 activations (`llama31_8b.yaml`).
+- **One fixed decoding** for all three: greedy, at most 256 new tokens, the top-3 retrieved passages, and each language's reviewed prompt as a single user message in the model's own chat template.
+  - **Greedy is stated in full.** The backend passes `num_beams=1`, `repetition_penalty=1.0` and `no_repeat_ngram_size=0`.
+  - The reason: Qwen2.5-7B's `generation_config.json` at the pinned revision sets `repetition_penalty: 1.05`, and transformers applies a model's defaults even with `do_sample=False`. A check with a small random model on transformers 5.23.0 confirmed that such a default changes greedy output, and that the explicit values remove it.
+  - Llama's file is gated and was not read; the explicit values cover it either way. Its sampling settings (temperature, top-p, top-k) are unused when sampling is off.
+  - **Chat templates as shipped.** Without a system message, Qwen2.5's template inserts its default system text ("You are Qwen, created by Alibaba Cloud. You are a helpful assistant."). We keep each template unchanged rather than adding a system prompt of our own, so each generator runs as its authors ship it.
+- **Speed pilot, then the cap.** The per-language cap (PLAN T56) is chosen from measured speed, as for T61 (D-047).
+  - The pilot runs the three generators on the same 20 Hindi val questions (a deterministic sample by question hash, so a larger sample starts with the same questions).
+  - `generate_answers.py` now writes, per run, `generations.jsonl` (seconds, prompt and answer tokens, why generation stopped) and `summary.json` (totals).
+  - The maintainer then picks the cap from the measured seconds per question. Hindi has 282 val and 315 test questions.
+  - The cap is fixed in a PR before the full run.
+- **Float16 overflow** usually shows as answers with no letter at all ("!!!!"), and sometimes as empty answers or answers cut at the token limit. `summary.json` counts all three. A generator that degenerates in the pilot moves to float32 activations before the full run. That changes its cache identity, so mixed answers are impossible.
+- **Disk.** The three downloads total about 39 GB in one session. `scripts/free_model_cache.py` deletes Qwen2.5's cached files before Llama downloads.

@@ -50,6 +50,7 @@ class Model:
 
     def generate(self, input_ids, do_sample, max_new_tokens, output_scores, **kw):
         assert do_sample is False
+        self.kw = kw
         new = torch.tensor([self.new[:max_new_tokens]])
         logits = torch.full((1, len(VOCAB)), -10.0)
         logits[0, 4], logits[0, 5] = 2.0, 1.0  # " YES" > " NO"
@@ -88,6 +89,15 @@ def test_a_shared_whitespace_token_never_scores_a_verdict():
     probs = backend([4, 8], spaced=False).generate("q", decoding).extra["first_token_probs"]
     # " YES" and " NO" both start with " ", the likeliest token: skipped, the bare words count
     assert probs["YES"] > probs["NO"] and probs["YES"] < 0.5
+
+
+def test_greedy_is_stated_in_full_so_model_defaults_cannot_change_it():
+    # Qwen2.5-7B's generation_config.json sets repetition_penalty 1.05, which transformers
+    # would apply even with do_sample=False (D-051)
+    b = backend([6, 1])
+    b.generate("q", {"temperature": 0.0, "max_new_tokens": 4})
+    kw = b.model.kw
+    assert (kw["num_beams"], kw["repetition_penalty"], kw["no_repeat_ngram_size"]) == (1, 1.0, 0)
 
 
 def test_stop_ids_come_from_the_generation_config_and_the_tokenizer():

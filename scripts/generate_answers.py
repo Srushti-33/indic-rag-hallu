@@ -10,7 +10,11 @@ cached. Writes to ``results/runs/<run_id>/``:
 * ``records.jsonl``: schema-valid records (``source: natural``, no claims or labels yet)
   whose ``retrieved`` is exactly the evidence the generator was shown (scores, ranks and
   is_gold kept), so detection and annotation never credit a passage the model never saw;
-* ``retrieval.jsonl``: the full top-k ranking per question, for retrieval metrics.
+* ``retrieval.jsonl``: the full top-k ranking per question, for retrieval metrics;
+* ``generations.jsonl``: per question, whether the answer came from the cache, seconds,
+  prompt and answer tokens, and why generation stopped ("length" = cut at max_new_tokens);
+* ``summary.json``: totals of the above, the speed a per-language cap is planned from
+  (T56, D-051).
 
 ``--sample N`` takes a deterministic sample: questions ranked by sha256("<seed>:<qa_id>").
 """
@@ -54,6 +58,50 @@ def retrieval_row(qa_id: str, gold_passage_id: str, hits: Sequence[RetrievedPass
     }
 
 
+def timing_row(qa_id: str, gen, cached: bool) -> dict:
+    """One line of generations.jsonl. A cached answer keeps the timings of the run that
+    generated it (``cached: true`` marks it); they do not enter this run's speed."""
+    extra = gen.extra or {}
+    return {
+        "id": qa_id,
+        "cached": cached,
+        "seconds": None if gen.seconds is None else round(gen.seconds, 3),
+        "prompt_tokens": gen.prompt_tokens,
+        "completion_tokens": gen.completion_tokens,
+        # HF and OpenAI-compatible backends report finish_reason, Ollama done_reason;
+        # both say "length" for an answer cut at max_new_tokens
+        "finish_reason": extra.get("finish_reason") or extra.get("done_reason"),
+    }
+
+
+def summarise(rows: list[dict], answers: list[str]) -> dict:
+    """Speed and length totals over the answers generated in this run (cached answers
+    took no time here, so they count only in ``questions`` and ``cached``).
+
+    ``empty_answers`` and ``answers_without_letters`` count over ALL answers, cached ones
+    included: they flag broken data, wherever it came from. An answer with characters but
+    no letter at all ("!!!!", "....") is what a float16 overflow typically produces (D-051).
+    """
+    fresh = [r for r in rows if not r["cached"]]
+    seconds = [r["seconds"] for r in fresh if r["seconds"] is not None]
+    prompts = [r["prompt_tokens"] for r in fresh if r["prompt_tokens"] is not None]
+    return {
+        "questions": len(rows),
+        "cached": len(rows) - len(fresh),
+        "generated": len(fresh),
+        "seconds_total": round(sum(seconds), 1),
+        "seconds_mean": round(sum(seconds) / len(seconds), 2) if seconds else None,
+        "seconds_max": round(max(seconds), 2) if seconds else None,
+        "prompt_tokens_mean": round(sum(prompts) / len(prompts), 1) if prompts else None,
+        "prompt_tokens_max": max(prompts) if prompts else None,
+        "cut_at_max_new_tokens": sum(r["finish_reason"] == "length" for r in fresh),
+        "empty_answers": sum(not a.strip() for a in answers),
+        "answers_without_letters": sum(
+            bool(a.strip()) and not any(ch.isalpha() for ch in a) for a in answers
+        ),
+    }
+
+
 def build_parser(description: str = __doc__.splitlines()[0]) -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=description)
     p.add_argument("--lang", default="hi")
@@ -64,6 +112,7 @@ def build_parser(description: str = __doc__.splitlines()[0]) -> argparse.Argumen
     p.add_argument("--k", type=int, default=10, help="passages retrieved (for retrieval metrics)")
     p.add_argument("--generator", default="m0", help="configs/generation/<name>.yaml")
     p.add_argument("--name", default="generate")
+    p.add_argument("--require-clean", action="store_true", help="refuse a dirty git tree")
     return p
 
 
@@ -117,13 +166,14 @@ def generate(args: argparse.Namespace, run: Run) -> list[Record]:
         gold_passage_ids=[q.gold_passage_id for q in chosen],
     )
     generator = Generator(gen_cfg)
-    records, rankings = [], []
+    records, rankings, timings = [], [], []
     for i, (q, hits) in enumerate(zip(chosen, retrieved, strict=True), start=1):
         evidence = hits[: gen_cfg.context_passages]  # exactly what the model is shown
         prompt = build_prompt(args.lang, q.question, evidence)
         rankings.append(retrieval_row(q.qa_id, q.gold_passage_id, hits))
         start = time.perf_counter()
         gen, cached = generator.generate(prompt)
+        timings.append(timing_row(q.qa_id, gen, cached))
         records.append(
             Record(
                 id=q.qa_id,
@@ -147,6 +197,12 @@ def generate(args: argparse.Namespace, run: Run) -> list[Record]:
     with run.path("retrieval.jsonl").open("w", encoding="utf-8") as f:
         for row in rankings:
             print(json.dumps(row, ensure_ascii=False), file=f)
+    with run.path("generations.jsonl").open("w", encoding="utf-8") as f:
+        for row in timings:
+            print(json.dumps(row, ensure_ascii=False), file=f)
+    summary = summarise(timings, [r.answer for r in records])
+    run.path("summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    print("summary:", json.dumps(summary), flush=True)
     print(f"wrote {len(records)} records to {run.dir}", flush=True)
     return records
 
@@ -155,7 +211,7 @@ def main(argv: list[str] | None = None) -> int:
     p = build_parser()
     args = p.parse_args(argv)
     check_args(p, args)
-    with start_run(run_config(args), name=args.name) as run:
+    with start_run(run_config(args), name=args.name, require_clean=args.require_clean) as run:
         generate(args, run)
     return 0
 

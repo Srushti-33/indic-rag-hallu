@@ -1,0 +1,16 @@
+# T56 generator 2 of 3 (PLAN T56, DECISIONS D-051): Qwen2.5-7B-Instruct, approved for
+# download (15.23 GB) on 2026-12-14. Apache-2.0, not gated. 4-bit NF4 on the Kaggle T4.
+# Decoding is greedy and fixed, as for every generator: the backend overrides the model's
+# own generation_config.json, whose repetition_penalty 1.05 would otherwise apply.
+backend: hf_transformers
+model: Qwen/Qwen2.5-7B-Instruct
+hf_source: Qwen/Qwen2.5-7B-Instruct
+hf_revision: a09a35458c702b33eeacc393d103063234e8bc28
+licence: Apache-2.0
+quantization: 4bit                   # bitsandbytes NF4 (the `gpu` extra)
+compute_dtype: float16               # the T4 has no bfloat16; the pilot checks for overflow
+prompt_template: hi                  # unused: generate_answers.py builds each language's prompt
+context_passages: 3                  # as m0.yaml: the top-3 retrieved passages
+decoding:
+  temperature: 0.0
+  max_new_tokens: 256

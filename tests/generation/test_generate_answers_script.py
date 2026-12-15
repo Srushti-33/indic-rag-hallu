@@ -80,6 +80,55 @@ def test_unshown_passages_stay_out_of_the_evidence(tmp_path, monkeypatch):
     assert "अनुच्छेद 3" in prompt and "अनुच्छेद 4" not in prompt
     (row,) = [json.loads(x) for x in (run_dir / "retrieval.jsonl").read_text("utf-8").splitlines()]
     assert row["gold_rank"] == 5 and len(row["hits"]) == 5 and "text" not in row["hits"][0]
+    (timing,) = [json.loads(x) for x in (run_dir / "generations.jsonl").read_text().splitlines()]
+    assert timing["id"] == "hi-q1" and timing["cached"] is False
+    summary = json.loads((run_dir / "summary.json").read_text())
+    assert (summary["questions"], summary["generated"], summary["empty_answers"]) == (1, 1, 0)
+
+
+def test_the_cut_off_reason_is_read_from_every_backend():
+    mod = load_script()
+    for extra in ({"finish_reason": "length"}, {"done_reason": "length"}):
+        gen = SimpleNamespace(seconds=1.0, prompt_tokens=5, completion_tokens=256, extra=extra)
+        assert mod.timing_row("q", gen, False)["finish_reason"] == "length"
+
+
+def test_the_summary_counts_only_fresh_answers_for_speed():
+    mod = load_script()
+    rows = [
+        {
+            "id": "a",
+            "cached": False,
+            "seconds": 10.0,
+            "prompt_tokens": 9000,
+            "completion_tokens": 40,
+            "finish_reason": "stop",
+        },
+        {
+            "id": "b",
+            "cached": False,
+            "seconds": 30.0,
+            "prompt_tokens": 11000,
+            "completion_tokens": 256,
+            "finish_reason": "length",
+        },
+        {
+            "id": "c",
+            "cached": True,
+            "seconds": 0.0,
+            "prompt_tokens": 9500,
+            "completion_tokens": 30,
+            "finish_reason": "stop",
+        },
+    ]
+    s = mod.summarise(rows, ["उत्तर", " ", "उत्तर"])
+    assert s["answers_without_letters"] == 0
+    assert mod.summarise([], ["!!!!", "....", "६,०००", "उत्तर", ""])["answers_without_letters"] == 3
+    assert (s["questions"], s["cached"], s["generated"]) == (3, 1, 2)
+    assert (s["seconds_total"], s["seconds_mean"], s["seconds_max"]) == (40.0, 20.0, 30.0)
+    assert (s["prompt_tokens_mean"], s["prompt_tokens_max"]) == (10000.0, 11000)
+    assert s["cut_at_max_new_tokens"] == 1 and s["empty_answers"] == 1
+    assert mod.summarise([], [])["seconds_mean"] is None
 
 
 def test_sample_sizes_must_be_non_negative():

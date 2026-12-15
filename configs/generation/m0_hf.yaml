@@ -1,4 +1,6 @@
-# The M0 generator's original weights in HF transformers, for baseline B4 (T59, D-031).
+# The M0 generator's original weights in HF transformers, for baseline B4 (T59, D-031),
+# and T56 generator 1 of 3 on the Kaggle T4 (D-051): natural answers then come from the
+# very weights B4 teacher-forces.
 # M0 generated with Ollama's Q4_K_M build of these weights (m0.yaml, same hf_revision); B4
 # needs the next-token distribution at every answer token, which Ollama does not expose.
 # float16 and unquantised: the closest to those weights that fits a T4 (~8 GB). B4 stops on

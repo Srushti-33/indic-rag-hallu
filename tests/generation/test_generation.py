@@ -156,6 +156,37 @@ def test_m0_config_is_pinned_and_fixed():
     assert cfg.record_info()["revision"] == cfg.ollama_digest
 
 
+T56 = {  # D-051: the three generators, each pinned to the revision checked on the Hub
+    "m0_hf": ("Qwen/Qwen3-4B-Instruct-2507", "cdbee75f17c01a7cc42f958dc650907174af0554", None),
+    "qwen25_7b": ("Qwen/Qwen2.5-7B-Instruct", "a09a35458c702b33eeacc393d103063234e8bc28", "4bit"),
+    "llama31_8b": (
+        "meta-llama/Llama-3.1-8B-Instruct",
+        "0e9e39f249a16976918f6564b8830bc894c89659",
+        "4bit",
+    ),
+}
+
+
+@pytest.mark.parametrize("name", sorted(T56))
+def test_t56_generators_are_pinned_and_share_one_decoding(name):
+    model, revision, quantization = T56[name]
+    c = load_generator_config(name)
+    assert (c.backend, c.model, c.hf_revision, c.quantization) == (
+        "hf_transformers",
+        model,
+        revision,
+        quantization,
+    )
+    assert c.decoding == {"temperature": 0.0, "max_new_tokens": 256}  # same for all three
+    assert c.context_passages == load_generator_config("m0").context_passages
+    assert c.record_info()["revision"] == revision and c.licence
+
+
+def test_t56_generators_never_share_a_cache_key():
+    keys = {cache_key(load_generator_config(n).identity(), "prompt") for n in [*T56, "m0"]}
+    assert len(keys) == len(T56) + 1
+
+
 def cfg(**changes):
     base = dict(
         backend="mock",
