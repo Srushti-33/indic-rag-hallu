@@ -164,12 +164,14 @@ def _other_value(v: int, rng: random.Random) -> int:
     Drawn as an index into that range with ``v`` skipped, never by listing the range: a
     long digit string (an ID or phone number in a passage) would otherwise build a list of
     billions of ints (T63 hit this). ``rng.choice`` over a range draws the same index as over
-    a list of the same length, so every pilot built with the list is rebuilt byte for byte.
+    a list of the same length, and ``rng.randrange(n)`` draws that same index without
+    ``len()``, which overflows past 2**63 (a 20-digit number; CodeRabbit on #102). So every
+    pilot built with the list is rebuilt byte for byte.
     """
     spread = max(2, v // 2)
     lo, hi = max(1, v - spread), v + spread
     skip = lo <= v <= hi
-    x = lo + rng.choice(range(hi - lo + 1 - skip))
+    x = lo + rng.randrange(hi - lo + 1 - skip)
     return x + 1 if skip and x >= v else x
 
 

@@ -42,7 +42,7 @@ import os
 import random
 import tempfile
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -190,12 +190,14 @@ def indicqa_pairs(
             by_group[group_of[p.passage_id]].append(p.passage_id)
     groups = sorted(by_group)
 
-    def off_topic(group: str) -> str | None:
+    def off_topic(group: str, sentence: str) -> str | None:
         others = [g for g in groups if g != group]
         if not others:
             return None
         pid = rng.choice(by_group[rng.choice(others)])
-        return _window(sents[pid], rng.choice(ranges[pid]))
+        # another passage can repeat the sentence (boilerplate, near-duplicate articles)
+        clean = [r for r in ranges[pid] if sentence not in _window(sents[pid], r)]
+        return _window(sents[pid], rng.choice(clean)) if clean else None
 
     pairs: list[NLIPair] = []
     for p in passages:
@@ -215,13 +217,13 @@ def indicqa_pairs(
             near = [
                 r
                 for r in ranges[p.passage_id]
-                if not r[0] <= i < r[1] and sentence not in texts[r[0] : r[1]]
+                if not r[0] <= i < r[1] and sentence not in _window(texts, r)
             ]
             kind, neutral = "near-topic", None
             if near and rng.random() < near_topic_share:
                 neutral = _window(texts, rng.choice(near))
             else:
-                kind, neutral = "off-topic", off_topic(group_of[p.passage_id])
+                kind, neutral = "off-topic", off_topic(group_of[p.passage_id], sentence)
             if neutral is None:
                 stats["skipped: no window for a neutral pair"] += 1
                 continue
@@ -269,9 +271,16 @@ def ragtruth_pairs(
     split: Split,
     window_sentences: int = 3,
     stride: int = 1,
+    exclude_passages: Collection[str] = (),
 ) -> tuple[list[NLIPair], Counter]:
     """One pair per response sentence of the ``split`` records (see the module docstring).
-    Refusals are skipped, and so is a sentence overlapping a span with no relation."""
+    Refusals are skipped, and so is a sentence overlapping a span with no relation. A
+    response with a passage text in ``exclude_passages`` is skipped whole: RAGTruth splits by
+    question, and two questions can share a passage, so val responses whose passage is also
+    a train passage are left out (CodeRabbit on #102). Blank passages give no window.
+
+    A sentence overlapping a span by any character is labelled by that span: it states part
+    of the unsupported content, so the sentence as a whole is not entailed."""
     stats: Counter = Counter()
     pairs: list[NLIPair] = []
     for r in records:
@@ -283,9 +292,13 @@ def ragtruth_pairs(
         if r.labels.response == "refusal":
             stats["skipped: refusal"] += 1
             continue
+        if any(p.text in exclude_passages for p in r.retrieved):
+            stats["skipped: passage shared with train"] += 1
+            continue
         windows = [
             _window(texts, rng_range)
             for p in r.retrieved
+            if p.text.strip()
             for texts in [[s.text for s in sentences(p.text, lang)] or [p.text]]
             for rng_range in window_ranges(len(texts), window_sentences, stride)
         ]
@@ -328,11 +341,19 @@ def ragtruth_pairs(
 
 
 def check_groups(train: Iterable[NLIPair], val: Iterable[NLIPair]) -> None:
-    """Raise if a group (passage, response, premise) has pairs in both splits."""
+    """Raise if a group (passage, response, premise) has pairs in both splits, or if a
+    claim-evidence premise text (IndicQA, RAGTruth) occurs in both: ids differ when two
+    RAGTruth questions share a passage (CodeRabbit on #102). IndicXNLI is checked by group
+    only; its train and dev come from different corpora (MNLI and XNLI)."""
+    train, val = list(train), list(val)
     seen = {(p.source, p.group) for p in train}
     shared = sorted({(p.source, p.group) for p in val} & seen)
     if shared:
         raise ValueError(f"{len(shared)} groups in both train and val, e.g. {shared[:3]}")
+    evidence = {p.premise for p in train if p.source != "indicxnli"}
+    common = sorted({p.premise for p in val if p.source != "indicxnli"} & evidence)
+    if common:
+        raise ValueError(f"{len(common)} premises in both train and val, e.g. {common[:1]}")
 
 
 def write_pairs(pairs: Iterable[NLIPair], path: str | Path) -> tuple[int, str]:
@@ -349,6 +370,7 @@ def write_pairs(pairs: Iterable[NLIPair], path: str | Path) -> tuple[int, str]:
                 f.write(line)
                 h.update(line)
                 n += 1
+        os.chmod(tmp, 0o644)  # mkstemp makes 0600; the files are copied to an upload
         os.replace(tmp, path)
     except BaseException:
         Path(tmp).unlink(missing_ok=True)

@@ -30,7 +30,8 @@ def _ds(n=30):
     for i in range(n):
         text = (
             f"परिचय वाक्य संख्या {i} यहाँ है। योजना {i + 2} वर्ष पुरानी है। "
-            f"यह शहर नदी के किनारे बसा है। मंदिर सन् {1900 + i} में बना था। अंतिम वाक्य यहाँ लिखा है।"
+            f"यह शहर नदी के किनारे बसा है। मंदिर सन् {1900 + i} में बना था। अंतिम वाक्य यहाँ लिखा है। "
+            "देश 1947 में आज़ाद हुआ।"  # in every passage: never an off-topic neutral for itself
         )
         passages.append(Passage(f"hi-p{i:010d}", "hi", "", text))  # IndicQA titles are empty
     return IndicQA("hi", passages, [])
@@ -192,3 +193,46 @@ def test_pairs_round_trip_and_hash_is_stable(tmp_path):
     assert sum(c["labels"]["hi"]["indicqa"].values()) == n
     with pytest.raises(ValueError, match="unknown label"):
         NLIPair("p", "h", "entail", "hi", "train", "indicqa", "copy", "g")
+
+
+def test_a_sentence_repeated_in_other_passages_is_never_their_neutral():
+    ds = _ds()
+    assignment = split_dataset(ds, SplitConfig(13, R))
+    pairs, stats = indicqa_pairs(ds, assignment, Split.TRAIN, seed=13, near_topic_share=0.0)
+    repeated = "देश 1947 में आज़ाद हुआ।"
+    neutrals = [p for p in pairs if p.label == "neutral"]
+    assert neutrals and all(p.hypothesis not in p.premise for p in neutrals)
+    # the repeated sentence still gets off-topic neutrals: windows of other passages without it
+    assert any(p.hypothesis == repeated and p.kind == "off-topic" for p in neutrals)
+    assert stats["neutral off-topic"] == len(neutrals)
+
+
+def test_ragtruth_val_responses_sharing_a_train_passage_and_blank_passages_are_skipped():
+    a = "दिल्ली भारत की राजधानी है।"
+    rec = _rt("4", a, [], response="faithful", split="val")
+    shared = {rec.retrieved[0].text}
+    pairs, stats = ragtruth_pairs([rec], "hi", Split.VAL, exclude_passages=shared)
+    assert pairs == [] and stats["skipped: passage shared with train"] == 1
+    blank = rec.model_copy(
+        update={"retrieved": [rec.retrieved[0].model_copy(update={"text": " "}), rec.retrieved[1]]}
+    )
+    pairs, _ = ragtruth_pairs([blank], "hi", Split.VAL)
+    assert len(pairs) == 1 and pairs[0].premise.strip()  # the blank passage gave no window
+
+
+def test_check_groups_refuses_a_premise_text_in_both_splits():
+    base = NLIPair(
+        "एक ही अनुच्छेद", "दावा", "entailment", "hi", "train", "ragtruth", "span-free", "hi-1"
+    )
+    other = NLIPair(**{**base.__dict__, "split": "val", "group": "hi-2"})
+    with pytest.raises(ValueError, match="premises in both train and val"):
+        check_groups([base], [other])
+    xnli = NLIPair(**{**base.__dict__, "source": "indicxnli", "kind": "xnli", "group": "x1"})
+    check_groups([xnli], [NLIPair(**{**xnli.__dict__, "split": "val", "group": "x2"})])
+
+
+def test_written_pair_files_are_readable_by_others(tmp_path):
+    ds = _ds(10)
+    assignment = split_dataset(ds, SplitConfig(13, R))
+    write_pairs(indicqa_pairs(ds, assignment, Split.TRAIN, seed=13)[0], tmp_path / "a.jsonl")
+    assert (tmp_path / "a.jsonl").stat().st_mode & 0o777 == 0o644

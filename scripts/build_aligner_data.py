@@ -14,7 +14,8 @@ and the SHA-256 of each file, which the training run checks before reading it.
   this file (D-053).
 * ``xnli_dev``: IndicXNLI dev, whole, reported next to the selection metric.
 
-Test passages are never read. IndicQA files must already be downloaded
+Test passages are never read. Peak memory is about 2 GB: one IndicXNLI train file (about
+230 MB of JSON) is parsed at a time. IndicQA files must already be downloaded
 (``scripts/download_indicqa.py --all``); RAGTruth languages come from
 ``scripts/translate_ragtruth.py run``.
 """
@@ -103,10 +104,14 @@ def build(cfg: dict, langs: list[str], data_root: Path, out_dir: Path, summary: 
         if rt_path.is_file():
             ragtruth_langs.append(lang)
             records = list(read_jsonl(rt_path))
-            for split, sink in ((Split.TRAIN, train), (Split.VAL, val)):
-                pairs, st = ragtruth_pairs(records, lang, split, **windows)
-                sink += pairs
-                stats[f"ragtruth {split.value}"] = st
+            pairs, st = ragtruth_pairs(records, lang, Split.TRAIN, **windows)
+            train += pairs
+            stats["ragtruth train"] = st
+            # two RAGTruth questions can share a passage: keep its val responses out
+            shared = {p.text for r in records if r.split is Split.TRAIN for p in r.retrieved}
+            pairs, st = ragtruth_pairs(records, lang, Split.VAL, exclude_passages=shared, **windows)
+            val += pairs
+            stats["ragtruth val"] = st
         rows = load_xnli(verified_local_path(xnli, f"train.{lang}", data_root))
         pairs, st = xnli_pairs(rows, lang, Split.TRAIN, cfg["xnli_train_per_label"], seed)
         train += pairs
@@ -137,7 +142,7 @@ def build(cfg: dict, langs: list[str], data_root: Path, out_dir: Path, summary: 
         "train": counts(train),
         "val": counts(val),
         "xnli_dev": counts(dev),
-        "stats": skipped,
+        "build_stats": skipped,
     }
     summary.parent.mkdir(parents=True, exist_ok=True)
     summary.write_text(json.dumps(result, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")

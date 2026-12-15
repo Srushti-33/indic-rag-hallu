@@ -162,6 +162,10 @@ def test_numerical_value_draw_matches_the_list_it_replaced_and_handles_huge_numb
             spread = max(2, v // 2)
             old = [x for x in range(max(1, v - spread), v + spread + 1) if x != v]
             assert _other_value(v, random.Random(seed)) == random.Random(seed).choice(old)
+    for huge in (9876543210123, 12345678901234567890):  # 13 and 20 digits (past 2**63)
+        for seed in range(20):
+            x = _other_value(huge, random.Random(seed))
+            assert x != huge and huge - huge // 2 <= x <= huge + huge // 2
     huge = 9876543210123
     for seed in range(20):
         x = _other_value(huge, random.Random(seed))

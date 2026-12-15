@@ -12,7 +12,7 @@ Dated log of what was done, what broke, and what's next. Newest first.
   - IndicQA claim–evidence triples (copy / injected / near- or off-topic);
   - translated RAGTruth sentences labelled by their spans.
 
-  Train and val never share a passage or response, and test passages are never read. D-053 also fixes the five candidates (the current mDeBERTa aligner added), one recipe and the selection rule (macro val AUROC of P(entail)). IndicXNLI is pinned by SHA-256.
+  Train and val never share a passage or response, and test passages are never read. D-053 also fixes the five candidates (the current mDeBERTa aligner added), one recipe and the selection rule (macro AUROC of P(entail) on the translated-RAGTruth val pairs). IndicXNLI is pinned by SHA-256.
 - **Bug found while building:** `inject_numerical` listed every candidate value, and a 13-digit number in a Tamil passage exhausted memory (it also hung Docker). The value is now drawn as an index; the draw is unchanged for every value and seed tested, so the pilots are rebuilt as before.
 - **T70 agreement measures, before any annotation (D-052).** `src/indichallu/eval/agreement.py` reports:
   - response level: Cohen's κ (three labels, and hallucinated vs not), observed agreement and confusion counts;

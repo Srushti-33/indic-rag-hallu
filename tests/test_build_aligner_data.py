@@ -44,7 +44,7 @@ def test_indicxnli_is_pinned_for_train_and_dev_of_every_language():
     ds = load_pinned_dataset(INDICXNLI_CONFIG)
     langs = bad.load_config()["langs"]
     assert set(ds.files) == {f"{s}.{lang}" for s in ("train", "dev") for lang in langs}
-    assert ds.licence == "CC0-1.0" and ds.keep_paths
+    assert ds.licence == "CC-BY-NC-4.0" and ds.keep_paths  # the card's text, not its metadata
     # split folders reuse file names, so the repository path is kept on disk
     train, dev = ds.local_path("train.hi", "/r"), ds.local_path("dev.hi", "/r")
     assert train != dev and train.as_posix().endswith("forward/train/xnli_hi.json")

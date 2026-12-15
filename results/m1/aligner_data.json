@@ -47,8 +47,8 @@
   },
   "val": {
    "path": "data/processed/aligner/val.jsonl",
-   "pairs": 11700,
-   "sha256": "4939c599877481e53f57a0d79290ffdf254618426f9fe8167eed8ac5cf3b92dd"
+   "pairs": 11494,
+   "sha256": "948a88084cf8482eb16f13842f60a498580ffae8681c946745605d712b2f3f10"
   },
   "xnli_dev": {
    "path": "data/processed/aligner/xnli_dev.jsonl",
@@ -321,9 +321,9 @@
      "neutral": 279
     },
     "ragtruth": {
-     "contradiction": 30,
-     "entailment": 2416,
-     "neutral": 276
+     "contradiction": 29,
+     "entailment": 2333,
+     "neutral": 268
     }
    },
    "kn": {
@@ -347,9 +347,9 @@
      "neutral": 177
     },
     "ragtruth": {
-     "contradiction": 30,
-     "entailment": 2536,
-     "neutral": 280
+     "contradiction": 29,
+     "entailment": 2434,
+     "neutral": 269
     }
    },
    "pa": {
@@ -402,9 +402,9 @@
      "off-topic": 137
     },
     "ragtruth": {
-     "baseless": 276,
-     "conflict": 30,
-     "span-free": 2416
+     "baseless": 268,
+     "conflict": 29,
+     "span-free": 2333
     }
    },
    "kn": {
@@ -434,9 +434,9 @@
      "off-topic": 96
     },
     "ragtruth": {
-     "baseless": 280,
-     "conflict": 30,
-     "span-free": 2536
+     "baseless": 269,
+     "conflict": 29,
+     "span-free": 2434
     }
    },
    "pa": {
@@ -582,7 +582,7 @@
    }
   }
  },
- "stats": {
+ "build_stats": {
   "hi": {
    "indicqa train": {
     "injected NUMERICAL": 428,
@@ -610,11 +610,12 @@
     "used span-free": 2432
    },
    "ragtruth val": {
+    "skipped: passage shared with train": 9,
     "skipped: refusal": 5,
     "skipped: short sentence": 18,
-    "used baseless": 276,
-    "used conflict": 30,
-    "used span-free": 2416
+    "used baseless": 268,
+    "used conflict": 29,
+    "used span-free": 2333
    },
    "indicxnli train": {
     "skipped: repeated pair": 330,
@@ -749,11 +750,12 @@
     "used span-free": 2499
    },
    "ragtruth val": {
+    "skipped: passage shared with train": 10,
     "skipped: refusal": 5,
     "skipped: short sentence": 34,
-    "used baseless": 280,
-    "used conflict": 30,
-    "used span-free": 2536
+    "used baseless": 269,
+    "used conflict": 29,
+    "used span-free": 2434
    },
    "indicxnli train": {
     "skipped: repeated pair": 367,
