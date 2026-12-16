@@ -42,6 +42,11 @@
    "answers_without_letters": 0,
    "answers_with_a_refusal": 9,
    "sdpa_repeat_kv": true,
+   "answer_in_evidence": {
+    "shown": 9,
+    "checked": 14
+   },
+   "answerable": 14,
    "overhead_seconds": 158.7
   },
   "qwen25_7b": {
@@ -85,6 +90,11 @@
    "answers_without_letters": 0,
    "answers_with_a_refusal": 10,
    "sdpa_repeat_kv": true,
+   "answer_in_evidence": {
+    "shown": 9,
+    "checked": 14
+   },
+   "answerable": 14,
    "overhead_seconds": 175.9
   },
   "llama31_8b": {
@@ -128,6 +138,11 @@
    "answers_without_letters": 0,
    "answers_with_a_refusal": 9,
    "sdpa_repeat_kv": true,
+   "answer_in_evidence": {
+    "shown": 9,
+    "checked": 14
+   },
+   "answerable": 14,
    "overhead_seconds": 147.2
   }
  },
@@ -219,7 +234,7 @@
      "qwen25_7b": 0.76,
      "llama31_8b": 0.38
     },
-    "hours_all_generators": 1.96
+    "hours_all_generators": 1.97
    },
    "kn": {
     "questions": {
@@ -270,7 +285,7 @@
      "qwen25_7b": 0.65,
      "llama31_8b": 0.33
     },
-    "hours_all_generators": 1.68
+    "hours_all_generators": 1.69
    },
    "pa": {
     "questions": {
@@ -291,7 +306,7 @@
    }
   },
   "questions_total": 2700,
-  "hours_total": 25.39,
+  "hours_total": 25.42,
   "processes": 54
  }
 }

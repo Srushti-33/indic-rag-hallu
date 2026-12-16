@@ -57,6 +57,8 @@ def pilot_summary(run_dir: Path) -> dict:
     if meta["status"] != "completed":
         raise ValueError(f"{run_dir}: run status {meta['status']!r}, not completed")
     cfg = yaml.safe_load((run_dir / "config.yaml").read_text(encoding="utf-8"))
+    if cfg["split"] != "val":  # the summary is committed; test answers stay private (D-051)
+        raise ValueError(f"{run_dir}: a {cfg['split']} run; the pilot reads val runs only")
     summary = _read_json(run_dir / "summary.json")
     gens = _jsonl(run_dir / "generations.jsonl")
     records = _jsonl(run_dir / "records.jsonl")
@@ -86,6 +88,9 @@ def pilot_summary(run_dir: Path) -> dict:
         "answers_without_letters": summary["answers_without_letters"],
         "answers_with_a_refusal": refusals,
         "sdpa_repeat_kv": summary.get("sdpa_repeat_kv"),
+        # answerable questions whose gold answer string is in the shown passages (D-054)
+        "answer_in_evidence": summary.get("answer_in_evidence"),
+        "answerable": sum(r.get("answerable") is not False for r in records),
         "overhead_seconds": round(wall - summary["seconds_total"], 1),
     }
 
@@ -113,25 +118,24 @@ def estimate(
     if cap < 1:
         raise ValueError("the cap must be positive")
     langs: dict[str, dict] = {}
+    exact: dict[str, float] = {}
     for lang, by_split in counts.items():
         questions = {s: min(n, cap) for s, n in by_split.items()}
         n = sum(questions.values())
-        hours = {
-            p["generator"]: round(n * p["seconds_per_answer"] * ratios[lang] / 3600, 2)
-            for p in pilots
-        }
+        hours = {p["generator"]: n * p["seconds_per_answer"] * ratios[lang] / 3600 for p in pilots}
+        exact[lang] = sum(hours.values())
         langs[lang] = {
             "questions": questions,
             "available": dict(by_split),
             "prompt_ratio_vs_pilot": round(ratios[lang], 3),
-            "hours": hours,
-            "hours_all_generators": round(sum(hours.values()), 2),
+            "hours": {g: round(v, 2) for g, v in hours.items()},
+            "hours_all_generators": round(exact[lang], 2),
         }
     return {
         "cap_per_split": cap,
         "langs": langs,
         "questions_total": sum(sum(v["questions"].values()) for v in langs.values()),
-        "hours_total": round(sum(v["hours_all_generators"] for v in langs.values()), 2),
+        "hours_total": round(sum(exact.values()), 2),  # rounded once, from unrounded hours
         "processes": len(langs) * len(SPLITS) * len(pilots),
     }
 

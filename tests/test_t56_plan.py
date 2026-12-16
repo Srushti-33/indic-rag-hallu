@@ -70,9 +70,11 @@ def test_pilot_summary_reads_speed_refusals_and_overhead(tmp_path):
 def test_pilots_must_be_complete_and_comparable(tmp_path):
     with pytest.raises(ValueError, match="not completed"):
         t56.pilot_summary(fake_run(tmp_path, "x", [1.0], status="failed"))
+    with pytest.raises(ValueError, match="val runs only"):  # Claude review on #112
+        t56.pilot_summary(fake_run(tmp_path, "y", [1.0], split="test"))
     a = t56.pilot_summary(fake_run(tmp_path, "a", [1.0, 2.0]))
-    b = t56.pilot_summary(fake_run(tmp_path, "b", [1.0, 2.0], split="test"))
-    with pytest.raises(ValueError, match="differ in split"):
+    b = t56.pilot_summary(fake_run(tmp_path, "b", [1.0, 2.0], condition="gold_only"))
+    with pytest.raises(ValueError, match="differ in condition"):
         t56.check_pilots([a, b])
     c = t56.pilot_summary(fake_run(tmp_path, "c", [1.0, 2.0], ids=["hi-1", "hi-2"]))
     with pytest.raises(ValueError, match="differ in question_ids"):
@@ -95,7 +97,7 @@ def test_estimate_caps_each_split_and_scales_by_prompt_length():
     assert hi["hours"] == {"fast": 0.5, "slow": 1.0}  # 300 x 6 s, 300 x 12 s
     assert kn["hours"] == {"fast": 0.21, "slow": 0.42}  # 250 x 6 s x 0.5
     assert est["questions_total"] == 550 and est["processes"] == 2 * 2 * 2
-    assert est["hours_total"] == round(1.5 + 0.63, 2)
+    assert est["hours_total"] == round(1.5 + 250 * 18 * 0.5 / 3600, 2)  # rounded once
     with pytest.raises(ValueError, match="positive"):
         t56.estimate(pilots, counts, {"hi": 1.0, "kn": 0.5}, cap=0)
 
@@ -106,3 +108,10 @@ def test_committed_summary_matches_the_cap_and_three_generators():
     assert d["estimate"]["cap_per_split"] == 150
     assert all(p["sdpa_repeat_kv"] for p in d["pilot"].values())  # D-057 on the T4
     assert len(d["estimate"]["langs"]) == 9
+    assert d["estimate"]["questions_total"] == 9 * 2 * 150  # every split has 150+ questions
+    # the D-051 outcome quotes these numbers; they must be the committed ones
+    d051 = (ROOT / "docs" / "DECISIONS.md").read_text("utf-8")
+    assert f"about {d['estimate']['hours_total']:.1f} GPU-hours" in d051
+    for p in d["pilot"].values():
+        assert f"{p['seconds_per_answer']:.1f} s per answer" in d051
+        assert f"{p['answers_with_a_refusal']} of 20 answers refuse" in d051
