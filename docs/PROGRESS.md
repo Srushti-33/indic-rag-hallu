@@ -4,6 +4,23 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 ---
 
+## 2026-12-16
+
+**Done**
+- **T63 aligner trainer, before any training (D-053 addendum).** `src/indichallu/detection/aligner_train.py`, `scripts/train_aligner.py`, `configs/aligner/train.yaml`:
+  - `train`: one run per candidate, with the D-053 recipe. The checkpoint is reloaded with the detector's `HFNLIModel` and scored on val and IndicXNLI dev, per language, source and kind.
+  - `--time-steps`: a timing run that saves nothing.
+  - `reference`: the off-the-shelf aligner, untrained, on the same pairs.
+  - `select`: D-053's rule, written to `results/m1/aligner_selection.json`.
+
+  The pair files' hashes are checked before reading. Tests train tiny models on CPU, end to end. All five real candidates were checked on CPU (configs and tokenizers only): they load and run with the pinned transformers, and very few pairs reach 512 tokens (D-053 addendum). The Kaggle commands are in the runner notebook, commented out.
+- **#102 merged** with two more CodeRabbit fixes: blank passages never count as shared between splits, and repeated languages are refused.
+
+**Next**
+- Rest of T61 (three Kaggle sessions), then rebuild the pairs and upload them as a private Kaggle dataset.
+- MuRIL timing run, then the candidate sessions.
+- Decide where the selected checkpoint is kept privately before T64.
+
 ## 2026-12-15
 
 **Done**

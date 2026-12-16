@@ -1,0 +1,62 @@
+# Fine-tuning the C3 aligner (PLAN T63, DECISIONS D-053). Fixed before any training.
+# Run by scripts/train_aligner.py on the pairs of scripts/build_aligner_data.py, whose
+# file hashes in results/m1/aligner_data.json are checked before reading.
+seed: 13
+data_summary: results/m1/aligner_data.json
+# The aligner's normalisation at inference (configs/detection/m1.yaml: normalize).
+normalize:
+  ascii_digits: true
+recipe:
+  epochs: 2
+  warmup_ratio: 0.1            # linear decay after 10% warm-up
+  weight_decay: 0.01           # not on biases and norm weights
+  effective_batch: 32
+  max_length: 512              # as nli.max_length; only the premise is truncated
+  fp16: true                   # float16 autocast on CUDA
+  max_grad_norm: 1.0
+  length_group: 50             # batches cut from length-sorted groups of 50 batches
+  log_every: 50
+  # divergence guard, from 500 optimizer steps on (the fp16 scaler skips a few at the start)
+  guard_from_steps: 500
+  max_nonfinite_share: 0.01    # of micro-batch losses
+  max_skipped_share: 0.05      # of optimizer steps skipped by the fp16 gradient scaler
+  timing_skip_steps: 10        # first steps left out of seconds per step (CUDA start-up)
+eval_batch_size: 32
+# Smallest first. batch_size x grad_accum = effective_batch; the split only sets GPU memory.
+# Revisions and licences as in docs/RESOURCES.md.
+candidates:
+  - name: muril-base
+    model_id: google/muril-base-cased
+    revision: afd9f36c7923d54e97903922ff1b260d091d202f
+    licence: Apache-2.0
+    lr: 2.0e-5
+    batch_size: 16
+    grad_accum: 2
+  - name: indicbertv2
+    model_id: ai4bharat/IndicBERTv2-MLM-only
+    revision: 8598f13fe52443bc3fc054fcd665944560145b5c
+    licence: MIT
+    lr: 2.0e-5
+    batch_size: 16
+    grad_accum: 2
+  - name: mmbert-base
+    model_id: jhu-clsp/mmBERT-base
+    revision: c5955035435e2bf121cde7f3c8863ef52ff35d82
+    licence: MIT
+    lr: 2.0e-5
+    batch_size: 16
+    grad_accum: 2
+  - name: mdeberta-nli         # the current aligner, trained further; keeps its NLI head
+    model_id: MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7
+    revision: b5113eb38ab63efdd7f280f8c144ea8b13f978ce
+    licence: MIT
+    lr: 2.0e-5
+    batch_size: 16
+    grad_accum: 2
+  - name: xlmr-large
+    model_id: FacebookAI/xlm-roberta-large
+    revision: c23d21b0620b635a76227c604d44e43a9f0ee389
+    licence: MIT
+    lr: 1.0e-5
+    batch_size: 8
+    grad_accum: 4
