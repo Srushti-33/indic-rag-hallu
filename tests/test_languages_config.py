@@ -1,11 +1,14 @@
 """T03: configs/languages.yaml matches the Stage I deck and the Unicode standard."""
 
 import unicodedata
+from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
 
 from indichallu.languages import Family, enabled_languages, load_languages
+
+ROOT = Path(__file__).resolve().parents[1]
 
 # Deck slide 5, in slide order.
 DECK_LANGUAGES = ["hi", "bn", "ta", "te", "mr", "kn", "ml", "gu", "pa"]
@@ -74,9 +77,37 @@ def test_indicqa_files_follow_repo_naming():
         assert lang.indicqa_file == f"data/indicqa.{code}.json"
 
 
-def test_resource_level_not_filled_without_a_source():
-    # CLAUDE.md: never fabricate. Filled in M1 from a verified citation only.
-    assert all(lang.resource_level is None for lang in LANGS.values())
+# Joshi et al. (2020) classes, read from the authors' lang2tax.txt (D-055); the network
+# test below checks them against that file.
+JOSHI_URL = "https://microsoft.github.io/linguisticdiversity/assets/lang2tax.txt"
+JOSHI_SHA256 = "2e182e8f4bd9adb0bc04af2f74852d770581ac0b5a3609224ced7b08266d6dd2"
+JOSHI_NAMES = {"pa": "eastern punjabi"}  # every other language: its English name, lower case
+RESOURCE_LEVELS = {"hi": 4, "bn": 3, "ta": 3, "mr": 2, "pa": 2, "te": 1, "kn": 1, "ml": 1, "gu": 1}
+
+
+def test_resource_levels_are_the_cited_joshi_classes():
+    assert {code: lang.resource_level for code, lang in LANGS.items()} == RESOURCE_LEVELS
+    header = (ROOT / "configs" / "languages.yaml").read_text("utf-8")
+    assert JOSHI_URL in header and "10.18653/v1/2020.acl-main.560" in header
+    assert JOSHI_SHA256[:24] in header and JOSHI_SHA256[24:] in header
+
+
+@pytest.mark.network
+def test_resource_levels_match_the_authors_file():
+    import hashlib
+    import urllib.request
+
+    raw = urllib.request.urlopen(JOSHI_URL, timeout=60).read()
+    assert hashlib.sha256(raw).hexdigest() == JOSHI_SHA256
+    table = dict(line.rsplit(",", 1) for line in raw.decode("utf-8").splitlines() if line)
+    for code, lang in LANGS.items():
+        assert int(table[JOSHI_NAMES.get(code, lang.name.lower())]) == lang.resource_level, code
+
+
+def test_resource_level_is_a_joshi_class(tmp_path):
+    for bad in ("6", "-1"):
+        with pytest.raises(ValidationError):
+            load_languages(_write(tmp_path, "languages:\n  hi:" + GOOD_ENTRY.replace("null", bad)))
 
 
 # --- the loader rejects malformed configs ---------------------------------------------
