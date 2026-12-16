@@ -29,6 +29,17 @@ from indichallu.data.schema import ResponseLabel, SpanType
 NONE_TYPE = "none (other)"
 TYPE_CHOICES = [t.value for t in SpanType] + [NONE_TYPE]
 RESPONSE_CHOICES = [r.value for r in ResponseLabel]
+ANSWER_READ_ONLY_JS = """() => {
+    const makeReadOnly = () => {
+        const answer = document.querySelector("#annotation-answer textarea");
+        if (answer) answer.readOnly = true;
+    };
+    makeReadOnly();
+    new MutationObserver(makeReadOnly).observe(document.body, {
+        childList: true,
+        subtree: true
+    });
+}"""
 
 
 def _type_value(choice: str | None) -> str | None:
@@ -233,7 +244,10 @@ def build(app: App):
         with gr.Accordion("Passages shown to the generator", open=True):
             passages = gr.Markdown()
         answer = gr.Textbox(
-            label="Answer: select a span with the mouse (editing is undone)", lines=4
+            label="Answer: select a span with the mouse (read-only)",
+            lines=4,
+            interactive=True,
+            elem_id="annotation-answer",
         )
         selected = gr.Markdown()
         with gr.Row():
@@ -294,6 +308,9 @@ def build(app: App):
             return show(app.saved_state(core.first_open(app.items, app.done())))
 
         ui.load(resume, None, page, api_name="resume")
+        # second line of defence if the read-only script (ANSWER_READ_ONLY_JS) does not
+        # load: typed edits are undone at once; offsets are always checked against the
+        # stored answer anyway (core.from_browser)
         answer.input(lambda st: app.item(st["idx"]).answer, [state], [answer], api_name=False)
         answer.select(guarded(on_select), [state], [state, selected], api_name=False)
         find_btn.click(
@@ -331,7 +348,11 @@ def main(argv: list[str] | None = None) -> None:
     store = core.Store(args.out / f"{args.items.stem}.{args.annotator}.jsonl")
     app = App(items, store, args.annotator)
     print(startup_line(app))
-    build(app).launch(server_name="127.0.0.1", server_port=args.port)
+    build(app).launch(
+        server_name="127.0.0.1",
+        server_port=args.port,
+        js=ANSWER_READ_ONLY_JS,
+    )
 
 
 if __name__ == "__main__":

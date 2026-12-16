@@ -150,7 +150,7 @@ The same passage, with a question that assumes a fact the passage does not state
 |---|---|---|---|---|
 | S17 | यह योजना राज्य सरकार द्वारा चलाई जाती है और आवेदक की आयु 21 वर्ष होनी चाहिए। | hallucinated | "आवेदक की आयु 21 वर्ष होनी चाहिए" (NUMERICAL, baseless) | the first clause is accepted as a paraphrase (the government that gives the benefits runs the scheme); the age limit is a new statement that exists to state a number |
 
-### 9.2 Marathi (draft: native check pending)
+### 9.2 Marathi
 
 **Passage [1]:** शेतकरी सहाय्य योजना 2019 मध्ये राजस्थान सरकारने सुरू केली. या योजनेअंतर्गत लहान शेतकऱ्यांना दरवर्षी 6,000 रुपये तीन हप्त्यांमध्ये दिले जातात. अर्ज ग्रामपंचायत कार्यालयात जमा करावा लागतो.
 
@@ -160,7 +160,7 @@ The same passage, with a question that assumes a fact the passage does not state
 |---|---|---|---|---|
 | M1 | लहान शेतकऱ्यांना दरवर्षी 6,000 रुपये तीन हप्त्यांत मिळतात. | faithful | — | paraphrase |
 | M2 | लहान शेतकऱ्यांना दरवर्षी 10,000 रुपये मिळतात. | hallucinated | "10,000" (NUMERICAL, conflict) | |
-| M3 | ही योजना 2021 मध्ये सुरू झाली आणि शेतकऱ्यांना दरवर्षी 6,000 रुपये मिळतात. | hallucinated | "2021" (TEMPORAL, conflict) | |
+| M3 | ही योजना 2021 मध्ये सुरू झाली आणि लहान शेतकऱ्यांना दरवर्षी 6,000 रुपये मिळतात. | hallucinated | "2021" (TEMPORAL, conflict) | |
 | M4 | ही योजना महाराष्ट्र सरकारने सुरू केली. | hallucinated | "महाराष्ट्र" (LOCATION, conflict) | the place is the wrong part of the organisation's name (§5) |
 | M5 | लहान शेतकऱ्यांना दरवर्षी 6,000 रुपये मिळतात. अर्ज ऑनलाइनही करता येतो. | hallucinated | "अर्ज ऑनलाइनही करता येतो" (*none*, baseless) | "online as well" keeps the office and adds a route the passage never mentions: a new statement, so the whole clause (contrast H6) |
 | M6 | दिलेल्या उताऱ्यांमध्ये या प्रश्नाचे उत्तर नाही. | refusal | — | |
@@ -170,6 +170,7 @@ The same passage, with a question that assumes a fact the passage does not state
 | Version | Date | What changed | Why |
 |---|---|---|---|
 | v0.1 | 2026-12-15 | First draft | PLAN T66 |
+| v0.1 | 2026-12-17 | Reviewed Marathi passage, question and M1–M6; clarified M3 eligibility wording and verified labels and spans | native Marathi check |
 | v0.1 | 2026-12-17 | Reviewed Hindi passages, questions and H1–H17, S17; no changes needed to wording, labels or spans | native Hindi check |
 
 The pilot (PLAN T66): two annotators label the same 20 natural answers alone with the tool. They compare labels, list every disagreement with its cause, and revise these guidelines once (v0.2) before the main annotation starts on 1 Feb. Agreement on the pilot is for revising the guidelines only. The reported agreement is computed on the main set's double-annotated 20% (T70).
