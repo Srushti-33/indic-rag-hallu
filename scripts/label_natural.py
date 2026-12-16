@@ -28,7 +28,8 @@ GPU (the judge is 4-bit). Writes to ``results/runs/<run_id>/``:
 * ``dropped.jsonl``: id and reason of every dropped answer;
 * ``judge_replies.jsonl``: every judge reply, with its first-token probabilities;
 * ``summary.json``: labels per generator and condition, drops by reason, judge parsing
-  counts, and the judge's speed and peak GPU memory (the T62 sizes are planned from it).
+  counts, cache hits, and the judge's speed over the replies not from the cache (None if
+  all were) and peak GPU memory (the T62 sizes are planned from it).
 """
 
 from __future__ import annotations
@@ -72,7 +73,9 @@ class LabelStats:
     length_stops: int = 0  # judge replies cut at max_new_tokens
     low_mass: int = 0  # P(YES) + P(NO) < 0.5 at the first token
     judged: int = 0
-    judge_seconds: float = 0.0
+    cache_hits: int = 0  # replies from the cache: no inference, so not in the speed
+    wordless_lines: int = 0  # span lines with no word in them (only punctuation)
+    fresh_seconds: float = 0.0  # judge time of the replies not from the cache
 
 
 def load_run(run_dir: Path) -> tuple[str, str, list[Record]]:
@@ -102,12 +105,12 @@ def label_record(
     record: Record,
     generator: str,
     condition: str,
-    judge: Callable[[str], object],
+    judge: Callable[[str], tuple[object, bool]],
     template: str,
     stats: LabelStats,
 ) -> tuple[Record | None, str | None, dict | None]:
     """``(labelled record, None, reply)`` or ``(None, drop reason, reply)``. ``judge(prompt)``
-    returns a :class:`~indichallu.generation.backends.Generation`."""
+    returns ``(Generation, from_cache)``, as :meth:`Generator.generate` does."""
     new_id = f"{record.id}-{generator}-{condition}"
     base = {**record.model_dump(), "id": new_id, "claims": [], "response_score": None}
 
@@ -126,11 +129,14 @@ def label_record(
         return done("refusal"), None, None
 
     start = time.perf_counter()
-    gen = judge(judge_prompt(template, record))
-    stats.judge_seconds += time.perf_counter() - start
+    gen, cached = judge(judge_prompt(template, record))
     stats.judged += 1
+    if cached:
+        stats.cache_hits += 1
+    else:
+        stats.fresh_seconds += time.perf_counter() - start
     probs = gen.extra.get("first_token_probs")
-    reply = {"id": new_id, "raw": gen.raw, "extra": gen.extra}
+    reply = {"id": new_id, "raw": gen.raw, "extra": gen.extra, "cached": cached}
     if gen.extra.get("finish_reason") == "length":
         stats.length_stops += 1
     if probs is not None and probs.get("YES", 0.0) + probs.get("NO", 0.0) < 0.5:
@@ -143,18 +149,22 @@ def label_record(
     if not verdict.hallucinated:
         return done("faithful"), None, reply
 
-    refusals = refusal_sentences(record.answer, record.lang)
+    # a refusal sentence is never part of a span (guidelines §3): its range is excluded
+    # from the search, so a later occurrence outside it can still be found (CodeRabbit, #114)
+    refusals = [(r.start, r.end) for r in refusal_sentences(record.answer, record.lang)]
     spans: list[tuple[int, int]] = []
     for text in verdict.span_texts:
-        found = locate(record.answer, text, spans)
+        found = locate(record.answer, text, spans + refusals)
         if found is None:
             stats.unlocated_lines += 1
             continue
-        s, e = snap(record.answer, *found)
-        if s >= e or any(s < b and a < e for a, b in spans):
-            continue  # widening met an earlier span: that word is already covered
-        if any(r.start <= s and e <= r.end for r in refusals):
-            continue  # a refusal sentence is never a span (guidelines §3)
+        try:
+            s, e = snap(record.answer, *found)
+        except ValueError:  # only punctuation, e.g. a danda: nothing to label
+            stats.wordless_lines += 1
+            continue
+        if any(s < b and a < e for a, b in spans + refusals):
+            continue  # widened into an earlier span (already covered) or a refusal
         spans.append((s, e))
     if not spans:
         stats.dropped["unlocated"] += 1
@@ -189,10 +199,13 @@ def label_runs(run_dirs: list[Path], judge, template: str, run: Run | None) -> d
         "judge": {
             k: v
             for k, v in asdict(stats).items()
-            if k not in ("labels", "dropped", "judge_seconds")
+            if k not in ("labels", "dropped", "fresh_seconds")
         },
+        # inference speed from fresh replies only; None if every reply came from the cache
         "judge_seconds_per_answer": (
-            round(stats.judge_seconds / stats.judged, 2) if stats.judged else None
+            round(stats.fresh_seconds / (stats.judged - stats.cache_hits), 2)
+            if stats.judged > stats.cache_hits
+            else None
         ),
     }
     if run is not None:
@@ -228,7 +241,7 @@ def main(argv: list[str] | None = None) -> int:
         if torch.cuda.is_available():
             torch.cuda.reset_peak_memory_stats()
         generator = Generator(gen_cfg)
-        summary = label_runs(args.runs, lambda prompt: generator.generate(prompt)[0], template, run)
+        summary = label_runs(args.runs, generator.generate, template, run)
         summary["stop_ids"] = getattr(generator.backend, "stop_ids", None)
         summary["sdpa_repeat_kv"] = getattr(generator.backend, "sdpa_repeat_kv", None)  # D-057
         summary["gpu_max_memory_gb"] = (

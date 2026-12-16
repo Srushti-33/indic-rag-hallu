@@ -56,7 +56,7 @@ def label(answer: str, raw: str | None):
 
     def judge(prompt):
         calls.append(prompt)
-        return reply(raw)
+        return reply(raw), False
 
     out = t62.label_record(
         record("hi-q1", answer), "qwen25_7b", "distractors_only", judge, TEMPLATE, stats
@@ -115,7 +115,7 @@ def fake_run(root: Path, name: str, split: str = "train", status: str = "complet
 
 def test_label_runs_counts_everything(tmp_path):
     runs = [fake_run(tmp_path, "m0_hf"), fake_run(tmp_path, "llama31_8b")]
-    summary = t62.label_runs(runs, lambda p: reply("VERDICT: NO"), TEMPLATE, None)
+    summary = t62.label_runs(runs, lambda p: (reply("VERDICT: NO"), False), TEMPLATE, None)
     assert summary["answers"] == 6 and summary["labelled"] == 4
     assert summary["labels"] == {
         "llama31_8b/distractors_only/faithful": 1,
@@ -126,7 +126,7 @@ def test_label_runs_counts_everything(tmp_path):
     assert summary["dropped"] == {"empty_answer": 2, "no_verdict": 0, "unlocated": 0}
     assert summary["judge"]["judged"] == 2
     with pytest.raises(ValueError, match="share a generator"):
-        t62.label_runs([runs[0], runs[0]], lambda p: reply("VERDICT: NO"), TEMPLATE, None)
+        t62.label_runs([runs[0], runs[0]], lambda p: (reply("VERDICT: NO"), False), TEMPLATE, None)
 
 
 def test_only_completed_train_runs(tmp_path):
@@ -135,3 +135,35 @@ def test_only_completed_train_runs(tmp_path):
             t62.load_run(fake_run(tmp_path, f"g-{split}", split=split))
     with pytest.raises(ValueError, match="not completed"):
         t62.load_run(fake_run(tmp_path, "g-failed", status="failed"))
+
+
+def test_refusal_sentence_is_skipped_not_the_whole_search():
+    """CodeRabbit on #114: the first match is in the refusal, a later one is not."""
+    answer = REFUSAL + " प्रश्न का उत्तर नहीं देने पर 1950 में जुर्माना लगा।"
+    (rec, _, _), _, _ = label(answer, "VERDICT: YES\nSPANS:\n- प्रश्न का उत्तर नहीं")
+    [span] = rec.labels.spans
+    assert span.start > len(REFUSAL)
+    assert answer[span.start : span.end] == "प्रश्न का उत्तर नहीं"
+
+
+def test_span_across_a_refusal_sentence_is_not_kept():
+    answer = "आंबेडकर का राजनीतिक कैरियर 1926 में शुरू हुआ। " + REFUSAL
+    (rec, reason, _), _, _ = label(answer, "VERDICT: YES\nSPANS:\n- " + answer)
+    assert rec is None and reason == "unlocated"
+
+
+def test_wordless_span_is_skipped_not_fatal():
+    (rec, reason, _), stats, _ = label(ANSWER, "VERDICT: YES\nSPANS:\n- ।\n- 1950 तक मंत्री")
+    assert [ANSWER[s.start : s.end] for s in rec.labels.spans] == ["1950 तक मंत्री"]
+    assert stats.wordless_lines == 1
+    (rec, reason, _), _, _ = label(ANSWER, "VERDICT: YES\nSPANS:\n- ।")
+    assert rec is None and reason == "unlocated"
+
+
+def test_cached_replies_are_not_timed(tmp_path):
+    runs = [fake_run(tmp_path, "m0_hf")]
+    summary = t62.label_runs(runs, lambda p: (reply("VERDICT: NO"), True), TEMPLATE, None)
+    assert summary["judge"]["cache_hits"] == summary["judge"]["judged"] == 1
+    assert summary["judge_seconds_per_answer"] is None
+    summary = t62.label_runs(runs, lambda p: (reply("VERDICT: NO"), False), TEMPLATE, None)
+    assert summary["judge"]["cache_hits"] == 0 and summary["judge_seconds_per_answer"] is not None
