@@ -11,7 +11,7 @@
 # A template's text changes only together with this file (new date, reviewer, status), and
 # a changed template changes every generation's cache key, so cached answers are never mixed.
 hi: {status: approved, reviewer: maintainer, date: 2026-11-20, decision: D-023}
-mr: {status: pending, reviewer: team}
+mr: {status: approved, reviewer: team, date: 2026-12-16}
 gu: {status: pending, reviewer: maintainer's native-speaker contact}
 pa: {status: pending, reviewer: maintainer's native-speaker contact}
 ta: {status: pending, reviewer: maintainer's native-speaker contact}
