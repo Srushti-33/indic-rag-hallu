@@ -631,6 +631,7 @@ def main(argv: list[str] | None = None) -> int:
                 "generator": gen_cfg.record_info(),
                 "compute_dtype": gen_cfg.compute_dtype,
                 "quantization": gen_cfg.quantization,
+                "sdpa_repeat_kv": getattr(forcer.backend, "sdpa_repeat_kv", None),  # D-057
                 "alternatives": b4_cfg.get("alternatives", 10),
                 "threshold_grid": grid,
                 "nli": nli_record(det_cfg, nli),
@@ -718,6 +719,7 @@ def main(argv: list[str] | None = None) -> int:
                 "parsing": b3_log,
                 "generator": gen_cfg.record_info(),
                 "stop_ids": getattr(judge.backend, "stop_ids", None),
+                "sdpa_repeat_kv": getattr(judge.backend, "sdpa_repeat_kv", None),  # D-057
                 "gpu_max_memory_gb": (
                     round(torch.cuda.max_memory_allocated() / 1e9, 2)
                     if torch.cuda.is_available()

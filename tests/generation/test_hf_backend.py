@@ -125,3 +125,67 @@ def test_the_b3_judge_config_and_unchanged_m0_identity():
     assert judge.decoding["temperature"] == 0.0 and judge.decoding["score_tokens"] == ["YES", "NO"]
     m0 = load_generator_config("m0")
     assert set(m0.identity()) == {"backend", "model", "ollama_digest", "hf_revision", "decoding"}
+
+
+@pytest.fixture
+def restore_gqa_check(monkeypatch):
+    from transformers.integrations import sdpa_attention
+
+    # monkeypatch puts the original back after the test, whatever the test switched
+    monkeypatch.setattr(sdpa_attention, "use_gqa_in_sdpa", sdpa_attention.use_gqa_in_sdpa)
+    return sdpa_attention
+
+
+def test_kv_heads_are_repeated_before_sdpa_only_on_gpus_without_flash(restore_gqa_check):
+    from indichallu.generation.backends import repeat_kv_heads_before_sdpa
+
+    sdpa = restore_gqa_check
+    original = sdpa.use_gqa_in_sdpa
+    for capability in (None, (8, 0), (8, 6), (9, 0)):
+        assert repeat_kv_heads_before_sdpa(capability) is False
+        assert sdpa.use_gqa_in_sdpa is original
+    assert repeat_kv_heads_before_sdpa((7, 5)) is True  # the Kaggle T4
+    assert sdpa.use_gqa_in_sdpa(None, None, None) is False
+    assert backend([1]).sdpa_repeat_kv is False  # a model off CUDA
+
+
+def test_repeated_heads_take_sdpa_without_enable_gqa_and_give_the_same_logits(
+    restore_gqa_check, monkeypatch
+):
+    """A tiny Qwen3 with grouped-query attention (4 query heads, 2 key/value heads), one
+    unpadded prompt as in generation: before the switch SDPA is asked for enable_gqa (the
+    math kernel on a T4); after it, SDPA gets as many key/value heads as query heads and no
+    enable_gqa, which its memory-efficient kernel accepts (D-057)."""
+    from transformers import Qwen3Config, Qwen3ForCausalLM
+
+    from indichallu.generation.backends import repeat_kv_heads_before_sdpa
+
+    torch.manual_seed(0)
+    cfg = Qwen3Config(
+        vocab_size=50,
+        hidden_size=32,
+        intermediate_size=64,
+        num_hidden_layers=1,
+        num_attention_heads=4,
+        num_key_value_heads=2,
+        head_dim=8,
+        max_position_embeddings=64,
+    )
+    model = Qwen3ForCausalLM(cfg).eval()
+    model.config._attn_implementation = "sdpa"
+    calls = []
+    real = torch.nn.functional.scaled_dot_product_attention
+
+    def spy(query, key, value, **kw):
+        calls.append((query.shape[1], key.shape[1], kw.get("enable_gqa", False)))
+        return real(query, key, value, **kw)
+
+    monkeypatch.setattr(torch.nn.functional, "scaled_dot_product_attention", spy)
+    ids = torch.randint(0, 50, (1, 12))
+    with torch.inference_mode():
+        before = model(input_ids=ids, attention_mask=torch.ones_like(ids)).logits
+        assert calls == [(4, 2, True)]
+        assert repeat_kv_heads_before_sdpa((7, 5))
+        after = model(input_ids=ids, attention_mask=torch.ones_like(ids)).logits
+    assert calls[1] == (4, 4, False)
+    torch.testing.assert_close(before, after)
