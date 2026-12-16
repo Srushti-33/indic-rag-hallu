@@ -528,7 +528,7 @@ def paired_gap(
     """AUROC(b) - AUROC(a) on the same pairs, with a percentile interval from a paired
     bootstrap that resamples whole groups (a passage, response or premise), since pairs of
     one group are not independent. A resample with one class only is dropped and counted;
-    if more than 1% are dropped, no interval is given."""
+    if more than 1% are dropped, or none is kept, no interval is given."""
     positive = np.asarray(positive, dtype=bool)
     a, b = np.asarray(score_a, dtype=float), np.asarray(score_b, dtype=float)
     if not (len(positive) == len(a) == len(b) == len(groups)):
@@ -560,7 +560,7 @@ def paired_gap(
             out["dropped"] += 1
             continue
         gaps.append(gb - ga)
-    if out["dropped"] <= 0.01 * n_boot:
+    if gaps and out["dropped"] <= 0.01 * n_boot:  # n_boot=0 gives no interval
         tail = (1 - level) / 2 * 100
         lo, hi = np.percentile(gaps, [tail, 100 - tail])
         out["ci"] = [float(lo), float(hi)]

@@ -254,6 +254,9 @@ def test_c5_arms_train_on_matched_pairs_and_compare_per_language(setup, tmp_path
     # C5 waits for the T63 selection, and trains the selected candidate only
     with pytest.raises(FileNotFoundError, match="after the T63 selection"):
         ta.main(["train", "--candidates", "tiny-new", "--c5-arm", "source-only", *common])
+    sel.write_text(json.dumps({"selected": "tiny-new"}), "utf-8")  # Claude review on #109
+    with pytest.raises(ValueError, match="not a T63 selection"):
+        ta.main(["train", "--candidates", "tiny-new", "--c5-arm", "source-only", *common])
     sel.write_text(json.dumps({"selected": "tiny-nli", "data": data}), "utf-8")
     with pytest.raises(ValueError, match="selected candidate 'tiny-nli'"):
         ta.main(["train", "--candidates", "tiny-new", "--c5-arm", "source-only", *common])

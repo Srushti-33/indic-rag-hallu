@@ -238,6 +238,8 @@ def check_selected(candidate: Candidate, summary: dict, path: Path) -> None:
     if not Path(path).is_file():
         raise FileNotFoundError(f"{path} is missing: C5 runs after the T63 selection (D-056)")
     sel = json.loads(Path(path).read_text(encoding="utf-8"))
+    if "data" not in sel or "selected" not in sel:
+        raise ValueError(f"{path} is not a T63 selection (no selected candidate or pair files)")
     if sel["selected"] != candidate.name:
         raise ValueError(
             f"C5 trains the selected candidate {sel['selected']!r}, not {candidate.name!r}"

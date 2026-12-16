@@ -211,3 +211,5 @@ def test_paired_gap_is_b_minus_a_with_a_group_bootstrap_interval():
     assert few["gap"] is not None and few["dropped"] > 0 and few["ci"] is None
     with pytest.raises(ValueError, match="differ in length"):
         paired_gap(y, a, b[:10], groups, 10, 0.95, "s")
+    none = paired_gap(y, a, b, groups, n_boot=0, level=0.95, seed="s")  # Claude review on #109
+    assert none["gap"] == g["gap"] and none["ci"] is None
