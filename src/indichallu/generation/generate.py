@@ -48,7 +48,9 @@ class GeneratorConfig:
     # hf_transformers only: "4bit" (bitsandbytes NF4) or None, and the activation dtype
     quantization: str | None = None
     compute_dtype: str | None = None
-    device: str | None = None  # not part of identity(): placement does not change an answer
+    # not part of identity(): placement does not change an answer. "balanced" spreads the
+    # layers over every visible GPU (D-060); otherwise a device such as "cuda:0" or "cpu"
+    device: str | None = None
 
     def identity(self) -> dict[str, Any]:
         """Everything that determines an answer apart from the prompt. The HF loading

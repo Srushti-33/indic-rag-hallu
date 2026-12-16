@@ -61,6 +61,12 @@ def run_script(tmp_path, monkeypatch, argv, translator=None, backend=None, cache
     backend = backend or MockBackend()
     texts = {p.passage_id: p.text for p in passages}
 
+    released = []  # D-060: the embedder is freed before the generator loads
+
+    def make_generator(cfg):
+        assert released, "the generator loaded while the embedder still held the GPU"
+        return Generator(cfg, backend, cache_dir=cache or tmp_path / "cache")
+
     class FakeRetriever:
         passages = texts
 
@@ -70,6 +76,9 @@ def run_script(tmp_path, monkeypatch, argv, translator=None, backend=None, cache
 
         def retrieve(self, queries, k, gold_passage_ids):
             return [hits[:k]]
+
+        def release(self):
+            released.append(True)
 
     by_id = {p.passage_id: p for p in passages}
     ds = SimpleNamespace(passages=passages, questions=[question], passage=by_id.__getitem__)
@@ -81,7 +90,7 @@ def run_script(tmp_path, monkeypatch, argv, translator=None, backend=None, cache
         "load_embedder_config": lambda name: SimpleNamespace(model_id="m", revision="r"),
         "Embedder": lambda cfg, cache_dir: None,
         "Retriever": FakeRetriever,
-        "Generator": lambda cfg: Generator(cfg, backend, cache_dir=cache or tmp_path / "cache"),
+        "Generator": make_generator,
         "start_run": functools.partial(
             start_run, results_root=tmp_path / "runs", repo=tiny_repo(tmp_path / "repo")
         ),
