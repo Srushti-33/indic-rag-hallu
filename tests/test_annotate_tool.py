@@ -431,3 +431,17 @@ def test_gradio_passes_the_selection_to_the_select_handler(tmp_path):
     assert state["pending"] == [s, H3.index("8,000") + 5] and "«8,000»" in msg
     with pytest.raises(gr.Error, match="still loading"):
         fn(None, evt)
+
+
+def test_answer_textbox_allows_mouse_selection(tmp_path):
+    gr = pytest.importorskip("gradio")
+    ui = tool.build(make_app(tmp_path))
+
+    (answer,) = [
+        component
+        for component in ui.blocks.values()
+        if isinstance(component, gr.Textbox)
+        and component.label == "Answer: select a span with the mouse (editing is undone)"
+    ]
+
+    assert answer.interactive is True

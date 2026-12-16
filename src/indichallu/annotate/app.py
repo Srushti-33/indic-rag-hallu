@@ -233,7 +233,9 @@ def build(app: App):
         with gr.Accordion("Passages shown to the generator", open=True):
             passages = gr.Markdown()
         answer = gr.Textbox(
-            label="Answer: select a span with the mouse (editing is undone)", lines=4
+            label="Answer: select a span with the mouse (editing is undone)",
+            lines=4,
+            interactive=True,
         )
         selected = gr.Markdown()
         with gr.Row():
