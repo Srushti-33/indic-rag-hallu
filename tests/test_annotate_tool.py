@@ -440,8 +440,7 @@ def test_answer_textbox_allows_mouse_selection(tmp_path):
     (answer,) = [
         component
         for component in ui.blocks.values()
-        if isinstance(component, gr.Textbox)
-        and component.label == "Answer: select a span with the mouse (editing is undone)"
+        if isinstance(component, gr.Textbox) and component.elem_id == "annotation-answer"
     ]
 
     assert answer.interactive is True
