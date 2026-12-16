@@ -1,8 +1,10 @@
 """Every model a config names is recorded in docs/RESOURCES.md (CLAUDE.md §2).
 
 A config that names a new model, or moves a model to a new revision, must come
-with its row in RESOURCES (HF ID, revision, licence, gating). RESOURCES writes
-revisions shortened to 12 characters, so that is what is looked for.
+with its row in RESOURCES (HF ID, revision, licence, gating). The revision is
+looked for in a table row that names the model, so a revision recorded for a
+different model does not count. RESOURCES writes revisions shortened to 12
+characters, so that is what is looked for.
 """
 
 from __future__ import annotations
@@ -41,15 +43,28 @@ def collect_model_refs(configs: Path = CONFIGS) -> list[tuple[str, str | None, s
     return found
 
 
+def _rows_naming(model_id: str, resources_text: str) -> list[str]:
+    """Table rows of RESOURCES that name `model_id` in backticks."""
+    cell = f"`{model_id}`"
+    return [
+        line
+        for line in resources_text.splitlines()
+        if line.lstrip().startswith("|") and cell in line
+    ]
+
+
 def missing_from_resources(refs, resources_text: str) -> list[str]:
     problems = []
     for model_id, revision, source in refs:
-        if f"`{model_id}`" not in resources_text:
+        rows = _rows_naming(model_id, resources_text)
+        if not rows:
             problems.append(f"{source}: model_id {model_id} has no row in docs/RESOURCES.md")
-        elif revision and revision[:SHORT_REVISION] not in resources_text:
+        elif revision and not any(revision[:SHORT_REVISION] in row for row in rows):
+            # The revision must sit in a row for this model, not anywhere in the file:
+            # another model's revision does not count.
             problems.append(
                 f"{source}: {model_id} revision {revision[:SHORT_REVISION]} "
-                "is not in docs/RESOURCES.md"
+                "is not in its docs/RESOURCES.md row"
             )
     return problems
 
@@ -71,6 +86,11 @@ def test_every_config_model_is_recorded_in_resources():
         (
             "embedders:\n  - name: x\n    model_id: BAAI/bge-m3\n    revision: deadbeefdeadbeef\n",
             ["BAAI/bge-m3 revision deadbeefdead is not in"],
+        ),
+        (
+            # A revision recorded for a different model (multilingual-e5-large) is rejected.
+            "model_id: BAAI/bge-m3\nrevision: 3d7cfbdacd47fdda877c5cd8a79fbcc4f2a574f3\n",
+            ["BAAI/bge-m3 revision 3d7cfbdacd47 is not in its docs/RESOURCES.md row"],
         ),
         ("outer:\n  inner:\n    model_id: BAAI/bge-m3\n    revision: 5617a9f61b028005\n", []),
     ],
