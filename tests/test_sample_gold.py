@@ -17,7 +17,15 @@ gold = importlib.util.module_from_spec(spec)
 sys.modules["gold"] = gold  # dataclasses look the module up while building Answer
 spec.loader.exec_module(gold)
 
-CFG = {"seed": 68, "langs": ["hi", "mr"], "per_language": 30, "double_fraction": 0.2, "sets": 2}
+GENERATORS = ["llama31_8b", "m0_hf", "qwen25_7b"]
+CFG = {
+    "seed": 68,
+    "langs": ["hi", "mr"],
+    "generators": GENERATORS,
+    "per_language": 30,
+    "double_fraction": 0.2,
+    "sets": 2,
+}
 N_QUESTIONS = 30  # gold passage shown for 20 of them (i % 3 != 0)
 
 
@@ -60,7 +68,7 @@ def fake_run(root: Path, generator: str, n: int = N_QUESTIONS, **cfg) -> Path:
 
 @pytest.fixture
 def runs(tmp_path):
-    return [fake_run(tmp_path, g) for g in ("llama31_8b", "m0_hf", "qwen25_7b")]
+    return [fake_run(tmp_path, g) for g in GENERATORS]
 
 
 def test_allocate_by_largest_remainder():
@@ -92,8 +100,15 @@ def test_sample_is_stratified_split_and_blind(runs, tmp_path):
         "org/qwen25_7b",
     }
     for s in (1, 2):
-        part, _ = load_items(tmp_path / "out" / f"gold-hi-set{s}.jsonl")
+        part, blind = load_items(tmp_path / "out" / f"gold-hi-set{s}.jsonl")
         assert len(part) == 18
+        # blind in the file, not only in the tool (CodeRabbit, #113)
+        for item_id, rec in blind.items():
+            assert rec.generator.model == rec.generator.revision == "blind"
+            assert rec.generator.decoding.max_new_tokens == 8
+            assert not any(p.is_gold for p in rec.retrieved) and rec.answerable is None
+            assert rec.answer == records[item_id].answer
+            assert rec.question == records[item_id].question
     # every row maps back to the answer it was copied from
     rows = {r["item_id"]: r for r in key["items"]}
     for item_id, rec in records.items():
@@ -110,20 +125,28 @@ def test_same_runs_same_sample_and_no_silent_overwrite(runs, tmp_path):
     out = tmp_path / "out"
     assert gold.write(files, out) is True
     assert gold.write(files, out) is False  # unchanged
+    assert gold.build("hi", runs[::-1], CFG) == files  # run order does not matter
     other = gold.build("hi", runs, {**CFG, "seed": 69})
     with pytest.raises(FileExistsError, match="different content"):
         gold.write(other, out)
+    # moved aside, but the old sample's label files are still there: refused
+    for name in files:
+        (out / name).rename(out / f"old-{name}")
+    (out / "gold-hi-set1.a1.jsonl").write_text("{}\n", "utf-8")
+    with pytest.raises(FileExistsError, match="earlier sample"):
+        gold.write(other, out)
+    assert not list(out.glob("gold-hi*.tmp")) and not (out / "gold-hi.jsonl").exists()
 
 
 def test_empty_answers_are_left_out(tmp_path):
     runs = [
-        fake_run(tmp_path, "a", empty={1, 2}),
-        fake_run(tmp_path, "b"),
-        fake_run(tmp_path, "c"),
+        fake_run(tmp_path, GENERATORS[0], empty={1, 2}),
+        fake_run(tmp_path, GENERATORS[1]),
+        fake_run(tmp_path, GENERATORS[2]),
     ]
     key = json.loads(gold.build("hi", runs, CFG)["gold-hi-key.json"])
     assert key["excluded_empty_answers"] == 2
-    sampled = {r["question_id"] for r in key["items"] if r["generator"] == "a"}
+    sampled = {r["question_id"] for r in key["items"] if r["generator"] == GENERATORS[0]}
     assert not sampled & {"hi-q000001", "hi-q000002"}
 
 
@@ -139,15 +162,18 @@ def test_refuses_runs_that_are_not_one_languages_natural_test_answers(tmp_path):
         d = fake_run(tmp_path / f"r{n}", "g", **kwargs)
         with pytest.raises(ValueError, match=msg):
             gold.load_run(d, "hi")
-    a = fake_run(tmp_path / "x", "a")
-    b = fake_run(tmp_path / "y", "a")
+    a, b, c = (fake_run(tmp_path / "x", g) for g in GENERATORS)
     with pytest.raises(ValueError, match="more than one run"):
+        gold.build("hi", [a, b, fake_run(tmp_path / "y", GENERATORS[0])], CFG)
+    with pytest.raises(ValueError, match="the gold set needs"):  # CodeRabbit, #113
         gold.build("hi", [a, b], CFG)
-    c = fake_run(tmp_path / "z", "c", ids=[f"hi-x{i}" for i in range(N_QUESTIONS)])
+    with pytest.raises(ValueError, match="the gold set needs"):
+        gold.build("hi", [a, b, c, fake_run(tmp_path / "z", "other")], CFG)
+    d = fake_run(tmp_path / "w", GENERATORS[2], ids=[f"hi-x{i}" for i in range(N_QUESTIONS)])
     with pytest.raises(ValueError, match="different questions"):
-        gold.build("hi", [a, c], CFG)
+        gold.build("hi", [a, b, d], CFG)
     with pytest.raises(ValueError, match="does not split equally"):
-        gold.build("hi", [a, fake_run(tmp_path / "w", "w")], {**CFG, "per_language": 31})
+        gold.build("hi", [a, b, c], {**CFG, "per_language": 31})
 
 
 def test_committed_config_is_the_maintainers_choice():
@@ -155,5 +181,8 @@ def test_committed_config_is_the_maintainers_choice():
     cfg = gold.load_config()
     assert cfg["per_language"] == 300 and cfg["double_fraction"] == 0.2
     assert cfg["langs"] == ["hi", "mr"] and cfg["sets"] == 2
+    assert sorted(cfg["generators"]) == GENERATORS
+    for g in cfg["generators"]:  # the T56 generation configs exist
+        assert (ROOT / "configs" / "generation" / f"{g}.yaml").exists()
     decision = (ROOT / "docs" / "DECISIONS.md").read_text(encoding="utf-8")
     assert "## D-058" in decision and "300 answers per language" in decision

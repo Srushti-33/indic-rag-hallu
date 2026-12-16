@@ -17,15 +17,22 @@ answer's generator and question id: the same runs give the same sample.
 Writes to ``data/annotations/`` (git-ignored; private until the release, D-058):
 
 * ``gold-<lang>-set1.jsonl``, ``gold-<lang>-set2.jsonl``: one annotator's items each,
-  for ``python -m indichallu.annotate.app --items <file> --annotator a1``;
-* ``gold-<lang>.jsonl``: every sampled item, for adjudication and the gold set (T70);
+  for ``python -m indichallu.annotate.app --items <file> --annotator a1``. Blind in the
+  file itself, not only in the tool: the generator is replaced by a placeholder (the
+  decoding is the same for all three), no passage is marked gold, and ``answerable`` is
+  unset, since an annotator may open the file;
+* ``gold-<lang>.jsonl``: every sampled item, unblinded, for adjudication and the gold
+  set (T70): labels are joined to these records, never to the blind copies;
 * ``gold-<lang>-key.json``: which run, generator and question each item came from, the
-  strata counts, and the config.
+  strata counts, and the config. Written last, so a complete key means a complete batch.
 
 Items get new ids (``<lang>-g001`` ...) in a shuffled order, so neither the id nor the
 position says which generator or question an item came from (guidelines §2, D-050).
 Running it again on the same runs rewrites nothing; different output refuses to
-overwrite the files, since saved labels point at the item ids.
+overwrite the files, since saved labels point at the item ids. A new sample is also
+refused while the annotation tool's label files for the old one (``gold-<lang>-set1.a1
+.jsonl`` ...) are still in the folder: the tool would match their saves to the new items
+by id and answer text alone.
 """
 
 from __future__ import annotations
@@ -42,10 +49,11 @@ from pathlib import Path
 import yaml
 
 from indichallu.data.download import REPO_ROOT
-from indichallu.data.schema import Record, read_jsonl, record_to_json
+from indichallu.data.schema import GeneratorInfo, Record, read_jsonl, record_to_json
 
 CONFIG = REPO_ROOT / "configs" / "annotation" / "gold.yaml"
 OUT_DIR = REPO_ROOT / "data" / "annotations"
+BLIND_MODEL = "blind"  # what the annotators' files say instead of the generator
 
 
 @dataclass(frozen=True)
@@ -68,6 +76,8 @@ def load_config(path: Path = CONFIG) -> dict:
     cfg = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     if cfg["sets"] != 2:
         raise ValueError("double annotation needs exactly two item sets")
+    if cfg["per_language"] % len(cfg["generators"]):
+        raise ValueError("per_language must split equally over the generators")
     if not 0 < cfg["double_fraction"] <= 1:
         raise ValueError("double_fraction must be in (0, 1]")
     return cfg
@@ -100,13 +110,16 @@ def load_run(run_dir: Path, lang: str) -> tuple[list[Answer], dict]:
     return [Answer(cfg["generator"], meta["run_id"], r) for r in records], info
 
 
-def check_runs(runs: list[tuple[list[Answer], dict]]) -> None:
-    """One run per generator, all on the same questions."""
+def check_runs(runs: list[tuple[list[Answer], dict]], generators: list[str]) -> None:
+    """One run per configured generator, no other, all on the same questions: a missing
+    generator must stop the sample, not hand its share to the others (CodeRabbit, #113)."""
     if not runs:
         raise ValueError("no runs")
     names = [info["generator"] for _, info in runs]
     if len(set(names)) != len(names):
         raise ValueError(f"a generator has more than one run: {names}")
+    if sorted(names) != sorted(generators):
+        raise ValueError(f"runs from {sorted(names)}; the gold set needs {sorted(generators)}")
     questions = [sorted(a.record.id for a in answers) for answers, _ in runs]
     if any(q != questions[0] for q in questions):
         raise ValueError("the runs answer different questions")
@@ -188,6 +201,25 @@ def assign(chosen: list[Answer], double_fraction: float, seed: int, lang: str) -
     return rows
 
 
+def blind_copy(record: Record) -> Record:
+    """The record as an annotator's file holds it: nothing that hints at a label or at
+    which generator wrote the answer (guidelines §2, D-050). The decoding is kept; it is
+    the same for every generator (D-051)."""
+    d = record.generator.decoding
+    blind = record.model_copy(
+        update={
+            "generator": GeneratorInfo(
+                model=BLIND_MODEL,
+                revision=BLIND_MODEL,
+                decoding={"temperature": d.temperature, "max_new_tokens": d.max_new_tokens},
+            ),
+            "retrieved": [p.model_copy(update={"is_gold": False}) for p in record.retrieved],
+            "answerable": None,
+        }
+    )
+    return Record.model_validate_json(record_to_json(blind))
+
+
 def _counts(answers: list[Answer] | list[dict], key) -> dict[str, int]:
     c = Counter(key(a) for a in answers)
     return {k: c[k] for k in sorted(c)}
@@ -199,8 +231,8 @@ def _stratum_name(generator: str, gold_shown: bool) -> str:
 
 def build(lang: str, run_dirs: list[Path], cfg: dict) -> dict[str, str]:
     """Every output file's name and text."""
-    runs = [load_run(d, lang) for d in run_dirs]
-    check_runs(runs)
+    runs = sorted((load_run(d, lang) for d in run_dirs), key=lambda r: r[1]["generator"])
+    check_runs(runs, cfg["generators"])
     answers = [a for got, _ in runs for a in got]
     chosen = sample(answers, cfg["per_language"], cfg["seed"], lang)
     rows = assign(chosen, cfg["double_fraction"], cfg["seed"], lang)
@@ -214,8 +246,9 @@ def build(lang: str, run_dirs: list[Path], cfg: dict) -> dict[str, str]:
     for rec in items.values():  # the copy skipped validation; the new id must still pass
         Record.model_validate_json(record_to_json(rec))
 
-    def jsonl(ids: list[str]) -> str:
-        return "".join(record_to_json(items[i]) + "\n" for i in ids)
+    def jsonl(ids: list[str], blind: bool) -> str:
+        recs = (blind_copy(items[i]) if blind else items[i] for i in ids)
+        return "".join(record_to_json(r) + "\n" for r in recs)
 
     stratum = lambda x: _stratum_name(*x.stratum)  # noqa: E731
     row_stratum = lambda r: _stratum_name(r["generator"], r["gold_shown"])  # noqa: E731
@@ -234,16 +267,18 @@ def build(lang: str, run_dirs: list[Path], cfg: dict) -> dict[str, str]:
         "items": rows,
     }
     return {
-        f"gold-{lang}.jsonl": jsonl([r["item_id"] for r in rows]),
-        f"gold-{lang}-set1.jsonl": jsonl([r["item_id"] for r in rows if 1 in r["sets"]]),
-        f"gold-{lang}-set2.jsonl": jsonl([r["item_id"] for r in rows if 2 in r["sets"]]),
+        f"gold-{lang}.jsonl": jsonl([r["item_id"] for r in rows], blind=False),
+        f"gold-{lang}-set1.jsonl": jsonl([r["item_id"] for r in rows if 1 in r["sets"]], True),
+        f"gold-{lang}-set2.jsonl": jsonl([r["item_id"] for r in rows if 2 in r["sets"]], True),
         f"gold-{lang}-key.json": json.dumps(key, indent=2, ensure_ascii=False) + "\n",
-    }
+    }  # the key last: write() keeps this order, so a complete key means a complete batch
 
 
 def write(files: dict[str, str], out_dir: Path) -> bool:
-    """Write the files; False if they were already there, unchanged. Refuses to replace
-    different content: saved labels point at these item ids."""
+    """Write the files, in order, each through a temporary file and a rename, so none is
+    ever half written; False if they were already there, unchanged. Refuses to replace
+    different content (saved labels point at these item ids), and refuses a new sample
+    while label files from the annotation tool are in the folder."""
     out_dir = Path(out_dir)
     existing = {n: out_dir / n for n in files if (out_dir / n).exists()}
     changed = [n for n, p in existing.items() if p.read_text(encoding="utf-8") != files[n]]
@@ -254,9 +289,22 @@ def write(files: dict[str, str], out_dir: Path) -> bool:
         )
     if len(existing) == len(files):
         return False
+    stores = sorted(
+        p.name
+        for n in files
+        if n.endswith(".jsonl")
+        for p in out_dir.glob(f"{n[: -len('.jsonl')]}.*.jsonl")
+    )
+    if stores:
+        raise FileExistsError(
+            f"{out_dir}: label files {stores} belong to an earlier sample; the tool would "
+            "match their saves to the new items, so move them away first"
+        )
     out_dir.mkdir(parents=True, exist_ok=True)
     for name, text in files.items():
-        (out_dir / name).write_text(text, encoding="utf-8", newline="\n")
+        tmp = out_dir / f".{name}.tmp"
+        tmp.write_text(text, encoding="utf-8", newline="\n")
+        tmp.replace(out_dir / name)
     return True
 
 
