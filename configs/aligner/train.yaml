@@ -60,3 +60,11 @@ candidates:
     lr: 1.0e-5
     batch_size: 8
     grad_accum: 4
+# C5, cross-lingual transfer (PLAN T73, DECISIONS D-056). Fixed before any training. The
+# candidate selected above is trained again with the same recipe, once on the pairs of
+# source_lang only, once on a sample of every language's pairs of the same size and make-up
+# (per source, kind and label). The two are compared per language on val.
+c5:
+  source_lang: hi
+  bootstrap: 2000      # paired bootstrap over groups (passage, response or premise)
+  ci_level: 0.95

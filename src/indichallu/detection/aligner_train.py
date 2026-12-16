@@ -9,10 +9,15 @@ scored, so a val score is the score the detector would see.
 Selection is fixed in D-053, before any training: the macro over languages of the AUROC of
 P(entailment), entailment vs the rest, on the translated-RAGTruth val pairs. Ties at three
 decimals go to the model with fewer parameters (:func:`select`).
+
+C5 (PLAN T73, D-056) retrains the selected candidate on one language's pairs and on a
+sample of every language's pairs of the same size and make-up (:func:`c5_train_indices`),
+and compares the two per language with a paired bootstrap (:func:`paired_gap`).
 """
 
 from __future__ import annotations
 
+import hashlib
 import math
 import random
 import time
@@ -464,3 +469,99 @@ def select(rows: Sequence[Mapping]) -> dict:
             else None
         ),
     }
+
+
+# --- C5: cross-lingual transfer (PLAN T73, DECISIONS D-056) -----------------------------
+
+C5_ARMS = ("source-only", "size-matched")
+
+
+def c5_train_indices(pairs: Sequence[NLIPair], arm: str, source_lang: str, seed: int) -> list[int]:
+    """The train pairs one C5 arm trains on, as sorted indices into ``pairs``.
+
+    ``source-only``: every pair of ``source_lang``. ``size-matched``: for each (source, kind,
+    label), as many pairs as ``source-only`` has, drawn uniformly by a seeded sample from the
+    pairs of every language. The two arms then have the same size and the same make-up, and
+    differ only in which languages the pairs are in."""
+    if arm not in C5_ARMS:
+        raise ValueError(f"unknown C5 arm {arm!r}; known: {C5_ARMS}")
+    own = [i for i, p in enumerate(pairs) if p.lang == source_lang]
+    if not own:
+        raise ValueError(f"no train pairs in {source_lang!r}")
+    if arm == "source-only":
+        return own
+    need = Counter((pairs[i].source, pairs[i].kind, pairs[i].label) for i in own)
+    pool: dict[tuple[str, str, str], list[int]] = defaultdict(list)
+    for i, p in enumerate(pairs):
+        if (key := (p.source, p.kind, p.label)) in need:
+            pool[key].append(i)
+    out: list[int] = []
+    for key in sorted(need):
+        rng = random.Random(f"{seed}-c5-{'/'.join(key)}")
+        out.extend(rng.sample(pool[key], need[key]))
+    return sorted(out)
+
+
+def rank_auroc(positive: np.ndarray, score: np.ndarray) -> float | None:
+    """AUROC from average ranks (Mann-Whitney U), as :func:`_auroc` but fast enough to
+    bootstrap. None when one class is missing."""
+    from scipy.stats import rankdata
+
+    positive = np.asarray(positive, dtype=bool)
+    n_pos = int(positive.sum())
+    n_neg = len(positive) - n_pos
+    if n_pos == 0 or n_neg == 0:
+        return None
+    ranks = rankdata(score)
+    return float((ranks[positive].sum() - n_pos * (n_pos + 1) / 2) / (n_pos * n_neg))
+
+
+def paired_gap(
+    positive: np.ndarray,
+    score_a: np.ndarray,
+    score_b: np.ndarray,
+    groups: Sequence[str],
+    n_boot: int,
+    level: float,
+    seed: str,
+) -> dict:
+    """AUROC(b) - AUROC(a) on the same pairs, with a percentile interval from a paired
+    bootstrap that resamples whole groups (a passage, response or premise), since pairs of
+    one group are not independent. A resample with one class only is dropped and counted;
+    if more than 1% are dropped, or none is kept, no interval is given."""
+    positive = np.asarray(positive, dtype=bool)
+    a, b = np.asarray(score_a, dtype=float), np.asarray(score_b, dtype=float)
+    if not (len(positive) == len(a) == len(b) == len(groups)):
+        raise ValueError("labels, scores and groups differ in length")
+    auc_a, auc_b = rank_auroc(positive, a), rank_auroc(positive, b)
+    out: dict = {
+        "n": len(positive),
+        "groups": len(set(groups)),
+        "a": auc_a,
+        "b": auc_b,
+        "gap": None if auc_a is None or auc_b is None else auc_b - auc_a,
+        "ci": None,
+        "ci_level": level,
+        "n_boot": n_boot,
+        "dropped": 0,
+    }
+    if out["gap"] is None:
+        return out
+    members: dict[str, list[int]] = defaultdict(list)
+    for i, g in enumerate(groups):
+        members[g].append(i)
+    blocks = [np.array(v) for _, v in sorted(members.items())]
+    rng = np.random.default_rng(int(hashlib.sha256(seed.encode("utf-8")).hexdigest()[:16], 16))
+    gaps = []
+    for _ in range(n_boot):
+        idx = np.concatenate([blocks[j] for j in rng.integers(0, len(blocks), len(blocks))])
+        ga, gb = rank_auroc(positive[idx], a[idx]), rank_auroc(positive[idx], b[idx])
+        if ga is None or gb is None:
+            out["dropped"] += 1
+            continue
+        gaps.append(gb - ga)
+    if gaps and out["dropped"] <= 0.01 * n_boot:  # n_boot=0 gives no interval
+        tail = (1 - level) / 2 * 100
+        lo, hi = np.percentile(gaps, [tail, 100 - tail])
+        out["ci"] = [float(lo), float(hi)]
+    return out

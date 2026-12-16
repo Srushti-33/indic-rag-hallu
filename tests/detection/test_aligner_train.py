@@ -1,18 +1,25 @@
-"""Pure parts of the C3 aligner trainer (T63, D-053): batches, labels, scores, selection."""
+"""Pure parts of the C3 aligner trainer (T63, D-053): batches, labels, scores, selection;
+and the C5 arms and their paired comparison (T73, D-056)."""
+
+from collections import Counter
 
 import numpy as np
 import pytest
 
 from indichallu.data.synth.aligner_pairs import NLIPair
 from indichallu.detection.aligner_train import (
+    C5_ARMS,
     Candidate,
     Recipe,
     breakdown,
+    c5_train_indices,
     check_candidate,
     head_label_ids,
     length_grouped_batches,
     normalise_pairs,
     optimizer_steps,
+    paired_gap,
+    rank_auroc,
     scores,
     select,
     selection_score,
@@ -136,3 +143,73 @@ def test_select_ties_at_three_decimals_go_to_the_smaller_model():
         select([row("a", 0.8, 1), row("a", 0.7, 2)])
     with pytest.raises(ValueError, match="no candidates"):
         select([])
+
+
+def c5_pool():
+    """Train pairs in three languages; Hindi has fewer of each kind than the pool."""
+    out = []
+    for lang, n in (("hi", 2), ("mr", 4), ("ta", 5)):
+        for source, kind in (("indicxnli", "xnli"), ("indicqa", "copy"), ("indicqa", "off-topic")):
+            for label in ("entailment", "neutral", "contradiction"):
+                for i in range(n):
+                    out.append(
+                        NLIPair("प", "ह", label, lang, "train", source, kind, f"{lang}-{kind}-{i}")
+                    )
+    return out
+
+
+def test_c5_arms_have_the_same_size_and_make_up():
+    pairs = c5_pool()
+    own = c5_train_indices(pairs, "source-only", "hi", seed=13)
+    matched = c5_train_indices(pairs, "size-matched", "hi", seed=13)
+    assert {pairs[i].lang for i in own} == {"hi"} and len(own) == 2 * 9
+    assert len(matched) == len(own) == len(set(matched))
+
+    def make_up(idx):
+        return Counter((pairs[i].source, pairs[i].kind, pairs[i].label) for i in idx)
+
+    assert make_up(matched) == make_up(own)
+    assert len({pairs[i].lang for i in matched}) > 1  # drawn from every language
+    assert matched == c5_train_indices(pairs, "size-matched", "hi", seed=13)  # seeded
+    assert matched != c5_train_indices(pairs, "size-matched", "hi", seed=14)
+    assert C5_ARMS == ("source-only", "size-matched")
+    with pytest.raises(ValueError, match="unknown C5 arm"):
+        c5_train_indices(pairs, "all", "hi", seed=13)
+    with pytest.raises(ValueError, match="no train pairs"):
+        c5_train_indices(pairs, "source-only", "bn", seed=13)
+
+
+def test_rank_auroc_matches_sklearn_with_ties():
+    from sklearn.metrics import roc_auc_score
+
+    rng = np.random.default_rng(0)
+    y = rng.integers(0, 2, 200).astype(bool)
+    s = np.round(rng.random(200), 1)  # many ties
+    assert rank_auroc(y, s) == pytest.approx(roc_auc_score(y, s))
+    assert rank_auroc(np.ones(3, bool), np.arange(3)) is None
+
+
+def test_paired_gap_is_b_minus_a_with_a_group_bootstrap_interval():
+    rng = np.random.default_rng(1)
+    y = np.tile([True, False], 100)
+    a = rng.random(200)  # chance
+    b = y + rng.normal(0, 0.5, 200)  # informative
+    groups = [f"g{i // 4}" for i in range(200)]
+    g = paired_gap(y, a, b, groups, n_boot=300, level=0.95, seed="s")
+    assert g["gap"] == pytest.approx(rank_auroc(y, b) - rank_auroc(y, a))
+    assert g["groups"] == 50 and g["dropped"] == 0
+    assert g["ci"][0] < g["gap"] < g["ci"][1] and g["ci"][0] > 0
+    assert g == paired_gap(y, a, b, groups, n_boot=300, level=0.95, seed="s")  # seeded
+    same = paired_gap(y, a, a, groups, n_boot=50, level=0.95, seed="s")
+    assert same["gap"] == 0 and same["ci"] == [0.0, 0.0]
+    one = paired_gap(np.ones(4, bool), a[:4], b[:4], groups[:4], 50, 0.95, "s")
+    assert one["gap"] is None and one["ci"] is None
+    # two groups, one per class: most resamples hold one class, so no interval
+    few = paired_gap(
+        np.array([1, 1, 0, 0], bool), a[:4], b[:4], ["x", "x", "y", "y"], 50, 0.95, "s"
+    )
+    assert few["gap"] is not None and few["dropped"] > 0 and few["ci"] is None
+    with pytest.raises(ValueError, match="differ in length"):
+        paired_gap(y, a, b[:10], groups, 10, 0.95, "s")
+    none = paired_gap(y, a, b, groups, n_boot=0, level=0.95, seed="s")  # Claude review on #109
+    assert none["gap"] == g["gap"] and none["ci"] is None

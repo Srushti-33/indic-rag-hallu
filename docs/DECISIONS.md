@@ -891,6 +891,25 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
   - The scale is coarse and has ties: four languages share class 1, two share class 2, two share class 3. Any correlation with resource level uses a rank statistic that handles ties (e.g. Spearman, or Kendall's tau-b). With nine languages it is reported as descriptive, not as a significance claim.
 - **Not done.** No continuous measure (corpus size, Wikipedia size, tokenizer fertility) was added. If T75 needs one, it gets its own decision and source.
 
+## D-056 · C5 cross-lingual transfer: two arms of the same size, compared per language (2026-12-16, T73, before any training)
+
+- **Context.** C5 (CLAUDE.md §4.3) asks how well an aligner trained on Hindi only works on the other eight languages, and whether the drop follows resource level (D-055). Training on Hindi only also means training on fewer pairs: in the committed build Hindi has 14,441 of 104,530 train pairs (9,000 IndicXNLI, 2,517 IndicQA, 2,924 RAGTruth). Comparing a Hindi-only model with the T63 model trained on every language would mix the language effect with a 7× difference in data. Everything below is fixed before any training. Code: `c5_train_indices` and `paired_gap` in `src/indichallu/detection/aligner_train.py`; `scripts/train_aligner.py train --c5-arm` and `c5-summary`; config `configs/aligner/train.yaml` (`c5`).
+- **Two arms, the same backbone and recipe.**
+  - The backbone is the candidate T63 selected (D-053). The script refuses any other candidate, and refuses a selection made with other pair files.
+  - The recipe is D-053's, unchanged: 2 epochs, the same learning rate and batches, seed 13. No arm is tuned or selected on val, so the val scores of both arms are free of selection bias.
+  - **`source-only`:** every Hindi train pair.
+  - **`size-matched`:** for each (source, kind, label), as many pairs as `source-only` has, drawn uniformly by a seeded sample from the train pairs of all nine languages (Hindi included). The two arms then have the same number of pairs, the same share of IndicXNLI, IndicQA and RAGTruth, the same injected-error kinds and the same label balance. They differ only in the languages the pairs are in. About 1/9 of the `size-matched` pairs are Hindi, so the gap measures replacing a language's share of a nine-language sample with Hindi pairs; against an arm without any Hindi it would be larger, so it is a lower bound on what the other languages' pairs are worth (Claude review on #109).
+  - The pairs are those of the rebuild that T63 trains on (after T61 reaches every language), so `size-matched` draws RAGTruth pairs from every language.
+- **Measure.** The gap for a language is AUROC of P(entailment), entailment vs the rest, of `size-matched` minus that of `source-only`, on the same val pairs. A positive gap is what that language loses when its pairs are replaced by Hindi pairs.
+  - **Primary:** the translated-RAGTruth val pairs, as D-053's selection metric, per target language (the eight languages other than Hindi), and their mean.
+  - **Also reported:** the same gap on the IndicQA val pairs and on IndicXNLI dev, and for Hindi itself, as an in-language check, not a transfer result.
+  - **Uncertainty:** a 95% percentile interval from 2,000 paired bootstrap resamples of whole groups (a passage, a response or an IndicXNLI premise), since the pairs of one group are not independent. Both arms are scored on the same resample. A resample with one class only is dropped and counted; if more than 1% are dropped, no interval is given for that row.
+  - **Resource level:** Kendall's tau-b between the Joshi et al. class (D-055) and the primary gap over the target languages. It is descriptive only: eight languages at most, with ties, and no p-value is reported. The paper reports it with its n and makes no claim on it.
+- **Not done here.**
+  - No arm trained on one target language alone, so a language's in-language ceiling is not measured. `size-matched` holds about 1/9 of its pairs per language, so it is the multilingual reference at equal size, not the ceiling.
+  - Val only. The detector-level C5 numbers on the synthetic test sets come with the one test run (T71), with the `source-only` checkpoint swapped in as the aligner.
+- **Weights.** Both checkpoints stay private with the other C3 checkpoints (CC BY-NC 4.0, D-053) and are not released unless the paper needs them.
+
 ## D-057 · Attention kernel on the T4: repeat the key/value heads before SDPA (2026-12-16, T56/T58/T59)
 
 - **What broke.** The T56 speed pilot on the Kaggle T4 failed on its first generator, Qwen3-4B in float16 (`m0_hf`), before any answer: `torch.OutOfMemoryError` in `scaled_dot_product_attention`, trying to allocate 8.16 GiB with 11.01 GB already in use, of 14.56 GiB. The prompts are long: Qwen's tokenizer spends about one token per Devanagari character, and one real three-passage Hindi prompt measured 9,913 tokens (D-023).
