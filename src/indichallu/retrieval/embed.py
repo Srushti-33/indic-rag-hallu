@@ -84,6 +84,21 @@ class SentenceTransformerEncoder:
             self._model.eval()
         return self._model
 
+    def release(self) -> None:
+        """Drop the model and return its GPU memory; the next ``encode`` loads it again."""
+        if self._model is None:
+            return
+        self._model = None
+        import gc
+
+        gc.collect()
+        try:
+            import torch
+        except ImportError:  # pragma: no cover - torch comes with sentence-transformers
+            return
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
     def encode(self, texts: list[str], batch_size: int) -> np.ndarray:
         return self._load().encode(
             texts,
@@ -106,6 +121,11 @@ class Embedder:
         self.encoder = encoder or SentenceTransformerEncoder(config)
         self.cache_dir = Path(cache_dir) if cache_dir else None
         self.batch_size = batch_size
+
+    def release(self) -> None:
+        """Free the encoder's model (GPU memory) until it is needed again (D-060)."""
+        if hasattr(self.encoder, "release"):
+            self.encoder.release()
 
     def _inputs(self, texts: list[str], kind: Kind) -> list[str]:
         prefix = self.config.prefix(kind)

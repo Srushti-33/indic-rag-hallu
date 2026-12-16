@@ -77,6 +77,9 @@ def test_pipeline_writes_detected_records_and_a_spotcheck_sheet(tmp_path, monkey
         def retrieve(self, queries, k, gold_passage_ids):
             return [hits[:k]]
 
+        def release(self):  # frees the embedder before the generator loads (D-060)
+            pass
+
     for name, value in {
         "load_pinned_dataset": lambda: SimpleNamespace(repo="r", revision="v"),
         "verified_local_path": lambda d, lang: None,

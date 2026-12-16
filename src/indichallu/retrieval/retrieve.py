@@ -77,6 +77,11 @@ class Retriever:
         )
         return cls(embedder, index, dict(zip(ids, texts, strict=True)))
 
+    def release(self) -> None:
+        """Free the embedder's model (GPU memory); the index and passages stay usable, and
+        the next query loads the model again (D-060)."""
+        self.embedder.release()
+
     def retrieve(
         self,
         questions: Sequence[str],

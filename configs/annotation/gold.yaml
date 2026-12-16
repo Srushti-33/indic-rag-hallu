@@ -1,0 +1,9 @@
+# T68 gold sample (PLAN T68, DECISIONS D-058). Fixed 2026-12-16 by the maintainer,
+# before any T56 test answer existed, so no number here was chosen after seeing one.
+# Read by scripts/sample_gold.py.
+seed: 68
+langs: [hi, mr]            # languages two team members annotate natively (PLAN T68)
+generators: [m0_hf, qwen25_7b, llama31_8b]  # T56's three (D-051); one run each, no other
+per_language: 300          # answers per language, split equally over the generators
+double_fraction: 0.2       # at least this share is labelled by both annotators (T69)
+sets: 2                    # one item file per annotator; two annotators per language

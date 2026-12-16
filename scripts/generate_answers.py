@@ -217,6 +217,9 @@ def generate(args: argparse.Namespace, run: Run) -> list[Record]:
             [q.question for q in part], k=depth, gold_passage_ids=[q.gold_passage_id for q in part]
         )
         rankings += [trim_ranking(r, max(args.k, n + 1)) for r in got]
+    # every ranking is done: the embedder's GPU memory goes to the generator (D-060; on the
+    # T4 bge-m3 held about 2 GB that a long Bengali prompt then lacked)
+    retriever.release()
     english: dict[str, tuple[str, int, int]] = {}
     if condition is Condition.GOLD_ENGLISH:  # before the generator: a broken env fails early
         translator = make_translator(args.translator, args.seed, run)
