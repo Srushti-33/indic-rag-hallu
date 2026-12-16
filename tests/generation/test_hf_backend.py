@@ -189,3 +189,55 @@ def test_repeated_heads_take_sdpa_without_enable_gqa_and_give_the_same_logits(
         after = model(input_ids=ids, attention_mask=torch.ones_like(ids)).logits
     assert calls[1] == (4, 4, False)
     torch.testing.assert_close(before, after)
+
+
+class Loaded:
+    """Stands in for a loaded model: records whether it was moved with ``.to``."""
+
+    moved_to = None
+
+    def to(self, device):
+        self.moved_to = device
+        return self
+
+    def eval(self):
+        return self
+
+
+@pytest.mark.parametrize(
+    ("gpus", "quantization", "device_map", "moved_to"),
+    [
+        (2, None, "balanced", None),  # T4 x2: layers spread, never moved afterwards
+        (2, "4bit", "balanced", None),
+        (1, None, None, "cpu"),  # one GPU or none: the usual placement
+        (1, "4bit", {"": 0}, None),
+    ],
+)
+def test_balanced_placement_uses_every_gpu(monkeypatch, gpus, quantization, device_map, moved_to):
+    """D-060: ``device: balanced`` spreads the layers over the visible GPUs."""
+    import transformers
+
+    from indichallu.generation import backends
+
+    seen = {}
+
+    def from_pretrained(model_id, **kwargs):
+        seen.update(kwargs)
+        return Loaded()
+
+    monkeypatch.setattr(torch.cuda, "device_count", lambda: gpus)
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    monkeypatch.setattr(transformers.AutoModelForCausalLM, "from_pretrained", from_pretrained)
+    monkeypatch.setattr(transformers.AutoTokenizer, "from_pretrained", lambda *a, **k: Tok())
+    if quantization:
+        monkeypatch.setattr(transformers, "BitsAndBytesConfig", lambda **k: k, raising=False)
+    _, model = backends._hf_causal_lm("m", "r", quantization, "float32", backends.BALANCED)
+    assert seen.get("device_map") == device_map
+    assert model.moved_to == moved_to
+
+
+def test_t56_generators_use_both_gpus_without_changing_their_cache_keys():
+    for name in ("m0_hf", "qwen25_7b", "llama31_8b", "b3_gemma"):
+        cfg = load_generator_config(name)
+        assert cfg.device == "balanced"
+        assert "device" not in cfg.identity()  # placement never changes a cached answer
