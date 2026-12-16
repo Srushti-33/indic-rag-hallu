@@ -269,10 +269,17 @@ def test_only_the_premise_is_truncated(tmp_path):
     assert encode_pairs(tok, pairs, 16, chunk=2) == encode_pairs(tok, pairs, 16)
 
 
-def test_uneven_micro_batches_give_the_mean_over_examples(tmp_path):
+def test_uneven_micro_batches_give_the_mean_over_examples(tmp_path, monkeypatch):
     """3 + 1 examples in two micro-batches update the weights exactly as one batch of 4
-    (CodeRabbit on #103: the old 1/len(accum) weighting gave the lone example half)."""
+    (CodeRabbit on #103: the old 1/len(accum) weighting gave the lone example half).
+
+    Plain SGD stands in for AdamW here: Adam divides each gradient by its own size, so a
+    near-zero gradient that differs only in float summation order gives a full-size
+    difference in the update, and the comparison failed on CI's CPU. Under SGD the update
+    is proportional to the gradient, which is what this test is about."""
     import torch
+
+    monkeypatch.setattr(torch.optim, "AdamW", torch.optim.SGD)
     from transformers import BertConfig, BertForSequenceClassification
 
     tok, n = tiny_tokenizer(tmp_path)
@@ -294,9 +301,11 @@ def test_uneven_micro_batches_give_the_mean_over_examples(tmp_path):
     for batch_size, accum in ((3, 2), (4, 1)):
         torch.manual_seed(0)
         model = BertForSequenceClassification(conf)
-        c = Candidate("x", "m", "r", "t", 1e-2, batch_size, accum)
+        start = torch.cat([p.detach().flatten() for p in model.parameters()])
+        c = Candidate("x", "m", "r", "t", 1e-1, batch_size, accum)
         train(model, tok, feats, [0, 2, 1, 0], c, recipe, seed=13, device="cpu", log=lambda r: None)
         weights.append(torch.cat([p.detach().flatten() for p in model.parameters()]))
+        assert (weights[-1] - start).abs().max() > 1e-4  # the step did move the weights
     assert torch.allclose(weights[0], weights[1], atol=1e-6)
 
 
