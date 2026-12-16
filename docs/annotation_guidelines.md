@@ -170,6 +170,7 @@ The same passage, with a question that assumes a fact the passage does not state
 | Version | Date | What changed | Why |
 |---|---|---|---|
 | v0.1 | 2026-12-15 | First draft | PLAN T66 |
+| v0.1 | 2026-12-17 | Reviewed Hindi passages, questions and H1–H17, S17; no changes needed to wording, labels or spans | native Hindi check |
 
 The pilot (PLAN T66): two annotators label the same 20 natural answers alone with the tool. They compare labels, list every disagreement with its cause, and revise these guidelines once (v0.2) before the main annotation starts on 1 Feb. Agreement on the pilot is for revising the guidelines only. The reported agreement is computed on the main set's double-annotated 20% (T70).
 
