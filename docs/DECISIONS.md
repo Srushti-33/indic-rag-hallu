@@ -890,4 +890,3 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
   - The classes describe the NLP landscape in 2020, before IndicCorp v2, IndicTrans2, Sangraha and the Indic LLMs. They rank languages; they do not measure what our models saw in training.
   - The scale is coarse and has ties: four languages share class 1, two share class 2, two share class 3. Any correlation with resource level uses a rank statistic that handles ties (e.g. Spearman, or Kendall's tau-b). With nine languages it is reported as descriptive, not as a significance claim.
 - **Not done.** No continuous measure (corpus size, Wikipedia size, tokenizer fertility) was added. If T75 needs one, it gets its own decision and source.
-

@@ -89,7 +89,9 @@ def test_resource_levels_are_the_cited_joshi_classes():
     assert {code: lang.resource_level for code, lang in LANGS.items()} == RESOURCE_LEVELS
     header = (ROOT / "configs" / "languages.yaml").read_text("utf-8")
     assert JOSHI_URL in header and "10.18653/v1/2020.acl-main.560" in header
-    assert JOSHI_SHA256[:24] in header and JOSHI_SHA256[24:] in header
+    # the hash is wrapped over two comment lines: join them without the "#" and spaces
+    joined = "".join(line.lstrip("#").strip() for line in header.splitlines())
+    assert JOSHI_SHA256 in joined
 
 
 @pytest.mark.network
