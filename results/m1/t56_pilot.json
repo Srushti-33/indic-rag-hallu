@@ -1,0 +1,297 @@
+{
+ "task": "T56 speed pilot and per-language plan (D-051)",
+ "pilot": {
+  "m0_hf": {
+   "run_id": "20261216-121810-t56-pilot-qwen3-4b-8b93225d",
+   "commit": "49e1e9e998b07c7d86fb830e69d2af7d98e1d941",
+   "dirty": false,
+   "generator": "m0_hf",
+   "lang": "hi",
+   "split": "val",
+   "condition": "natural",
+   "question_ids": [
+    "hi-q000159",
+    "hi-q001054",
+    "hi-q000137",
+    "hi-q000962",
+    "hi-q000563",
+    "hi-q001051",
+    "hi-q000949",
+    "hi-q000552",
+    "hi-q000967",
+    "hi-q001213",
+    "hi-q001354",
+    "hi-q001076",
+    "hi-q001285",
+    "hi-q001256",
+    "hi-q000826",
+    "hi-q000028",
+    "hi-q000420",
+    "hi-q000249",
+    "hi-q000549",
+    "hi-q001019"
+   ],
+   "seconds_per_answer": 14.07,
+   "seconds_max": 34.39,
+   "seconds_median": 11.399999999999999,
+   "prompt_tokens_mean": 8348.2,
+   "prompt_tokens_max": 13151,
+   "answer_tokens_mean": 108.9,
+   "cut_at_max_new_tokens": 1,
+   "empty_answers": 0,
+   "answers_without_letters": 0,
+   "answers_with_a_refusal": 9,
+   "sdpa_repeat_kv": true,
+   "overhead_seconds": 158.7
+  },
+  "qwen25_7b": {
+   "run_id": "20261216-124854-t56-pilot-qwen25-7b-e7f9c18c",
+   "commit": "67f13661f62087b8b91bde290640df5e89946e0d",
+   "dirty": false,
+   "generator": "qwen25_7b",
+   "lang": "hi",
+   "split": "val",
+   "condition": "natural",
+   "question_ids": [
+    "hi-q000159",
+    "hi-q001054",
+    "hi-q000137",
+    "hi-q000962",
+    "hi-q000563",
+    "hi-q001051",
+    "hi-q000949",
+    "hi-q000552",
+    "hi-q000967",
+    "hi-q001213",
+    "hi-q001354",
+    "hi-q001076",
+    "hi-q001285",
+    "hi-q001256",
+    "hi-q000826",
+    "hi-q000028",
+    "hi-q000420",
+    "hi-q000249",
+    "hi-q000549",
+    "hi-q001019"
+   ],
+   "seconds_per_answer": 13.1,
+   "seconds_max": 26.81,
+   "seconds_median": 11.3,
+   "prompt_tokens_mean": 8369.2,
+   "prompt_tokens_max": 13172,
+   "answer_tokens_mean": 76.1,
+   "cut_at_max_new_tokens": 0,
+   "empty_answers": 0,
+   "answers_without_letters": 0,
+   "answers_with_a_refusal": 10,
+   "sdpa_repeat_kv": true,
+   "overhead_seconds": 175.9
+  },
+  "llama31_8b": {
+   "run_id": "20261216-125618-t56-pilot-llama31-8b-79eb10b7",
+   "commit": "67f13661f62087b8b91bde290640df5e89946e0d",
+   "dirty": false,
+   "generator": "llama31_8b",
+   "lang": "hi",
+   "split": "val",
+   "condition": "natural",
+   "question_ids": [
+    "hi-q000159",
+    "hi-q001054",
+    "hi-q000137",
+    "hi-q000962",
+    "hi-q000563",
+    "hi-q001051",
+    "hi-q000949",
+    "hi-q000552",
+    "hi-q000967",
+    "hi-q001213",
+    "hi-q001354",
+    "hi-q001076",
+    "hi-q001285",
+    "hi-q001256",
+    "hi-q000826",
+    "hi-q000028",
+    "hi-q000420",
+    "hi-q000249",
+    "hi-q000549",
+    "hi-q001019"
+   ],
+   "seconds_per_answer": 6.59,
+   "seconds_max": 12.23,
+   "seconds_median": 6.3614999999999995,
+   "prompt_tokens_mean": 4730.4,
+   "prompt_tokens_max": 7439,
+   "answer_tokens_mean": 32.55,
+   "cut_at_max_new_tokens": 0,
+   "empty_answers": 0,
+   "answers_without_letters": 0,
+   "answers_with_a_refusal": 9,
+   "sdpa_repeat_kv": true,
+   "overhead_seconds": 147.2
+  }
+ },
+ "pilot_questions": 20,
+ "prompt_ratio": "mean IndicQA passage length in Qwen3 tokens, relative to the pilot",
+ "estimate": {
+  "cap_per_split": 150,
+  "langs": {
+   "hi": {
+    "questions": {
+     "val": 150,
+     "test": 150
+    },
+    "available": {
+     "val": 282,
+     "test": 315
+    },
+    "prompt_ratio_vs_pilot": 1.0,
+    "hours": {
+     "m0_hf": 1.17,
+     "qwen25_7b": 1.09,
+     "llama31_8b": 0.55
+    },
+    "hours_all_generators": 2.81
+   },
+   "bn": {
+    "questions": {
+     "val": 150,
+     "test": 150
+    },
+    "available": {
+     "val": 350,
+     "test": 344
+    },
+    "prompt_ratio_vs_pilot": 1.003,
+    "hours": {
+     "m0_hf": 1.18,
+     "qwen25_7b": 1.09,
+     "llama31_8b": 0.55
+    },
+    "hours_all_generators": 2.82
+   },
+   "ta": {
+    "questions": {
+     "val": 150,
+     "test": 150
+    },
+    "available": {
+     "val": 360,
+     "test": 346
+    },
+    "prompt_ratio_vs_pilot": 1.064,
+    "hours": {
+     "m0_hf": 1.25,
+     "qwen25_7b": 1.16,
+     "llama31_8b": 0.58
+    },
+    "hours_all_generators": 2.99
+   },
+   "te": {
+    "questions": {
+     "val": 150,
+     "test": 150
+    },
+    "available": {
+     "val": 349,
+     "test": 348
+    },
+    "prompt_ratio_vs_pilot": 1.828,
+    "hours": {
+     "m0_hf": 2.14,
+     "qwen25_7b": 2.0,
+     "llama31_8b": 1.0
+    },
+    "hours_all_generators": 5.14
+   },
+   "mr": {
+    "questions": {
+     "val": 150,
+     "test": 150
+    },
+    "available": {
+     "val": 315,
+     "test": 321
+    },
+    "prompt_ratio_vs_pilot": 0.699,
+    "hours": {
+     "m0_hf": 0.82,
+     "qwen25_7b": 0.76,
+     "llama31_8b": 0.38
+    },
+    "hours_all_generators": 1.96
+   },
+   "kn": {
+    "questions": {
+     "val": 150,
+     "test": 150
+    },
+    "available": {
+     "val": 317,
+     "test": 302
+    },
+    "prompt_ratio_vs_pilot": 0.513,
+    "hours": {
+     "m0_hf": 0.6,
+     "qwen25_7b": 0.56,
+     "llama31_8b": 0.28
+    },
+    "hours_all_generators": 1.44
+   },
+   "ml": {
+    "questions": {
+     "val": 150,
+     "test": 150
+    },
+    "available": {
+     "val": 334,
+     "test": 329
+    },
+    "prompt_ratio_vs_pilot": 1.439,
+    "hours": {
+     "m0_hf": 1.69,
+     "qwen25_7b": 1.57,
+     "llama31_8b": 0.79
+    },
+    "hours_all_generators": 4.05
+   },
+   "gu": {
+    "questions": {
+     "val": 150,
+     "test": 150
+    },
+    "available": {
+     "val": 391,
+     "test": 418
+    },
+    "prompt_ratio_vs_pilot": 0.599,
+    "hours": {
+     "m0_hf": 0.7,
+     "qwen25_7b": 0.65,
+     "llama31_8b": 0.33
+    },
+    "hours_all_generators": 1.68
+   },
+   "pa": {
+    "questions": {
+     "val": 150,
+     "test": 150
+    },
+    "available": {
+     "val": 313,
+     "test": 298
+    },
+    "prompt_ratio_vs_pilot": 0.89,
+    "hours": {
+     "m0_hf": 1.04,
+     "qwen25_7b": 0.97,
+     "llama31_8b": 0.49
+    },
+    "hours_all_generators": 2.5
+   }
+  },
+  "questions_total": 2700,
+  "hours_total": 25.39,
+  "processes": 54
+ }
+}

@@ -764,6 +764,17 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
   - The cap is fixed in a PR before the full run.
 - **Float16 overflow** usually shows as answers with no letter at all ("!!!!"), and sometimes as empty answers or answers cut at the token limit. `summary.json` counts all three. A generator that degenerates in the pilot moves to float32 activations before the full run. That changes its cache identity, so mixed answers are impossible.
 - **Disk.** The three downloads total about 39 GB in one session. `scripts/free_model_cache.py` deletes Qwen2.5's cached files before Llama downloads.
+- **Outcome (2026-12-16): pilot, cap and the first languages.** Summary `results/m1/t56_pilot.json`, made by `scripts/t56_plan.py` from the three pilot runs.
+  - **Pilot** (20 Hindi val questions, Kaggle T4, with D-057's attention fix; no answer was empty or without letters, so no generator moves to float32):
+    - Qwen3-4B (float16): 14.1 s per answer (median 11.4, max 34.4); prompts of 8,348 tokens on average, 13,151 at most; 9 of 20 answers refuse; 1 cut at 256 tokens; run `20261216-121810-t56-pilot-qwen3-4b-8b93225d`.
+    - Qwen2.5-7B (4-bit): 13.1 s per answer (median 11.3, max 26.8); prompts of 8,369 tokens on average, 13,172 at most; 10 of 20 answers refuse; 0 cut at 256 tokens; run `20261216-124854-t56-pilot-qwen25-7b-e7f9c18c`.
+    - Llama-3.1-8B (4-bit): 6.6 s per answer (median 6.4, max 12.2); prompts of 4,730 tokens on average, 7,439 at most; 9 of 20 answers refuse; 0 cut at 256 tokens; run `20261216-125618-t56-pilot-llama31-8b-79eb10b7`.
+    - Each run also spent 147–176 s loading, including that model's first download.
+    - Qwen3-4B ran from commit `49e1e9e`, the other two from `67f1366`: both on the D-057 branch, with the same generation code.
+  - **Estimate.** A language's time is its questions × each generator's Hindi seconds per answer × the mean length of its IndicQA passages in Qwen3 tokens relative to Hindi (te 1.83, ml 1.44, ta 1.06, bn 1.00, pa 0.89, mr 0.70, gu 0.60, kn 0.51). This overstates long-prompt languages somewhat, since decoding does not grow with the prompt, and Llama's tokenizer is not Qwen's. All nine languages without a cap: 6,032 questions.
+  - **Cap: 150 questions per split per language** (maintainer, 2026-12-16), from the deterministic `--sample` order, so the pilot's questions are among them. All nine: 2,700 questions, about 25.4 GPU-hours. That gives 450 val answers per language for tuning and 450 test answers per language to sample the gold set from (T68).
+  - **Order** (maintainer, 2026-12-16). Languages whose prompt is final go first: hi and mr (approved), bn, kn and ml (unreviewed for good, D-037). Session 1: hi, bn, mr (about 7.6 h of generation); session 2: ml, kn (about 5.5 h). gu, pa, ta and te (about 12.3 h) wait for their native-speaker review: a changed template changes the cache key, and their answers would have to be generated again.
+  - **Test answers stay private.** `results/runs/` is gitignored. The zip of each session holds test-split answers, which become the gold set, so it is kept out of the public repo (CLAUDE.md §4.4, release plan). Only val-split summaries are committed.
 
 ## D-052 · Inter-annotator agreement: what is measured, on which units (2026-12-15, T70, before any annotation)
 
