@@ -385,7 +385,7 @@ Proposed; becomes D-028 once Yousuf approves it:
 | T72 | C4: gold only / gold + distractors / distractors only / gold machine-translated to English, same questions (conditions fixed in D-054, 16 Dec); hallucination rate and detector quality per condition | S | T56, T71 | 10 Mar |
 | T73 | C5: aligner trained on Hindi only, tested on mr, bn, ta, te (and the rest); drop against resource level | Y | T63 | 10 Mar |
 | T74 | C6: ours vs B5 per language, with the translation-error count (translation cache added to the GPU zip) | S | T71 | 10 Mar |
-| T75 | Objective 05 figures: retrieval quality and resource level vs hallucination rate (resource level from a verified, cited taxonomy filled into `configs/languages.yaml`); `analysis/` reads `results/` only | M | T71, T72 | 13 Mar |
+| T75 | Objective 05 figures: retrieval quality and resource level vs hallucination rate (resource level from a verified, cited taxonomy filled into `configs/languages.yaml`; **filled 16 Dec, D-055:** Joshi et al. 2020 classes); `analysis/` reads `results/` only | M | T71, T72 | 13 Mar |
 | T76 | Stage II deck numbers and outcome panel generated from `results/` | K | T71–T75 | 15 Mar |
 
 ### M4 — paper and release (writing from 1 Feb; release by 31 Mar)

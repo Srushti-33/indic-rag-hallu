@@ -11,8 +11,15 @@
 #   family               language family
 #   indictrans2_code     IndicTrans2 / FLORES-200 language tag
 #   indicqa_file         file inside ai4bharat/IndicQA (revision pinned in docs/RESOURCES.md)
-#   resource_level       resource class for Objective 05. Left null until filled from a
-#                        verified, cited source (planned: Joshi et al. 2020 taxonomy) in M1.
+#   resource_level       resource class 0-5 for Objective 05 and C5: the taxonomy of
+#                        Joshi et al. (2020), "The State and Fate of Linguistic Diversity and
+#                        Inclusion in the NLP World", ACL 2020, pp. 6282-6293,
+#                        doi:10.18653/v1/2020.acl-main.560; 0 = fewest resources, 5 = most
+#                        (English). Read from the authors' released file
+#                        https://microsoft.github.io/linguisticdiversity/assets/lang2tax.txt
+#                        (retrieved 2026-12-16, 2,485 lines, SHA-256 2e182e8f4bd9adb0bc04af2f
+#                        74852d770581ac0b5a3609224ced7b08266d6dd2) by English name; Punjabi
+#                        is "eastern punjabi" there (DECISIONS D-055).
 #   enabled              included in runs (M0: Hindi only, see docs/DECISIONS.md D-007)
 #
 # Every Unicode field is checked against Python's unicodedata in tests/test_languages_config.py.
@@ -29,7 +36,7 @@ languages:
     family: indo-aryan
     indictrans2_code: hin_Deva
     indicqa_file: data/indicqa.hi.json
-    resource_level: null
+    resource_level: 4
     enabled: true
 
   bn:
@@ -43,7 +50,7 @@ languages:
     family: indo-aryan
     indictrans2_code: ben_Beng
     indicqa_file: data/indicqa.bn.json
-    resource_level: null
+    resource_level: 3
     enabled: false
 
   ta:
@@ -57,7 +64,7 @@ languages:
     family: dravidian
     indictrans2_code: tam_Taml
     indicqa_file: data/indicqa.ta.json
-    resource_level: null
+    resource_level: 3
     enabled: false
 
   te:
@@ -71,7 +78,7 @@ languages:
     family: dravidian
     indictrans2_code: tel_Telu
     indicqa_file: data/indicqa.te.json
-    resource_level: null
+    resource_level: 1
     enabled: false
 
   mr:
@@ -85,7 +92,7 @@ languages:
     family: indo-aryan
     indictrans2_code: mar_Deva
     indicqa_file: data/indicqa.mr.json
-    resource_level: null
+    resource_level: 2
     enabled: false
 
   kn:
@@ -99,7 +106,7 @@ languages:
     family: dravidian
     indictrans2_code: kan_Knda
     indicqa_file: data/indicqa.kn.json
-    resource_level: null
+    resource_level: 1
     enabled: false
 
   ml:
@@ -113,7 +120,7 @@ languages:
     family: dravidian
     indictrans2_code: mal_Mlym
     indicqa_file: data/indicqa.ml.json
-    resource_level: null
+    resource_level: 1
     enabled: false
 
   gu:
@@ -127,7 +134,7 @@ languages:
     family: indo-aryan
     indictrans2_code: guj_Gujr
     indicqa_file: data/indicqa.gu.json
-    resource_level: null
+    resource_level: 1
     enabled: false
 
   pa:
@@ -141,5 +148,5 @@ languages:
     family: indo-aryan
     indictrans2_code: pan_Guru
     indicqa_file: data/indicqa.pa.json
-    resource_level: null
+    resource_level: 2
     enabled: false

@@ -878,3 +878,15 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
 - **Labels.** As everywhere in this project, a hallucination is content not supported by the shown passages. A `distractors_only` answer that is true from the model's own knowledge is still unsupported.
 - **Same questions under every condition.** `--sample` ranks questions by sha256(seed:question id), so a given seed and sample size give the same questions under each condition. Unanswerable IndicQA questions are kept and flagged (`answerable`).
 - **Not fixed here.** Which split, which generators and how many questions per language. T62 fixes them in its PR, after the T56 speed pilot and before generating, as T56 does for its cap. T72 does the same for the test set.
+
+## D-055 · Resource level of each language: Joshi et al. (2020) classes (2026-12-16, T75/C5)
+
+- **Context.** Objective 05 (T75) and C5 (T73) relate results to each language's resource level. D-007 left `resource_level` null until it could be filled from a verified, cited source.
+- **Decision.** The taxonomy of Joshi et al. (2020), "The State and Fate of Linguistic Diversity and Inclusion in the NLP World" (ACL 2020, pp. 6282–6293, doi:10.18653/v1/2020.acl-main.560). It places languages in six classes, from 0 (fewest labelled and unlabelled resources) to 5 (English and a few others). The values are read from the authors' released file, `lang2tax.txt`, linked from the paper's project page. That file was retrieved on 2026-12-16; its SHA-256 is recorded in `configs/languages.yaml`. The paper's own text was not consulted for these values.
+  - Hindi 4; Bengali 3; Tamil 3; Marathi 2; Punjabi 2; Telugu 1; Kannada 1; Malayalam 1; Gujarati 1.
+  - Punjabi as used here (Gurmukhi, India; IndicQA, IndicTrans2 `pan_Guru`) is "eastern punjabi" in the file. "western punjabi" is also class 2, so the choice does not change the value.
+- **Checks.** A test pins the nine values and checks the citation in the config. A network test downloads the file again and checks its hash and every value. The loader refuses a class outside 0–5.
+- **Caveats** (to be stated in the paper).
+  - The classes describe the NLP landscape in 2020, before IndicCorp v2, IndicTrans2, Sangraha and the Indic LLMs. They rank languages; they do not measure what our models saw in training.
+  - The scale is coarse and has ties: four languages share class 1, two share class 2, two share class 3. Any correlation with resource level uses a rank statistic that handles ties (e.g. Spearman, or Kendall's tau-b). With nine languages it is reported as descriptive, not as a significance claim.
+- **Not done.** No continuous measure (corpus size, Wikipedia size, tokenizer fertility) was added. If T75 needs one, it gets its own decision and source.

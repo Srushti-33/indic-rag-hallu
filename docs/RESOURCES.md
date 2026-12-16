@@ -26,6 +26,7 @@ Every model and dataset this project plans to use. **Checked against the Hugging
 | `Helsinki-NLP/mu-shroom` | Related work / possible extra Hindi eval | `3f99df059b00` | CC-BY-4.0 | no | 0.02 GB | no | Closed-book QA, not RAG. |
 | `sambhashana/BHRAM-IL` | Related work (must be cited; changes slide 13) | `95729e2ff831` | ⚠ not visible without accepting terms | **auto** | not visible without access | no | Request access to read the card + licence. |
 | `KRLabsOrg/ragtruth-de-translated` | Reference only: example of the translate-RAGTruth recipe | `63267a938120` | MIT | no | 0.04 GB | no | Not downloaded; format reference. |
+| Joshi et al. (2020) language taxonomy (**project page**, not HF): `lang2tax.txt` | Resource level 0–5 of each language, for Objective 05 and C5 (D-055) | file SHA-256 `2e182e8f4bd9…6dd2` (full hash in `configs/languages.yaml`), retrieved 2026-12-16 | none stated on the page; the GitHub repo it links returns 404 | no | 2,485 lines | no | https://microsoft.github.io/linguisticdiversity/assets/lang2tax.txt. Only nine class values are used, cited to the ACL 2020 paper (doi:10.18653/v1/2020.acl-main.560); the file is not redistributed. A network test re-checks the hash and the values. |
 
 ## 2. Models
 
