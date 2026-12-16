@@ -4,6 +4,14 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 ---
 
+## 2026-12-17
+
+**Broke**
+- **T56 session 1 ran out of GPU memory (D-060).** Qwen3-4B finished hi val, hi test and bn val, 150 answers each, with no empty answers. bn test stopped at question 118: a long Bengali prompt, with the generator and the still-loaded `bge-m3` embedder both on GPU 0, while the second T4 sat idle.
+
+**Done**
+- **Fix (D-060).** The embedder is freed before the generator loads, the generators and the B3 judge spread over both T4s (`device: balanced`), and the runner sets `expandable_segments`. None of this changes an answer or a cache key. The three completed runs are kept, and the notebook resumes session 1 at bn test (about 6.5 h left).
+
 ## 2026-12-16
 
 **Done**

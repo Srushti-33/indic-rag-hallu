@@ -9,6 +9,7 @@ hf_revision: a09a35458c702b33eeacc393d103063234e8bc28
 licence: Apache-2.0
 quantization: 4bit                   # bitsandbytes NF4 (the `gpu` extra)
 compute_dtype: float16               # the T4 has no bfloat16; the pilot checks for overflow
+device: balanced                     # every visible GPU (Kaggle T4 x2), D-060
 prompt_template: hi                  # unused: generate_answers.py builds each language's prompt
 context_passages: 3                  # as m0.yaml: the top-3 retrieved passages
 decoding:

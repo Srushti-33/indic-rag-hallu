@@ -159,6 +159,7 @@ class OpenAICompatibleBackend:
 DTYPES = ("float16", "bfloat16", "float32")
 # SDPA's flash kernel, the only fast one that takes enable_gqa, needs compute capability 8.0+
 FLASH_CAPABILITY = (8, 0)
+BALANCED = "balanced"  # a generation config's device: spread the layers over every GPU
 
 
 def _never_gqa_in_sdpa(*args, **kwargs) -> bool:
@@ -321,16 +322,23 @@ def _hf_causal_lm(model_id, revision, quantization, compute_dtype, device):
 
     dtype = getattr(torch, compute_dtype)
     kwargs: dict[str, Any] = {"revision": revision, "dtype": dtype}
+    if device == BALANCED and torch.cuda.device_count() > 1:
+        # the layers spread evenly over every visible GPU (Kaggle's T4 x2), each layer
+        # computed whole on one of them: the same answer as on one GPU, with room for the
+        # activations and cache of long prompts (D-060)
+        kwargs["device_map"] = "balanced"
+    elif device == BALANCED:
+        device = None  # one GPU (or none): the usual placement
     if quantization == "4bit":
         from transformers import BitsAndBytesConfig
 
         kwargs["quantization_config"] = BitsAndBytesConfig(
             load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=dtype
         )
-        kwargs["device_map"] = {"": device or 0}
+        kwargs.setdefault("device_map", {"": device or 0})
     tokenizer = AutoTokenizer.from_pretrained(model_id, revision=revision)
     model = AutoModelForCausalLM.from_pretrained(model_id, **kwargs)
-    if quantization is None:
+    if "device_map" not in kwargs:
         model = model.to(device or ("cuda" if torch.cuda.is_available() else "cpu"))
     return tokenizer, model.eval()
 

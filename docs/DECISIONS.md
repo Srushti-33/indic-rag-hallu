@@ -935,3 +935,20 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
   - commands run through the shell as `python`, which need not be the interpreter pip installed into.
 
   The runner now runs a command that starts with `python` under the kernel's interpreter, and the install cell checks that this interpreter imports `accelerate` and `bitsandbytes`, so a missing package stops the session before any GPU time. Both changes reach Kaggle only through a fresh copy of the notebook.
+
+## D-060 · T56 out of memory on a long Bengali prompt: free the embedder, use both T4s (2026-12-17, T56)
+
+- **What broke.** T56 session 1 (16 Dec, Kaggle, GPU T4 x2) completed three Qwen3-4B runs: hi val, hi test and bn val, 150 answers each, with no empty answers. The fourth, bn test, stopped at question 118 with `torch.OutOfMemoryError` in the MLP of the prefill. It tried to allocate 366 MiB on GPU 0, which had 14.34 GiB in use: 12.95 GiB allocated by PyTorch and 1.26 GiB reserved but unusable. The runner packaged the finished runs and stopped the session after about 2.1 h.
+- **Why.** Three things together, all on GPU 0 alone:
+  - the generator in float16, about 8 GB;
+  - a long prompt. The longest prompts so far had 16,912 tokens (hi test), and the failing allocation fits a prompt of about 20,000;
+  - the retriever's embedder (`bge-m3`, sentence-transformers on CUDA), about 2 GB, still loaded after the last ranking, because the script kept the retriever until the end of the run.
+
+  The second T4 was idle the whole time: the backend placed every model on device 0.
+- **Fixes**, none of which changes an answer:
+  - `generate_answers.py` frees the embedder once every question is ranked, before the generator loads (`Retriever.release`). A test checks the order.
+  - The T56 generators and the B3 judge set `device: balanced`. On more than one visible GPU, the layers are spread evenly over them (`device_map="balanced"`). Each layer runs whole on one GPU, with the same kernels and dtype, so the answer is the one a single GPU would give. With one GPU, placement is unchanged. `device` is not part of a generation's cache key.
+  - The runner sets `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` for every command, so freed memory is not left in fragments that a long prompt cannot use.
+- **Kept, not rerun.** The three completed runs come from the same code and configs, under the same cache key, and from the same greedy decoding. Their answers are what the fixed code would give, so they stay. The bn test run starts again from its first question; the session's cache was lost with the session.
+- **Still unmeasured.** The fix is checked on CPU (placement and release, with stand-ins). The rest of session 1 on the T4 x2 is the check on the GPU: every run records `sdpa_repeat_kv`, and its speed is compared with the pilot's.
+
