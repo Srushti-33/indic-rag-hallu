@@ -14,7 +14,16 @@ cached. Writes to ``results/runs/<run_id>/``:
 * ``generations.jsonl``: per question, whether the answer came from the cache, seconds,
   prompt and answer tokens, and why generation stopped ("length" = cut at max_new_tokens);
 * ``summary.json``: totals of the above, the speed a per-language cap is planned from
-  (T56, D-051).
+  (T56, D-051);
+* ``conditions.jsonl``: per question, the condition, the gold passage's rank in the
+  whole corpus, the passages shown, the gold passage's slot, and whether the gold answer
+  string occurs in what was shown.
+
+``--condition`` sets the evidence (C4, DECISIONS D-054): ``natural`` (default, the
+retriever's top passages), ``gold_only``, ``gold_distractors``, ``distractors_only`` or
+``gold_english`` (the gold passage translated by B5's IndicTrans2, which needs
+``scripts/setup_translate_env.sh``). The same ``--seed`` and ``--sample`` give the same
+questions under every condition.
 
 ``--sample N`` takes a deterministic sample: questions ranked by sha256("<seed>:<qa_id>").
 """
@@ -30,13 +39,20 @@ from collections.abc import Sequence
 
 from indichallu.data.download import load_pinned_dataset, verified_local_path
 from indichallu.data.loaders.indicqa import load_indicqa
-from indichallu.data.schema import Record, RetrievedPassage, Split, write_jsonl
+from indichallu.data.schema import Condition, Record, RetrievedPassage, Split, write_jsonl
 from indichallu.data.split import split_dataset
+from indichallu.detection.detector import load_detection_config
+from indichallu.generation.conditions import (
+    answer_in_evidence,
+    condition_evidence,
+    translate_passage,
+)
 from indichallu.generation.generate import Generator, load_generator_config
 from indichallu.generation.prompts import build_prompt
 from indichallu.retrieval.embed import REPO_ROOT, Embedder, load_embedder_config
 from indichallu.retrieval.retrieve import Retriever, gold_rank
 from indichallu.runs import Run, start_run
+from indichallu.translation import SubprocessTranslator
 
 EMBEDDING_CACHE = REPO_ROOT / "data" / "interim" / "embeddings"  # git-ignored
 
@@ -111,6 +127,17 @@ def build_parser(description: str = __doc__.splitlines()[0]) -> argparse.Argumen
     p.add_argument("--embedder", default="bge-m3")
     p.add_argument("--k", type=int, default=10, help="passages retrieved (for retrieval metrics)")
     p.add_argument("--generator", default="m0", help="configs/generation/<name>.yaml")
+    p.add_argument(
+        "--condition",
+        default=Condition.NATURAL.value,
+        choices=[c.value for c in Condition],
+        help="the evidence shown (C4, D-054)",
+    )
+    p.add_argument(
+        "--translator",
+        default="b5_translate",
+        help="configs/detection/<name>.yaml whose b5.translator does gold_english",
+    )
     p.add_argument("--name", default="generate")
     p.add_argument("--require-clean", action="store_true", help="refuse a dirty git tree")
     return p
@@ -121,6 +148,22 @@ def check_args(p: argparse.ArgumentParser, args: argparse.Namespace) -> None:
         p.error("--sample must be a positive number of questions")
     if load_generator_config(args.generator).context_passages > args.k:
         p.error("--k must be >= the generator's context_passages")
+
+
+def make_translator(name: str, seed: int, run: Run) -> SubprocessTranslator:
+    """B5's IndicTrans2 (indic -> en), with its disk cache, for ``gold_english``."""
+    tcfg = load_detection_config(name)["b5"]["translator"]
+    run.add_model("translator", tcfg["model_id"], revision=tcfg["revision"])
+    return SubprocessTranslator(
+        tcfg["model_id"],
+        tcfg["revision"],
+        python=REPO_ROOT / tcfg["python"],
+        device=None if tcfg.get("device") in (None, "auto") else tcfg["device"],
+        batch_size=tcfg.get("batch_size", 16),
+        num_beams=tcfg.get("num_beams", 5),
+        max_length=tcfg.get("max_length", 256),
+        seed=seed,
+    )
 
 
 def run_config(args: argparse.Namespace) -> dict:
@@ -160,15 +203,43 @@ def generate(args: argparse.Namespace, run: Run) -> list[Record]:
         [x.passage_id for x in ds.passages],
         [x.text for x in ds.passages],
     )
+    condition = Condition(args.condition)
+    # C4 conditions need every passage's score, the gold one's even when it ranked low
+    depth = args.k if condition is Condition.NATURAL else len(retriever.passages)
     retrieved = retriever.retrieve(
         [q.question for q in chosen],
-        k=args.k,
+        k=depth,
         gold_passage_ids=[q.gold_passage_id for q in chosen],
     )
+    english: dict[str, tuple[str, int, int]] = {}
+    if condition is Condition.GOLD_ENGLISH:  # before the generator: a broken env fails early
+        translator = make_translator(args.translator, args.seed, run)
+        for gid in dict.fromkeys(q.gold_passage_id for q in chosen):
+            english[gid] = translate_passage(translator, ds.passage(gid).text, args.lang)
+        n_capped = sum(c for _, _, c in english.values())
+        print(f"gold_english: {len(english)} passages, {n_capped} capped sentences", flush=True)
     generator = Generator(gen_cfg)
-    records, rankings, timings = [], [], []
-    for i, (q, hits) in enumerate(zip(chosen, retrieved, strict=True), start=1):
-        evidence = hits[: gen_cfg.context_passages]  # exactly what the model is shown
+    records, rankings, timings, conditions = [], [], [], []
+    for i, (q, ranking) in enumerate(zip(chosen, retrieved, strict=True), start=1):
+        hits = ranking[: args.k]
+        evidence, cond_row = condition_evidence(  # exactly what the model is shown
+            condition,
+            ranking,
+            gen_cfg.context_passages,
+            qa_id=q.qa_id,
+            seed=args.seed,
+            english_gold=english.get(q.gold_passage_id, (None,))[0],
+        )
+        cond_row["answerable"] = q.answerable
+        cond_row["answer_in_evidence"] = (
+            None
+            if condition is Condition.GOLD_ENGLISH
+            else answer_in_evidence(q.answer_text, evidence)
+        )
+        if condition is Condition.GOLD_ENGLISH:
+            _, n_sent, n_cap = english[q.gold_passage_id]
+            cond_row["translation"] = {"sentences": n_sent, "capped": n_cap}
+        conditions.append(cond_row)
         prompt = build_prompt(args.lang, q.question, evidence)
         rankings.append(retrieval_row(q.qa_id, q.gold_passage_id, hits))
         start = time.perf_counter()
@@ -185,10 +256,11 @@ def generate(args: argparse.Namespace, run: Run) -> list[Record]:
                 generator=gen_cfg.record_info(),
                 answer=gen.text,
                 answerable=q.answerable,
+                condition=condition,
             )
         )
         print(
-            f"[{i}/{len(chosen)}] {q.qa_id} gold@{gold_rank(hits)} "
+            f"[{i}/{len(chosen)}] {q.qa_id} {condition.value} gold@{cond_row['gold_rank']} "
             f"{'cached' if cached else f'{time.perf_counter() - start:.0f}s'} "
             f"answerable={q.answerable}",
             flush=True,
@@ -200,7 +272,12 @@ def generate(args: argparse.Namespace, run: Run) -> list[Record]:
     with run.path("generations.jsonl").open("w", encoding="utf-8") as f:
         for row in timings:
             print(json.dumps(row, ensure_ascii=False), file=f)
+    with run.path("conditions.jsonl").open("w", encoding="utf-8") as f:
+        for row in conditions:
+            print(json.dumps(row, ensure_ascii=False), file=f)
     summary = summarise(timings, [r.answer for r in records])
+    summary["condition"] = condition.value
+    summary["answer_in_evidence"] = sum(bool(c["answer_in_evidence"]) for c in conditions)
     run.path("summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print("summary:", json.dumps(summary), flush=True)
     print(f"wrote {len(records)} records to {run.dir}", flush=True)
