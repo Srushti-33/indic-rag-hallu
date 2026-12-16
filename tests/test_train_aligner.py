@@ -245,6 +245,57 @@ def test_pair_files_must_match_the_committed_hashes(setup, tmp_path):
         ta.main(["reference", "--detection-config", str(s["det"]), *args])
 
 
+def test_c5_arms_train_on_matched_pairs_and_compare_per_language(setup, tmp_path):
+    s = setup
+    summary = json.loads((s["root"] / "aligner_data.json").read_text("utf-8"))
+    data = {n: {k: summary["files"][n][k] for k in ("pairs", "sha256")} for n in ta.DATA_FILES}
+    sel = tmp_path / "selection.json"
+    common = [*s["common"], "--selection", str(sel)]
+    # C5 waits for the T63 selection, and trains the selected candidate only
+    with pytest.raises(FileNotFoundError, match="after the T63 selection"):
+        ta.main(["train", "--candidates", "tiny-new", "--c5-arm", "source-only", *common])
+    sel.write_text(json.dumps({"selected": "tiny-nli", "data": data}), "utf-8")
+    with pytest.raises(ValueError, match="selected candidate 'tiny-nli'"):
+        ta.main(["train", "--candidates", "tiny-new", "--c5-arm", "source-only", *common])
+    sel.write_text(json.dumps({"selected": "tiny-new", "data": {**data, "val": {}}}), "utf-8")
+    with pytest.raises(ValueError, match="other pair files"):
+        ta.main(["train", "--candidates", "tiny-new", "--c5-arm", "source-only", *common])
+    sel.write_text(json.dumps({"selected": "tiny-new", "data": data}), "utf-8")
+    for arm in ta.C5_ARMS:
+        assert ta.main(["train", "--candidates", "tiny-new", "--c5-arm", arm, *common]) == 0
+    runs = run_dirs(s["root"])
+    own, matched = runs["t73-c5-source-only-tiny-new"], runs["t73-c5-size-matched-tiny-new"]
+    m_own = json.loads((own / "metrics.json").read_text("utf-8"))
+    m_matched = json.loads((matched / "metrics.json").read_text("utf-8"))
+    assert m_own["c5"]["train_langs"] == {"hi": 150}  # the toy train pairs alternate hi, mr
+    assert m_matched["c5"]["train_pairs"] == 150 and set(m_matched["c5"]["train_langs"]) == {
+        "hi",
+        "mr",
+    }
+    assert m_own["training"]["optimizer_steps"] == 2 * 38  # 150 pairs, batches of 4
+    with pytest.raises(ValueError, match="c5 run cannot be selected"):
+        ta.select_runs([own], tmp_path / "x.json")
+
+    out = tmp_path / "c5.json"
+    assert ta.main(["c5-summary", "--out", str(out), "--runs", str(own), str(matched),
+                    "--config", str(s["config"])]) == 0  # fmt: skip
+    res = json.loads(out.read_text("utf-8"))
+    assert res["source_lang"] == "hi" and res["candidate"] == "tiny-new"
+    assert res["primary"] == "val/ragtruth" and res["targets"] == ["mr"]
+    assert set(res["views"]) == {"val/ragtruth", "val/indicqa", "xnli_dev/indicxnli"}
+    g = res["views"]["val/ragtruth"]["mr"]
+    assert g["n"] == 6 and g["gap"] == pytest.approx(g["b"] - g["a"])
+    assert res["resource_level"] == {"mr": 2}
+    assert res["kendall_tau_b_level_vs_gap"]["tau_b"] is None  # fewer than 3 targets
+    with pytest.raises(ValueError, match="one run of each arm"):
+        ta.c5_summary([own], ta.load_config(s["config"])[0], tmp_path / "y.json")
+    with pytest.raises(ValueError, match="not a C5 arm"):
+        ta.c5_summary([own, runs["t63-aligner-tiny-new"]], {}, tmp_path / "y.json")
+    with pytest.raises(SystemExit):
+        ta.main(["train", "--candidates", "tiny-new", "tiny-nli", "--c5-arm", "size-matched",
+                 *common])  # fmt: skip
+
+
 def test_unknown_or_repeated_candidates_are_refused(setup):
     for names in (["nope"], ["tiny-new", "tiny-new"]):
         with pytest.raises(SystemExit):

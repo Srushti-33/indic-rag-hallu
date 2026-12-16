@@ -7,6 +7,8 @@ Dated log of what was done, what broke, and what's next. Newest first.
 ## 2026-12-16
 
 **Done**
+- **C5 cross-lingual transfer, before any training (D-056).** Two arms of the T63-selected aligner, same recipe: `source-only` (every Hindi train pair, 14,441 in the current build) and `size-matched` (the same number of pairs per source, kind and label, sampled from all nine languages). So the comparison changes the languages of the pairs, not their number or make-up. `scripts/train_aligner.py train --c5-arm <arm>` trains an arm; `c5-summary` writes `results/m1/c5_transfer.json` with the per-language AUROC gap on RAGTruth val (also IndicQA val and IndicXNLI dev), a paired bootstrap interval over groups, and Kendall's tau-b against resource level. Tests: arm sizes and make-up, rank AUROC against scikit-learn, the bootstrap, and both arms end to end with a tiny model.
+- **#105 merged** (resource levels, D-055); **#106 merged** (the flaky trainer test).
 - **Resource levels filled (D-055).** `configs/languages.yaml` now has the Joshi et al. (2020) class of each language, read from the authors' `lang2tax.txt`: hi 4, bn 3, ta 3, mr 2, pa 2, te 1, kn 1, ml 1, gu 1. Its hash and the ACL citation are in the config. A network test re-checks the file. Caveats (2020 snapshot, coarse and tied scale) are in D-055.
 - **#104 merged:** C4 retrieval conditions (D-054), with the review fixes.
 - **C4 retrieval conditions, before any generation (D-054).** `src/indichallu/generation/conditions.py` and `scripts/generate_answers.py --condition` build each condition's evidence from the retriever's ranking of the whole corpus:
