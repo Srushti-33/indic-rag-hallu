@@ -27,6 +27,9 @@ GPU (the judge is 4-bit). Writes to ``results/runs/<run_id>/``:
   apart;
 * ``dropped.jsonl``: id and reason of every dropped answer;
 * ``judge_replies.jsonl``: every judge reply, with its first-token probabilities;
+Use the outputs only if the run's ``meta.json`` says ``completed``: an interrupted run
+stays ``running`` and may have written nothing or part of them.
+
 * ``summary.json``: labels per generator and condition, drops by reason, judge parsing
   counts, cache hits, and the judge's speed over the replies not from the cache (None if
   all were) and peak GPU memory (the T62 sizes are planned from it).
@@ -202,6 +205,7 @@ def label_runs(run_dirs: list[Path], judge, template: str, run: Run | None) -> d
             if k not in ("labels", "dropped", "fresh_seconds")
         },
         # inference speed from fresh replies only; None if every reply came from the cache
+        "judge_fresh_replies": stats.judged - stats.cache_hits,
         "judge_seconds_per_answer": (
             round(stats.fresh_seconds / (stats.judged - stats.cache_hits), 2)
             if stats.judged > stats.cache_hits

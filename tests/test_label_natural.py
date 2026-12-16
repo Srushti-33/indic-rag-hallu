@@ -164,6 +164,7 @@ def test_cached_replies_are_not_timed(tmp_path):
     runs = [fake_run(tmp_path, "m0_hf")]
     summary = t62.label_runs(runs, lambda p: (reply("VERDICT: NO"), True), TEMPLATE, None)
     assert summary["judge"]["cache_hits"] == summary["judge"]["judged"] == 1
+    assert summary["judge_fresh_replies"] == 0
     assert summary["judge_seconds_per_answer"] is None
     summary = t62.label_runs(runs, lambda p: (reply("VERDICT: NO"), False), TEMPLATE, None)
     assert summary["judge"]["cache_hits"] == 0 and summary["judge_seconds_per_answer"] is not None
