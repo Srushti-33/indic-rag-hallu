@@ -55,7 +55,13 @@ def test_pipeline_writes_detected_records_and_a_spotcheck_sheet(tmp_path, monkey
         SimpleNamespace(passage_id="hi-p1", text=PASSAGE),
         SimpleNamespace(passage_id="hi-p2", text="अन्य अनुच्छेद।"),
     ]
-    q = SimpleNamespace(qa_id="hi-q1", question="पात्रता?", gold_passage_id="hi-p1", answerable=True)
+    q = SimpleNamespace(
+        qa_id="hi-q1",
+        question="पात्रता?",
+        gold_passage_id="hi-p1",
+        answerable=True,
+        answer_text="राज्य सरकार",
+    )
     hits = [
         RetrievedPassage(
             passage_id=p.passage_id, text=p.text, score=0.9 - i / 10, rank=i + 1, is_gold=i == 0

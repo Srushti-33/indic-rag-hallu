@@ -7,6 +7,13 @@ Dated log of what was done, what broke, and what's next. Newest first.
 ## 2026-12-16
 
 **Done**
+- **C4 retrieval conditions, before any generation (D-054).** `src/indichallu/generation/conditions.py` and `scripts/generate_answers.py --condition` build each condition's evidence from the retriever's ranking of the whole corpus:
+  - `gold_only`;
+  - `gold_distractors` (gold at a seeded slot among the best-ranked other passages);
+  - `distractors_only`;
+  - `gold_english` (B5's IndicTrans2, sentence by sentence, same cache).
+
+  Every shown passage keeps its own retrieval score. Records carry a new optional `condition` field. `conditions.jsonl` records the gold passage's corpus rank, the passages shown, the gold slot and whether the answer string was shown. Tests cover each condition through the script with a mock generator and a fake translator. T62 and T72 fix their questions and sizes in their own PRs.
 - **T63 aligner trainer, before any training (D-053 addendum).** `src/indichallu/detection/aligner_train.py`, `scripts/train_aligner.py`, `configs/aligner/train.yaml`:
   - `train`: one run per candidate, with the D-053 recipe. The checkpoint is reloaded with the detector's `HFNLIModel` and scored on val and IndicXNLI dev, per language, source and kind.
   - `--time-steps`: a timing run that saves nothing.
