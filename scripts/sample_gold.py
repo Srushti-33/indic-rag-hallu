@@ -80,6 +80,9 @@ def load_config(path: Path = CONFIG) -> dict:
         raise ValueError("per_language must split equally over the generators")
     if not 0 < cfg["double_fraction"] <= 1:
         raise ValueError("double_fraction must be in (0, 1]")
+    n_double = math.ceil(round(cfg["double_fraction"] * cfg["per_language"], 9))
+    if (cfg["per_language"] - n_double) % 2:
+        raise ValueError("the single items must split equally between the two annotators")
     return cfg
 
 
@@ -90,6 +93,8 @@ def load_run(run_dir: Path, lang: str) -> tuple[list[Answer], dict]:
     cfg = yaml.safe_load((run_dir / "config.yaml").read_text(encoding="utf-8"))
     if meta["status"] != "completed":
         raise ValueError(f"{run_dir}: run status {meta['status']!r}, not completed")
+    if meta["git"]["dirty"]:  # the gold set comes from committed code only (--require-clean)
+        raise ValueError(f"{run_dir}: run from a working tree with uncommitted changes")
     if cfg["split"] != "test":
         raise ValueError(f"{run_dir}: a {cfg['split']} run; the gold set is test answers")
     if cfg.get("condition", "natural") != "natural":
@@ -175,17 +180,21 @@ def sample(answers: list[Answer], per_language: int, seed: int, lang: str) -> li
 
 def assign(chosen: list[Answer], double_fraction: float, seed: int, lang: str) -> list[dict]:
     """Item ids in a shuffled order, which items both annotators label, and each other
-    item's annotator, alternating so the two sets are the same size."""
+    item's annotator. The single items alternate between the annotators within each
+    stratum, taken one stratum after another, so both sets are the same size (to one item)
+    and see the same mix of generators and retrieval outcomes (Claude review, #113)."""
     ordered = sorted(chosen, key=lambda a: rank(seed, lang, "order", a.generator, a.record.id))
     n_double = math.ceil(round(double_fraction * len(ordered), 9))
     double = {id(a) for a in _draw(ordered, n_double, seed, lang, "double")}
-    rows, single = [], 0
+    position = {id(a): i for i, a in enumerate(ordered)}
+    singles = sorted(
+        (a for a in ordered if id(a) not in double),
+        key=lambda a: (str(a.stratum), position[id(a)]),
+    )
+    set_of = {id(a): n % 2 + 1 for n, a in enumerate(singles)}
+    rows = []
     for i, a in enumerate(ordered, start=1):
-        if id(a) in double:
-            sets = [1, 2]
-        else:
-            sets = [single % 2 + 1]
-            single += 1
+        sets = [1, 2] if id(a) in double else [set_of[id(a)]]
         rows.append(
             {
                 "item_id": f"{lang}-g{i:03d}",
@@ -303,8 +312,11 @@ def write(files: dict[str, str], out_dir: Path) -> bool:
     out_dir.mkdir(parents=True, exist_ok=True)
     for name, text in files.items():
         tmp = out_dir / f".{name}.tmp"
-        tmp.write_text(text, encoding="utf-8", newline="\n")
-        tmp.replace(out_dir / name)
+        try:
+            tmp.write_text(text, encoding="utf-8", newline="\n")
+            tmp.replace(out_dir / name)
+        finally:
+            tmp.unlink(missing_ok=True)  # no stale temp file after an interrupted write
     return True
 
 

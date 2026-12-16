@@ -33,9 +33,10 @@ def fake_run(root: Path, generator: str, n: int = N_QUESTIONS, **cfg) -> Path:
     d = root / generator
     d.mkdir(parents=True)
     status = cfg.pop("status", "completed")
+    dirty = cfg.pop("dirty", False)
     empty = cfg.pop("empty", set())
     ids = cfg.pop("ids", [f"hi-q{i:06d}" for i in range(n)])
-    git = {"commit": "abc", "dirty": False}
+    git = {"commit": "abc", "dirty": dirty}
     meta = {"run_id": f"run-{generator}", "status": status, "git": git}
     (d / "meta.json").write_text(json.dumps(meta), "utf-8")
     conf = {"generator": generator, "lang": "hi", "split": "test", "condition": "natural", **cfg}
@@ -115,6 +116,21 @@ def test_sample_is_stratified_split_and_blind(runs, tmp_path):
         row = rows[item_id]
         assert rec.answer == f"{row['generator']} का उत्तर {int(row['question_id'][4:])}।"
         assert rec.retrieved[0].is_gold == row["gold_shown"]
+    # each annotator's single items have the same mix of strata, to one item
+    for name in key["sample"]:
+        g, shown = name.split("/")
+        per_set = [
+            sum(
+                1
+                for r in key["items"]
+                if not r["double"]
+                and s in r["sets"]
+                and r["generator"] == g
+                and r["gold_shown"] == (shown == "gold_shown")
+            )
+            for s in (1, 2)
+        ]
+        assert abs(per_set[0] - per_set[1]) <= 1, (name, per_set)
     # the order mixes generators: the first ten items are not all from one of them
     assert len({rows[f"hi-g{i:03d}"]["generator"] for i in range(1, 11)}) > 1
 
@@ -157,6 +173,7 @@ def test_refuses_runs_that_are_not_one_languages_natural_test_answers(tmp_path):
             ({"split": "val"}, "gold set is test answers"),
             ({"condition": "gold_only"}, "gold set is natural"),
             ({"lang": "mr"}, "expected 'hi'"),
+            ({"dirty": True}, "uncommitted changes"),
         )
     ):
         d = fake_run(tmp_path / f"r{n}", "g", **kwargs)
@@ -176,12 +193,19 @@ def test_refuses_runs_that_are_not_one_languages_natural_test_answers(tmp_path):
         gold.build("hi", [a, b, c], {**CFG, "per_language": 31})
 
 
-def test_committed_config_is_the_maintainers_choice():
+def test_committed_config_is_the_maintainers_choice(tmp_path):
     """D-058: 300 per language, at least 20% double, hi and mr, two annotators."""
     cfg = gold.load_config()
     assert cfg["per_language"] == 300 and cfg["double_fraction"] == 0.2
     assert cfg["langs"] == ["hi", "mr"] and cfg["sets"] == 2
     assert sorted(cfg["generators"]) == GENERATORS
+    bad = ROOT / "configs" / "annotation" / "gold.yaml"
+    odd = tmp_path / "odd.yaml"
+    odd.write_text(
+        bad.read_text("utf-8").replace("per_language: 300", "per_language: 297"), "utf-8"
+    )
+    with pytest.raises(ValueError, match="split equally between"):  # 297 - 60 = 237 singles
+        gold.load_config(odd)
     for g in cfg["generators"]:  # the T56 generation configs exist
         assert (ROOT / "configs" / "generation" / f"{g}.yaml").exists()
     decision = (ROOT / "docs" / "DECISIONS.md").read_text(encoding="utf-8")
