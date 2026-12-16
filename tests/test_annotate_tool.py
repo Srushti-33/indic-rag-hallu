@@ -431,3 +431,49 @@ def test_gradio_passes_the_selection_to_the_select_handler(tmp_path):
     assert state["pending"] == [s, H3.index("8,000") + 5] and "«8,000»" in msg
     with pytest.raises(gr.Error, match="still loading"):
         fn(None, evt)
+
+
+def test_answer_textbox_allows_mouse_selection(tmp_path):
+    gr = pytest.importorskip("gradio")
+    ui = tool.build(make_app(tmp_path))
+
+    (answer,) = [
+        component
+        for component in ui.blocks.values()
+        if isinstance(component, gr.Textbox) and component.elem_id == "annotation-answer"
+    ]
+
+    assert answer.interactive is True
+
+
+def test_main_launches_with_the_read_only_answer_script(tmp_path, monkeypatch):
+    """The read-only guard is injected only at launch: dropping it must fail a test."""
+    items = tmp_path / "items.jsonl"
+    write_jsonl([record(H3, "hi-000001")], items)
+    launched = {}
+
+    class Stub:
+        def launch(self, **kwargs):
+            launched.update(kwargs)
+
+    monkeypatch.setattr(tool, "build", lambda app: Stub())
+    tool.main(["--items", str(items), "--annotator", "a1", "--out", str(tmp_path)])
+    assert launched["js"] == tool.ANSWER_READ_ONLY_JS
+    assert '"#annotation-answer textarea"' in tool.ANSWER_READ_ONLY_JS
+    assert "readOnly = true" in tool.ANSWER_READ_ONLY_JS
+
+
+def test_typed_edits_are_still_undone_as_a_fallback(tmp_path):
+    gr = pytest.importorskip("gradio")
+    app = make_app(tmp_path)
+    ui = tool.build(app)
+    (answer,) = [
+        c
+        for c in ui.blocks.values()
+        if isinstance(c, gr.Textbox) and c.elem_id == "annotation-answer"
+    ]
+    restores = [
+        d for d in ui.fns.values() if any(t[0] == answer._id and t[1] == "input" for t in d.targets)
+    ]
+    assert len(restores) == 1
+    assert restores[0].fn(app.saved_state(0)) == H3

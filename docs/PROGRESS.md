@@ -11,6 +11,7 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 **Done**
 - **Fix (D-060).** The embedder is freed before the generator loads, the generators and the B3 judge spread over both T4s (`device: balanced`), and the runner sets `expandable_segments`. None of this changes an answer or a cache key. The three completed runs are kept, and the notebook resumes session 1 at bn test (about 6.5 h left).
+- **Annotation tool checked in a browser (issue #97, #116).** Every case of the check passes in Chrome 158: Hindi selection, emoji, `\r\n`, partial-word widening, resume, restored spans. The one bug found, an empty mouse selection, is fixed: the answer box is interactive and read-only in the page, with typed edits also undone on the server. D-050 records the check.
 
 ## 2026-12-16
 
