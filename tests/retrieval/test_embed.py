@@ -220,3 +220,25 @@ def test_damaged_cache_is_a_miss_not_an_error_or_a_bad_result(tmp_path, damage):
     assert len(enc.calls) == 2  # recomputed
     assert np.array_equal(again, good) and np.isfinite(again).all()
     assert np.array_equal(e.embed_passages(["क", "ख"]), good) and len(enc.calls) == 2  # rewritten
+
+
+def test_release_frees_the_model_and_reloads_on_demand():
+    """D-060: the embedder gives its GPU memory back before the generator loads."""
+    from indichallu.retrieval.embed import (
+        Embedder,
+        SentenceTransformerEncoder,
+        load_embedder_config,
+    )
+
+    cfg = load_embedder_config("me5-small")
+    enc = SentenceTransformerEncoder(cfg)
+    enc._model = object()  # as if loaded
+    Embedder(cfg, encoder=enc).release()
+    assert enc._model is None
+    enc.release()  # nothing loaded: a no-op
+
+    class Plain:  # an encoder without release(), e.g. a test double
+        def encode(self, texts, batch_size):
+            raise AssertionError("not called")
+
+    Embedder(cfg, encoder=Plain()).release()

@@ -949,3 +949,20 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
 - **The judge is also a baseline.** B3 is evaluated against the human gold labels (T71), never against its own T62 labels. These labels go into the released synthetic training set (C1). They are not in the C3 aligner's training data, which D-053 fixed before this. Any later use for training must say that the labels come from B3.
 - **Recorded per run** (`summary.json`): labels per generator and condition, drops by reason, the judge's parsing counts (unlocated lines, replies cut at 256 tokens, low first-token mass), cache hits, seconds per judged answer over fresh replies only (none if every reply came from the cache, so a rerun never passes for a speed measurement) and peak GPU memory. Every reply is kept (`judge_replies.jsonl`), marked if cached.
 - **Code.** `scripts/label_natural.py`; `tests/test_label_natural.py` checks each rule with a scripted judge: located whole-word spans, faithful, full and partial refusals, the three drop reasons, the counts across runs, and the refusal of val and test runs.
+
+## D-060 · T56 out of memory on a long Bengali prompt: free the embedder, use both T4s (2026-12-17, T56)
+
+- **What broke.** T56 session 1 (16 Dec, Kaggle, GPU T4 x2) completed three Qwen3-4B runs: hi val, hi test and bn val, 150 answers each, with no empty answers. The fourth, bn test, stopped at question 118 with `torch.OutOfMemoryError` in the MLP of the prefill. It tried to allocate 366 MiB on GPU 0, which had 14.34 GiB in use: 12.95 GiB allocated by PyTorch and 1.26 GiB reserved but unusable. The runner packaged the finished runs and stopped the session after about 2.1 h.
+- **Why.** Three things together, all on GPU 0 alone:
+  - the generator in float16, about 8 GB;
+  - a long prompt. The longest prompts so far had 16,912 tokens (hi test), and the failing allocation fits a prompt of about 20,000;
+  - the retriever's embedder (`bge-m3`, sentence-transformers on CUDA), about 2 GB, still loaded after the last ranking, because the script kept the retriever until the end of the run.
+
+  The second T4 was idle the whole time: the backend placed every model on device 0.
+- **Fixes**, none of which changes an answer:
+  - `generate_answers.py` frees the embedder once every question is ranked, before the generator loads (`Retriever.release`). A test checks the order.
+  - The T56 generators and the B3 judge set `device: balanced`. On more than one visible GPU, the layers are spread evenly over them (`device_map="balanced"`). Each layer runs whole on one GPU, with the same kernels and dtype, so the answer is the one a single GPU would give. With one GPU, placement is unchanged. `device` is not part of a generation's cache key.
+  - The runner sets `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` for every command, so freed memory is not left in fragments that a long prompt cannot use.
+- **Kept, not rerun.** The three completed runs come from the same code and configs, under the same cache key, and from the same greedy decoding. Their answers are what the fixed code would give, so they stay. The bn test run starts again from its first question; the session's cache was lost with the session.
+- **Still unmeasured.** The fix is checked on CPU (placement and release, with stand-ins). The rest of session 1 on the T4 x2 is the check on the GPU: every run records `sdpa_repeat_kv`, and its speed is compared with the pilot's.
+
