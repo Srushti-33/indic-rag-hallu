@@ -742,6 +742,7 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
   - On start, and on a page reload, the tool resumes at the first unsaved item.
   - `labelled_records` turns saves into schema records with gold labels and no predictions, for agreement and the gold set (T70).
 - **Checked in a real server, not yet in a browser.** A local run drove find, add, save and resume through the API. Selecting with the mouse needs a check in a real browser before the pilot.
+- **Checked in a browser (16 Dec, issue #97, Chrome 158 on Windows, Gradio 6.32.0).** Ordinary Hindi selection, an emoji before the span, a `\r\n` line break, partial-word widening, restart and resume, and restored spans all pass. One bug found and fixed (#116): the answer box was not interactive, so a mouse selection reached the tool empty. The box is now interactive and made read-only in the page, so a selection works and the text cannot be edited (Backspace, Delete and paste included). Typed edits are also undone on the server as a fallback.
 
 ## D-051 · T56 generators, one fixed greedy decoding, and a speed pilot before the cap (2026-12-15, T56, before any generation)
 

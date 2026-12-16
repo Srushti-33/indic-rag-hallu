@@ -4,6 +4,11 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 ---
 
+## 2026-12-17
+
+**Done**
+- **Annotation tool checked in a browser (issue #97, #116).** Every case of the check passes in Chrome 158: Hindi selection, emoji, `\r\n`, partial-word widening, resume, restored spans. The one bug found, an empty mouse selection, is fixed: the answer box is interactive and read-only in the page, with typed edits also undone on the server. D-050 records the check.
+
 ## 2026-12-16
 
 **Done**

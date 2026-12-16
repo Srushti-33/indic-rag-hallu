@@ -308,6 +308,10 @@ def build(app: App):
             return show(app.saved_state(core.first_open(app.items, app.done())))
 
         ui.load(resume, None, page, api_name="resume")
+        # second line of defence if the read-only script (ANSWER_READ_ONLY_JS) does not
+        # load: typed edits are undone at once; offsets are always checked against the
+        # stored answer anyway (core.from_browser)
+        answer.input(lambda st: app.item(st["idx"]).answer, [state], [answer], api_name=False)
         answer.select(guarded(on_select), [state], [state, selected], api_name=False)
         find_btn.click(
             guarded(app.find), [state, find_text, occurrence], [state, selected], api_name="find"
