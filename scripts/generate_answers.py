@@ -287,6 +287,7 @@ def generate(args: argparse.Namespace, run: Run) -> list[Record]:
             print(json.dumps(row, ensure_ascii=False), file=f)
     summary = summarise(timings, [r.answer for r in records])
     summary["condition"] = condition.value
+    summary["sdpa_repeat_kv"] = getattr(generator.backend, "sdpa_repeat_kv", None)  # D-057
     checked = [c["answer_in_evidence"] for c in conditions if c["answer_in_evidence"] is not None]
     # None (unanswerable, or gold_english) is not "absent": count only questions checked
     summary["answer_in_evidence"] = {"shown": sum(checked), "checked": len(checked)}

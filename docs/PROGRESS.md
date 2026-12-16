@@ -7,6 +7,7 @@ Dated log of what was done, what broke, and what's next. Newest first.
 ## 2026-12-16
 
 **Done**
+- **T56 speed pilot: out of memory on the T4, fixed (D-057).** The first generator (Qwen3-4B, float16) failed in its first prefill. With no attention mask, transformers asked SDPA for grouped-query attention, which the T4 can only serve with the math kernel: the whole attention matrix, 8.16 GiB for a ~11.7k-token Hindi prompt. On GPUs below compute capability 8.0 the HF backend now repeats the key/value heads before SDPA, so the memory-efficient kernel can run. The switch is recorded in the T56, B3 and B4 runs. Checked on CPU with a tiny Qwen3 (same logits, no `enable_gqa`); the pilot is rerun on Kaggle after the merge.
 - **Resource levels filled (D-055).** `configs/languages.yaml` now has the Joshi et al. (2020) class of each language, read from the authors' `lang2tax.txt`: hi 4, bn 3, ta 3, mr 2, pa 2, te 1, kn 1, ml 1, gu 1. Its hash and the ACL citation are in the config. A network test re-checks the file. Caveats (2020 snapshot, coarse and tied scale) are in D-055.
 - **#104 merged:** C4 retrieval conditions (D-054), with the review fixes.
 - **C4 retrieval conditions, before any generation (D-054).** `src/indichallu/generation/conditions.py` and `scripts/generate_answers.py --condition` build each condition's evidence from the retriever's ranking of the whole corpus:

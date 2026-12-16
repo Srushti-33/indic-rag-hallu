@@ -157,6 +157,37 @@ class OpenAICompatibleBackend:
 
 
 DTYPES = ("float16", "bfloat16", "float32")
+# SDPA's flash kernel, the only fast one that takes enable_gqa, needs compute capability 8.0+
+FLASH_CAPABILITY = (8, 0)
+
+
+def _never_gqa_in_sdpa(*args, **kwargs) -> bool:
+    return False
+
+
+def repeat_kv_heads_before_sdpa(capability: tuple[int, int] | None) -> bool:
+    """On a GPU older than Ampere (the T4 is 7.5), make transformers repeat the key/value
+    heads itself instead of asking PyTorch's SDPA for grouped-query attention (D-057).
+
+    For one unpadded prompt (no attention mask), transformers 5 calls SDPA with
+    ``enable_gqa=True``. PyTorch serves that only with its flash kernel (8.0+) or its math
+    kernel, and the math kernel builds the whole heads x L x L attention matrix: 8.16 GiB at
+    once for Qwen3-4B's 32 heads at about 11.7k tokens, an out-of-memory on the Kaggle T4
+    (T56 speed pilot, 16 Dec). With the heads repeated, SDPA takes its memory-efficient
+    kernel, which never builds the matrix. The attention is the same; only the kernel, and
+    so the last float16 bits, differ. Process-wide, which is safe: on such a GPU,
+    ``enable_gqa`` always means the math kernel. Returns whether it was switched."""
+    if capability is None or tuple(capability) >= FLASH_CAPABILITY:
+        return False
+    from transformers.integrations import sdpa_attention
+
+    if not hasattr(sdpa_attention, "use_gqa_in_sdpa"):
+        raise RuntimeError(
+            "transformers no longer has sdpa_attention.use_gqa_in_sdpa: recheck the "
+            "grouped-query attention fix for GPUs older than Ampere (D-057)"
+        )
+    sdpa_attention.use_gqa_in_sdpa = _never_gqa_in_sdpa
+    return True
 
 
 class HFTransformersBackend:
@@ -178,6 +209,9 @@ class HFTransformersBackend:
 
     ``stop_ids`` are the token ids that end a reply (the generation config's EOS ids, e.g.
     Gemma's ``<end_of_turn>``, and the tokenizer's EOS); runs record them.
+
+    ``sdpa_repeat_kv`` says whether the key/value heads are repeated before SDPA, as on a GPU
+    older than Ampere (:func:`repeat_kv_heads_before_sdpa`); runs record it too.
     """
 
     name = "hf_transformers"
@@ -204,6 +238,7 @@ class HFTransformersBackend:
         if self.tokenizer.eos_token_id is not None:
             stops.add(self.tokenizer.eos_token_id)
         self.stop_ids = sorted(stops)
+        self.sdpa_repeat_kv = repeat_kv_heads_before_sdpa(_cuda_capability(self.model))
 
     def chat_text(self, prompt: str, prefix: str = "") -> str:
         messages = [{"role": "user", "content": prompt}]
@@ -268,6 +303,16 @@ class HFTransformersBackend:
             if ids and self.tokenizer.decode([ids[0]], skip_special_tokens=False).strip():
                 best = max(best, float(probs[ids[0]]))
         return best
+
+
+def _cuda_capability(model) -> tuple[int, int] | None:
+    """The compute capability of the CUDA device a model is on, or None off CUDA."""
+    import torch
+
+    device = getattr(model, "device", None)
+    if getattr(device, "type", None) != "cuda" or not torch.cuda.is_available():
+        return None
+    return tuple(torch.cuda.get_device_capability(device))
 
 
 def _hf_causal_lm(model_id, revision, quantization, compute_dtype, device):
