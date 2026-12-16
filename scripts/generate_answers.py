@@ -45,7 +45,8 @@ from indichallu.detection.detector import load_detection_config
 from indichallu.generation.conditions import (
     answer_in_evidence,
     condition_evidence,
-    translate_passage,
+    translate_passages,
+    trim_ranking,
 )
 from indichallu.generation.generate import Generator, load_generator_config
 from indichallu.generation.prompts import build_prompt
@@ -55,6 +56,7 @@ from indichallu.runs import Run, start_run
 from indichallu.translation import SubprocessTranslator
 
 EMBEDDING_CACHE = REPO_ROOT / "data" / "interim" / "embeddings"  # git-ignored
+RETRIEVE_CHUNK = 64  # questions ranked against the whole corpus at once (C4 conditions)
 
 
 def sample_ids(ids: list[str], n: int | None, seed: int) -> list[str]:
@@ -204,28 +206,32 @@ def generate(args: argparse.Namespace, run: Run) -> list[Record]:
         [x.text for x in ds.passages],
     )
     condition = Condition(args.condition)
-    # C4 conditions need every passage's score, the gold one's even when it ranked low
+    n = gen_cfg.context_passages
+    # C4 conditions need every passage's score, the gold one's even when it ranked low:
+    # rank the whole corpus, a chunk of questions at a time, and keep only what can be shown
     depth = args.k if condition is Condition.NATURAL else len(retriever.passages)
-    retrieved = retriever.retrieve(
-        [q.question for q in chosen],
-        k=depth,
-        gold_passage_ids=[q.gold_passage_id for q in chosen],
-    )
+    rankings: list[list[RetrievedPassage]] = []
+    for s in range(0, len(chosen), RETRIEVE_CHUNK):
+        part = chosen[s : s + RETRIEVE_CHUNK]
+        got = retriever.retrieve(
+            [q.question for q in part], k=depth, gold_passage_ids=[q.gold_passage_id for q in part]
+        )
+        rankings += [trim_ranking(r, max(args.k, n + 1)) for r in got]
     english: dict[str, tuple[str, int, int]] = {}
     if condition is Condition.GOLD_ENGLISH:  # before the generator: a broken env fails early
         translator = make_translator(args.translator, args.seed, run)
-        for gid in dict.fromkeys(q.gold_passage_id for q in chosen):
-            english[gid] = translate_passage(translator, ds.passage(gid).text, args.lang)
+        golds = {q.gold_passage_id: ds.passage(q.gold_passage_id).text for q in chosen}
+        english = translate_passages(translator, golds, args.lang)
         n_capped = sum(c for _, _, c in english.values())
         print(f"gold_english: {len(english)} passages, {n_capped} capped sentences", flush=True)
-    generator = Generator(gen_cfg)
-    records, rankings, timings, conditions = [], [], [], []
-    for i, (q, ranking) in enumerate(zip(chosen, retrieved, strict=True), start=1):
-        hits = ranking[: args.k]
+    # every question's evidence first: a question that can't be built stops the run
+    # before any generation is spent
+    plans, conditions = [], []
+    for q, ranking in zip(chosen, rankings, strict=True):
         evidence, cond_row = condition_evidence(  # exactly what the model is shown
             condition,
             ranking,
-            gen_cfg.context_passages,
+            n,
             qa_id=q.qa_id,
             seed=args.seed,
             english_gold=english.get(q.gold_passage_id, (None,))[0],
@@ -240,8 +246,12 @@ def generate(args: argparse.Namespace, run: Run) -> list[Record]:
             _, n_sent, n_cap = english[q.gold_passage_id]
             cond_row["translation"] = {"sentences": n_sent, "capped": n_cap}
         conditions.append(cond_row)
+        plans.append((q, [p for p in ranking if p.rank <= args.k], evidence, cond_row))
+    generator = Generator(gen_cfg)
+    records, retrieval_rows, timings = [], [], []
+    for i, (q, hits, evidence, cond_row) in enumerate(plans, start=1):
         prompt = build_prompt(args.lang, q.question, evidence)
-        rankings.append(retrieval_row(q.qa_id, q.gold_passage_id, hits))
+        retrieval_rows.append(retrieval_row(q.qa_id, q.gold_passage_id, hits))
         start = time.perf_counter()
         gen, cached = generator.generate(prompt)
         timings.append(timing_row(q.qa_id, gen, cached))
@@ -267,7 +277,7 @@ def generate(args: argparse.Namespace, run: Run) -> list[Record]:
         )
     write_jsonl(records, run.path("records.jsonl"))
     with run.path("retrieval.jsonl").open("w", encoding="utf-8") as f:
-        for row in rankings:
+        for row in retrieval_rows:
             print(json.dumps(row, ensure_ascii=False), file=f)
     with run.path("generations.jsonl").open("w", encoding="utf-8") as f:
         for row in timings:
@@ -277,7 +287,9 @@ def generate(args: argparse.Namespace, run: Run) -> list[Record]:
             print(json.dumps(row, ensure_ascii=False), file=f)
     summary = summarise(timings, [r.answer for r in records])
     summary["condition"] = condition.value
-    summary["answer_in_evidence"] = sum(bool(c["answer_in_evidence"]) for c in conditions)
+    checked = [c["answer_in_evidence"] for c in conditions if c["answer_in_evidence"] is not None]
+    # None (unanswerable, or gold_english) is not "absent": count only questions checked
+    summary["answer_in_evidence"] = {"shown": sum(checked), "checked": len(checked)}
     run.path("summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print("summary:", json.dumps(summary), flush=True)
     print(f"wrote {len(records)} records to {run.dir}", flush=True)

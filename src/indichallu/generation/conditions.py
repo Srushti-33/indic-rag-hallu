@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import unicodedata
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from indichallu.data.schema import Condition, RetrievedPassage
 from indichallu.text.sentseg import sentences
@@ -109,11 +109,35 @@ def answer_in_evidence(
     return any(needle in unicodedata.normalize("NFC", p.text) for p in evidence)
 
 
-def translate_passage(translator, text: str, lang: str) -> tuple[str, int, int]:
-    """``text`` translated into English sentence by sentence (IndicTrans2 is trained on
-    sentences), joined by spaces; also the number of sentences and how many stopped at the
-    translator's length limit."""
-    pieces = [s.text for s in sentences(text, lang)] or [text]
-    english = translator.translate(pieces, lang, "en")
-    capped = translator.capped(pieces, lang, "en") if hasattr(translator, "capped") else []
-    return " ".join(e.strip() for e in english if e.strip()), len(pieces), sum(capped)
+def trim_ranking(ranking: Sequence[RetrievedPassage], keep: int) -> list[RetrievedPassage]:
+    """The first ``keep`` passages of a full ranking, plus the gold passage if it ranked
+    lower, with its own rank and score. Every condition needs no more than that, so a
+    whole-corpus ranking is never held for many questions at once.
+
+    >>> r = [RetrievedPassage(passage_id=f"p{i}", text="t", score=1 / i, rank=i,
+    ...                       is_gold=i == 9) for i in range(1, 11)]
+    >>> [p.rank for p in trim_ranking(r, 4)]
+    [1, 2, 3, 4, 9]
+    """
+    kept = list(ranking[:keep])
+    gold = next((p for p in ranking[keep:] if p.is_gold), None)
+    return kept + [gold] if gold is not None else kept
+
+
+def translate_passages(
+    translator, texts: Mapping[str, str], lang: str
+) -> dict[str, tuple[str, int, int]]:
+    """Each passage translated into English sentence by sentence (IndicTrans2 is trained
+    on sentences) and joined by spaces, with its number of sentences and how many stopped
+    at the translator's length limit. All sentences go in one request, so the model is
+    loaded once. ``capped`` reads the same cache entries ``translate`` just wrote."""
+    pieces = {key: [s.text for s in sentences(text, lang)] or [text] for key, text in texts.items()}
+    flat = [s for ps in pieces.values() for s in ps]
+    english = iter(translator.translate(flat, lang, "en"))
+    capped = iter(translator.capped(flat, lang, "en"))
+    out = {}
+    for key, ps in pieces.items():
+        en = [next(english) for _ in ps]
+        cap = [next(capped) for _ in ps]
+        out[key] = (" ".join(e.strip() for e in en if e.strip()), len(ps), sum(cap))
+    return out

@@ -6,7 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from indichallu.data.schema import Condition, Record, RetrievedPassage
-from indichallu.generation.conditions import condition_evidence, gold_slot
+from indichallu.generation.conditions import condition_evidence, gold_slot, translate_passages
 
 
 def ranking(gold_at: int | None = 4, n: int = 6) -> list[RetrievedPassage]:
@@ -83,3 +83,21 @@ def test_record_condition_is_optional_and_checked():
     )
     with pytest.raises(ValidationError):
         Record.model_validate({**base, "condition": "gold_first"})
+
+
+def test_passages_are_translated_in_one_request_sentence_by_sentence():
+    class Fake:
+        def __init__(self):
+            self.calls = []
+
+        def translate(self, texts, src, tgt="en"):
+            self.calls.append(list(texts))
+            return [f"en({t})" for t in texts]
+
+        def capped(self, texts, src, tgt="en"):
+            return [t.startswith("ख") for t in texts]
+
+    tr = Fake()
+    out = translate_passages(tr, {"p1": "क एक। क दो।", "p2": "ख तीन।"}, "hi")
+    assert tr.calls == [["क एक।", "क दो।", "ख तीन।"]]  # one request: one model load
+    assert out == {"p1": ("en(क एक।) en(क दो।)", 2, 0), "p2": ("en(ख तीन।)", 1, 1)}
