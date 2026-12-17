@@ -979,6 +979,25 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
 - **Kept, not rerun.** The three completed runs come from the same code and configs, under the same cache key, and from the same greedy decoding. Their answers are what the fixed code would give, so they stay. The bn test run starts again from its first question; the session's cache was lost with the session.
 - **Still unmeasured.** The fix is checked on CPU (placement and release, with stand-ins). The rest of session 1 on the T4 x2 is the check on the GPU: every run records `sdpa_repeat_kv`, and its speed is compared with the pilot's.
 
+## D-061 · Evidence-overlap guard on natural answers: threshold 0.50, switched on in T64 (2026-12-17, T65, after reading the val numbers)
+
+- **Context:** D-038 kept the guard off (`overlap: 0`) until its cost on natural, paraphrased answers was measured, and said the threshold would then be re-chosen by the same rule. T56 session 1 gave 9 val runs (hi, bn, mr; Qwen3-4B, Qwen2.5-7B, Llama-3.1-8B; 150 questions each).
+- **Measured** (`scripts/measure_guard_natural.py`, `results/m1/guard_natural.json`; val answers only, no GPU, no NLI): IDF from the language's train passages (149-156 per language); claims from `decompose`, refusal sentences dropped as in the detector.
+  - Of 1,350 answers, 364 are refusals (not scored); 986 are scored (hi 304, bn 324, mr 358).
+  - **Off-topic copy of each scored answer** (another question's passages, none shared): flagged 96.1% at 0.50 (hi 97.4, bn 94.1, mr 96.9).
+  - **Natural answers flagged at 0.50:** 8.1% of all 986. By whether the gold answer text is in a passage the generator was shown (`answer_in_evidence`): **true, 735 answers: 2.9%**; false, 43: 25.6%; unknown (no gold answer, or not checked), 208: 23.1%.
+  - **Rule from D-038** (best balanced accuracy, ties to the lowest), with the proxy "gold answer text is in the shown passages" as the faithful side: **0.50 pooled** (balanced accuracy 0.966). Per language: bn 0.60, hi 0.50, mr 0.45, but the curve is flat there (pooled 0.962-0.966 for 0.45-0.60; per language, 0.50 gives 0.967, 0.968 and 0.964).
+- **What the flagged faithful-proxy answers are.** All 21 (hi 9, mr 10, bn 2) were listed. I read the Hindi and Marathi ones: 10 of those 19 are hedges such as "the passages do not say who ..." or "so the answer cannot be given". They are not claims about the evidence, and the refusal patterns (`configs/refusals.yaml`, D-029) do not match them; the guard is right that the passages do not back them. The rest are fragments and paraphrases with a word the passages do not contain. I did not read the 2 Bengali ones.
+- **Decision:**
+  - One threshold for all languages, **0.50**. Per-language values differ by at most 0.1 on curves this flat, from 304 (hi), 324 (bn) and 358 (mr) scored answers, pooled over the three generators.
+  - The guard stays off in the configs for now and is **switched on in T64**, when the val results are produced again, so that every val number comes from one configuration. The demo gets it with T80 (it needs the train IDF).
+  - The threshold is tuned on val natural answers only. The gold set (T70) is where it is checked against human labels.
+- **Limits, stated with every number:**
+  - The proxy is not a label. An answer whose gold text is in the passages can still contain an invented sentence, and the 2.9% cost may be too low or too high. Only human labels settle it.
+  - "unknown" mixes unanswerable questions (where a long answer is likely invented) with answers not checked, so its 23.1% is not a hit rate.
+  - Each IDF table comes from about 150 passages; rare words get high weight.
+  - The refusal patterns were written for the template's fixed sentence and marked provisional until real generations were read (D-041). These generations show the gap; widening the patterns is a separate change with a native speaker per language.
+
 ## D-062 · Malayalam answers need a 512-token budget (2026-12-18, T56, after session 2)
 
 - **What was seen.** T56 session 2 (Kaggle, T4 x2, commit cd539a4) gave 12 runs; none failed or was empty. Malayalam answers were cut at the fixed 256-token limit (D-051), in the middle of a word or letter:
