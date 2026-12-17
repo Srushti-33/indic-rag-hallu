@@ -36,7 +36,7 @@ class Language(BaseModel):
     family: Family
     indictrans2_code: str
     indicqa_file: str
-    resource_level: int | None = Field(default=None, ge=0, le=5)  # Joshi et al. 2020 class
+    resource_level: int = Field(strict=True, ge=0, le=5)  # Joshi et al. 2020 class
     enabled: bool
 
     @field_validator("unicode_block")

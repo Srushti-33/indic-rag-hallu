@@ -10,10 +10,17 @@ Dated log of what was done, what broke, and what's next. Newest first.
 - **T56 session 1 ran out of GPU memory (D-060).** Qwen3-4B finished hi val, hi test and bn val, 150 answers each, with no empty answers. bn test stopped at question 118: a long Bengali prompt, with the generator and the still-loaded `bge-m3` embedder both on GPU 0, while the second T4 sat idle.
 
 **Done**
+- **Issue #68 — strict resource-level validation.** Made
+  `Language.resource_level` a required strict integer in the range
+  0–5. Added tests covering all nine configured languages, all six
+  valid classes, missing values, nulls, strings, floats, booleans
+  and out-of-range integers. Independently verified the existing
+  Joshi et al. (2020) classes and source SHA-256 checksum.
+  Existing provenance and D-055 are retained.
 - **Fix (D-060).** The embedder is freed before the generator loads, the generators and the B3 judge spread over both T4s (`device: balanced`), and the runner sets `expandable_segments`. None of this changes an answer or a cache key. The three completed runs are kept, and the notebook resumes session 1 at bn test (about 6.5 h left).
 - **Annotation tool checked in a browser (issue #97, #116).** Every case of the check passes in Chrome 158: Hindi selection, emoji, `\r\n`, partial-word widening, resume, restored spans. The one bug found, an empty mouse selection, is fixed: the answer box is interactive and read-only in the page, with typed edits also undone on the server. D-050 records the check.
 - **Issue #94 (T66 Marathi annotation examples).** Reviewed the Marathi passage, question and M1–M6 in `docs/annotation_guidelines.md` for naturalness, spelling, labels and span boundaries against §3–§7. Added "लहान" to M3 to preserve the eligibility restriction in the passage. All existing labels and spans were retained. Removed the Marathi native-check pending marker and recorded the review in §10.
-- 
+
 ## 2026-12-16
 
 **Done**
