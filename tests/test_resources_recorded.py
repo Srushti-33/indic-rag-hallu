@@ -9,6 +9,7 @@ characters, so that is what is looked for.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -27,6 +28,15 @@ def _model_refs(node, source: str, found: list[tuple[str, str | None, str]]) -> 
         if isinstance(model_id, str) and model_id.strip():
             revision = node.get("revision")
             found.append((model_id.strip(), str(revision).strip() if revision else None, source))
+
+        for key in ("model", "hf_source"):
+            model_id = node.get(key)
+            if isinstance(model_id, str) and re.fullmatch(r"[\w.-]+/[\w.-]+", model_id.strip()):
+                revision = node.get("hf_revision")
+                found.append(
+                    (model_id.strip(), str(revision).strip() if revision else None, source)
+                )
+
         for value in node.values():
             _model_refs(value, source, found)
     elif isinstance(node, list):
@@ -44,13 +54,34 @@ def collect_model_refs(configs: Path = CONFIGS) -> list[tuple[str, str | None, s
 
 
 def _rows_naming(model_id: str, resources_text: str) -> list[str]:
-    """Table rows of RESOURCES that name `model_id` in backticks."""
-    cell = f"`{model_id}`"
-    return [
-        line
-        for line in resources_text.splitlines()
-        if line.lstrip().startswith("|") and cell in line
-    ]
+    """Return revision cells for table rows naming the model."""
+    model_cell = f"`{model_id}`"
+    model_index = revision_index = None
+    revisions = []
+
+    for line in resources_text.splitlines():
+        if not line.strip().startswith("|"):
+            model_index = revision_index = None
+            continue
+
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+
+        if "Revision" in cells or "HF revision" in cells:
+            revision_header = "HF revision" if "HF revision" in cells else "Revision"
+            revision_index = cells.index(revision_header)
+            model_index = revision_index - 1
+            continue
+
+        if (
+            model_index is not None
+            and revision_index is not None
+            and 0 <= model_index < len(cells)
+            and revision_index < len(cells)
+            and model_cell in cells[model_index]
+        ):
+            revisions.append(cells[revision_index])
+
+    return revisions
 
 
 def missing_from_resources(refs, resources_text: str) -> list[str]:
@@ -59,9 +90,8 @@ def missing_from_resources(refs, resources_text: str) -> list[str]:
         rows = _rows_naming(model_id, resources_text)
         if not rows:
             problems.append(f"{source}: model_id {model_id} has no row in docs/RESOURCES.md")
-        elif revision and not any(revision[:SHORT_REVISION] in row for row in rows):
-            # The revision must sit in a row for this model, not anywhere in the file:
-            # another model's revision does not count.
+        elif revision and not any(f"`{revision[:SHORT_REVISION]}`" in cell for cell in rows):
+            # Match the revision cell, not the model name or other row text.
             problems.append(
                 f"{source}: {model_id} revision {revision[:SHORT_REVISION]} "
                 "is not in its docs/RESOURCES.md row"
@@ -82,26 +112,82 @@ def test_every_config_model_is_recorded_in_resources():
 @pytest.mark.parametrize(
     ("yaml_text", "expected"),
     [
-        ("model_id: org/made-up-model\n", ["model_id org/made-up-model has no row"]),
         (
-            "embedders:\n  - name: x\n    model_id: BAAI/bge-m3\n    revision: deadbeefdeadbeef\n",
-            ["BAAI/bge-m3 revision deadbeefdead is not in"],
+            "model_id: example/missing-model\n",
+            ["model_id example/missing-model has no row"],
         ),
         (
-            # A revision recorded for a different model (multilingual-e5-large) is rejected.
-            "model_id: BAAI/bge-m3\nrevision: 3d7cfbdacd47fdda877c5cd8a79fbcc4f2a574f3\n",
-            ["BAAI/bge-m3 revision 3d7cfbdacd47 is not in its docs/RESOURCES.md row"],
+            "embedders:\n  - name: x\n"
+            "    model_id: example/encoder\n"
+            "    revision: deadbeefdeadbeef\n",
+            ["example/encoder revision deadbeefdead is not in"],
         ),
-        ("outer:\n  inner:\n    model_id: BAAI/bge-m3\n    revision: 5617a9f61b028005\n", []),
+        (
+            # A revision recorded for another model is rejected.
+            "model_id: example/encoder\nrevision: bbbbbbbbbbbbbbbb\n",
+            ["example/encoder revision bbbbbbbbbbbb is not in its docs/RESOURCES.md row"],
+        ),
+        (
+            "outer:\n  inner:\n    model_id: example/encoder\n    revision: aaaaaaaaaaaaaaaa\n",
+            [],
+        ),
+        (
+            "model: example/generator\nhf_revision: cccccccccccccccc\n",
+            [],
+        ),
+        (
+            "model: example/missing-model\nhf_revision: cccccccccccccccc\n",
+            ["model_id example/missing-model has no row"],
+        ),
+        (
+            "model: example/generator\nhf_revision: deadbeefdeadbeef\n",
+            ["example/generator revision deadbeefdead is not in"],
+        ),
+        (
+            "model: local-model:latest\n",
+            [],
+        ),
+        (
+            "model: local-model:latest\n"
+            "hf_source: example/generator\n"
+            "hf_revision: cccccccccccccccc\n",
+            [],
+        ),
+        (
+            "model: local-model:latest\n"
+            "hf_source: example/missing-model\n"
+            "hf_revision: cccccccccccccccc\n",
+            ["model_id example/missing-model has no row"],
+        ),
+        (
+            "hf_source: example/generator\nhf_revision: deadbeefdeadbeef\n",
+            ["example/generator revision deadbeefdead is not in"],
+        ),
+        (
+            # Text in the model name must not count as a revision.
+            "model: example/generator\nhf_revision: example\n",
+            ["example/generator revision example is not in"],
+        ),
+        (
+            # A partial revision must not count as an exact match.
+            "model: example/generator\nhf_revision: cccc\n",
+            ["example/generator revision cccc is not in"],
+        ),
     ],
 )
 def test_check_catches_unrecorded_models_and_revisions(tmp_path, yaml_text, expected):
+    resources_text = """
+| Model | Revision |
+|---|---|
+| `example/encoder` | `aaaaaaaaaaaa` |
+| `example/other-model` | `bbbbbbbbbbbb` |
+| `example/generator` | `cccccccccccc` |
+"""
     configs = tmp_path / "configs"
     configs.mkdir()
     (configs / "x.yaml").write_text(yaml_text, encoding="utf-8")
-    problems = missing_from_resources(
-        collect_model_refs(configs), RESOURCES.read_text(encoding="utf-8")
-    )
+    refs = collect_model_refs(configs)
+    problems = missing_from_resources(refs, resources_text)
     assert len(problems) == len(expected)
     for problem, fragment in zip(problems, expected, strict=True):
         assert fragment in problem
