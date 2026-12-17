@@ -1,0 +1,2278 @@
+{
+ "seed": 13,
+ "grid": [
+  0.05,
+  0.1,
+  0.15,
+  0.2,
+  0.25,
+  0.3,
+  0.35,
+  0.4,
+  0.45,
+  0.5,
+  0.55,
+  0.6,
+  0.65,
+  0.7,
+  0.75,
+  0.8,
+  0.85,
+  0.9,
+  0.95
+ ],
+ "languages": {
+  "bn": {
+   "idf_train_passages": 149,
+   "generators": {
+    "qwen3-4b": {
+     "run": "20261216-155856-t56-qwen3-4b-bn-val-ec2ae87e",
+     "answers": 150,
+     "refusals": 37,
+     "scored_answers": 113,
+     "claims": 114,
+     "claim_overlap_median": 0.979593718326432,
+     "answer_in_evidence": {
+      "true": 88,
+      "false": 2,
+      "unknown": 23
+     },
+     "offtopic": {
+      "records": 150,
+      "groups": 145,
+      "unpaired_records": 0
+     },
+     "table": [
+      {
+       "overlap": 0.05,
+       "offtopic_flagged": 0.23893805309734514,
+       "natural_flagged": 0.0,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.6194690265486725
+      },
+      {
+       "overlap": 0.1,
+       "offtopic_flagged": 0.36283185840707965,
+       "natural_flagged": 0.008849557522123894,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.6814159292035398
+      },
+      {
+       "overlap": 0.15,
+       "offtopic_flagged": 0.5752212389380531,
+       "natural_flagged": 0.008849557522123894,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.7876106194690266
+      },
+      {
+       "overlap": 0.2,
+       "offtopic_flagged": 0.6548672566371682,
+       "natural_flagged": 0.017699115044247787,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.8274336283185841
+      },
+      {
+       "overlap": 0.25,
+       "offtopic_flagged": 0.7699115044247787,
+       "natural_flagged": 0.02654867256637168,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.8849557522123894
+      },
+      {
+       "overlap": 0.3,
+       "offtopic_flagged": 0.8407079646017699,
+       "natural_flagged": 0.02654867256637168,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.9203539823008849
+      },
+      {
+       "overlap": 0.35,
+       "offtopic_flagged": 0.8849557522123894,
+       "natural_flagged": 0.04424778761061947,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.9424778761061947
+      },
+      {
+       "overlap": 0.4,
+       "offtopic_flagged": 0.9203539823008849,
+       "natural_flagged": 0.04424778761061947,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.9601769911504425
+      },
+      {
+       "overlap": 0.45,
+       "offtopic_flagged": 0.9292035398230089,
+       "natural_flagged": 0.061946902654867256,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.9646017699115044
+      },
+      {
+       "overlap": 0.5,
+       "offtopic_flagged": 0.9380530973451328,
+       "natural_flagged": 0.07079646017699115,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.9690265486725664
+      },
+      {
+       "overlap": 0.55,
+       "offtopic_flagged": 0.9646017699115044,
+       "natural_flagged": 0.08849557522123894,
+       "proxy_faithful_flagged": 0.011363636363636364,
+       "balanced_accuracy": 0.9766190667739341
+      },
+      {
+       "overlap": 0.6,
+       "offtopic_flagged": 0.9734513274336283,
+       "natural_flagged": 0.10619469026548672,
+       "proxy_faithful_flagged": 0.011363636363636364,
+       "balanced_accuracy": 0.9810438455349959
+      },
+      {
+       "overlap": 0.65,
+       "offtopic_flagged": 0.9911504424778761,
+       "natural_flagged": 0.13274336283185842,
+       "proxy_faithful_flagged": 0.022727272727272728,
+       "balanced_accuracy": 0.9842115848753017
+      },
+      {
+       "overlap": 0.7,
+       "offtopic_flagged": 0.9911504424778761,
+       "natural_flagged": 0.20353982300884957,
+       "proxy_faithful_flagged": 0.09090909090909091,
+       "balanced_accuracy": 0.9501206757843925
+      },
+      {
+       "overlap": 0.75,
+       "offtopic_flagged": 0.9911504424778761,
+       "natural_flagged": 0.2743362831858407,
+       "proxy_faithful_flagged": 0.1590909090909091,
+       "balanced_accuracy": 0.9160297666934836
+      },
+      {
+       "overlap": 0.8,
+       "offtopic_flagged": 0.9911504424778761,
+       "natural_flagged": 0.3008849557522124,
+       "proxy_faithful_flagged": 0.18181818181818182,
+       "balanced_accuracy": 0.9046661303298471
+      },
+      {
+       "overlap": 0.85,
+       "offtopic_flagged": 0.9911504424778761,
+       "natural_flagged": 0.39823008849557523,
+       "proxy_faithful_flagged": 0.3068181818181818,
+       "balanced_accuracy": 0.8421661303298471
+      },
+      {
+       "overlap": 0.9,
+       "offtopic_flagged": 0.9911504424778761,
+       "natural_flagged": 0.46017699115044247,
+       "proxy_faithful_flagged": 0.375,
+       "balanced_accuracy": 0.808075221238938
+      },
+      {
+       "overlap": 0.95,
+       "offtopic_flagged": 0.9911504424778761,
+       "natural_flagged": 0.48672566371681414,
+       "proxy_faithful_flagged": 0.3977272727272727,
+       "balanced_accuracy": 0.7967115848753017
+      }
+     ]
+    },
+    "qwen25-7b": {
+     "run": "20261217-000645-t56-qwen25-7b-bn-val-95cbb4cf",
+     "answers": 150,
+     "refusals": 42,
+     "scored_answers": 108,
+     "claims": 116,
+     "claim_overlap_median": 1.0,
+     "answer_in_evidence": {
+      "true": 84,
+      "false": 0,
+      "unknown": 24
+     },
+     "offtopic": {
+      "records": 150,
+      "groups": 145,
+      "unpaired_records": 0
+     },
+     "table": [
+      {
+       "overlap": 0.05,
+       "offtopic_flagged": 0.35185185185185186,
+       "natural_flagged": 0.0,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.6759259259259259
+      },
+      {
+       "overlap": 0.1,
+       "offtopic_flagged": 0.5092592592592593,
+       "natural_flagged": 0.0,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.7546296296296297
+      },
+      {
+       "overlap": 0.15,
+       "offtopic_flagged": 0.6203703703703703,
+       "natural_flagged": 0.0,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.8101851851851851
+      },
+      {
+       "overlap": 0.2,
+       "offtopic_flagged": 0.7222222222222222,
+       "natural_flagged": 0.0,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.8611111111111112
+      },
+      {
+       "overlap": 0.25,
+       "offtopic_flagged": 0.8148148148148148,
+       "natural_flagged": 0.009259259259259259,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.9074074074074074
+      },
+      {
+       "overlap": 0.3,
+       "offtopic_flagged": 0.8611111111111112,
+       "natural_flagged": 0.009259259259259259,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.9305555555555556
+      },
+      {
+       "overlap": 0.35,
+       "offtopic_flagged": 0.8888888888888888,
+       "natural_flagged": 0.027777777777777776,
+       "proxy_faithful_flagged": 0.011904761904761904,
+       "balanced_accuracy": 0.9384920634920635
+      },
+      {
+       "overlap": 0.4,
+       "offtopic_flagged": 0.9166666666666666,
+       "natural_flagged": 0.027777777777777776,
+       "proxy_faithful_flagged": 0.011904761904761904,
+       "balanced_accuracy": 0.9523809523809523
+      },
+      {
+       "overlap": 0.45,
+       "offtopic_flagged": 0.9537037037037037,
+       "natural_flagged": 0.027777777777777776,
+       "proxy_faithful_flagged": 0.011904761904761904,
+       "balanced_accuracy": 0.9708994708994709
+      },
+      {
+       "overlap": 0.5,
+       "offtopic_flagged": 0.9629629629629629,
+       "natural_flagged": 0.046296296296296294,
+       "proxy_faithful_flagged": 0.011904761904761904,
+       "balanced_accuracy": 0.9755291005291005
+      },
+      {
+       "overlap": 0.55,
+       "offtopic_flagged": 0.9814814814814815,
+       "natural_flagged": 0.046296296296296294,
+       "proxy_faithful_flagged": 0.011904761904761904,
+       "balanced_accuracy": 0.9847883597883598
+      },
+      {
+       "overlap": 0.6,
+       "offtopic_flagged": 0.9907407407407407,
+       "natural_flagged": 0.05555555555555555,
+       "proxy_faithful_flagged": 0.023809523809523808,
+       "balanced_accuracy": 0.9834656084656084
+      },
+      {
+       "overlap": 0.65,
+       "offtopic_flagged": 0.9907407407407407,
+       "natural_flagged": 0.1111111111111111,
+       "proxy_faithful_flagged": 0.05952380952380952,
+       "balanced_accuracy": 0.9656084656084656
+      },
+      {
+       "overlap": 0.7,
+       "offtopic_flagged": 0.9907407407407407,
+       "natural_flagged": 0.1388888888888889,
+       "proxy_faithful_flagged": 0.08333333333333333,
+       "balanced_accuracy": 0.9537037037037037
+      },
+      {
+       "overlap": 0.75,
+       "offtopic_flagged": 0.9907407407407407,
+       "natural_flagged": 0.21296296296296297,
+       "proxy_faithful_flagged": 0.13095238095238096,
+       "balanced_accuracy": 0.9298941798941799
+      },
+      {
+       "overlap": 0.8,
+       "offtopic_flagged": 0.9907407407407407,
+       "natural_flagged": 0.26851851851851855,
+       "proxy_faithful_flagged": 0.19047619047619047,
+       "balanced_accuracy": 0.9001322751322751
+      },
+      {
+       "overlap": 0.85,
+       "offtopic_flagged": 0.9907407407407407,
+       "natural_flagged": 0.35185185185185186,
+       "proxy_faithful_flagged": 0.2857142857142857,
+       "balanced_accuracy": 0.8525132275132274
+      },
+      {
+       "overlap": 0.9,
+       "offtopic_flagged": 0.9907407407407407,
+       "natural_flagged": 0.4444444444444444,
+       "proxy_faithful_flagged": 0.38095238095238093,
+       "balanced_accuracy": 0.8048941798941799
+      },
+      {
+       "overlap": 0.95,
+       "offtopic_flagged": 0.9907407407407407,
+       "natural_flagged": 0.48148148148148145,
+       "proxy_faithful_flagged": 0.40476190476190477,
+       "balanced_accuracy": 0.7929894179894179
+      }
+     ]
+    },
+    "llama31-8b": {
+     "run": "20261217-023336-t56-llama31-8b-bn-val-d05422d7",
+     "answers": 150,
+     "refusals": 47,
+     "scored_answers": 103,
+     "claims": 106,
+     "claim_overlap_median": 1.0,
+     "answer_in_evidence": {
+      "true": 86,
+      "false": 0,
+      "unknown": 17
+     },
+     "offtopic": {
+      "records": 150,
+      "groups": 145,
+      "unpaired_records": 0
+     },
+     "table": [
+      {
+       "overlap": 0.05,
+       "offtopic_flagged": 0.3883495145631068,
+       "natural_flagged": 0.0,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.6941747572815534
+      },
+      {
+       "overlap": 0.1,
+       "offtopic_flagged": 0.5048543689320388,
+       "natural_flagged": 0.0,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.7524271844660194
+      },
+      {
+       "overlap": 0.15,
+       "offtopic_flagged": 0.6310679611650486,
+       "natural_flagged": 0.0,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.8155339805825244
+      },
+      {
+       "overlap": 0.2,
+       "offtopic_flagged": 0.6893203883495146,
+       "natural_flagged": 0.009708737864077669,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.8446601941747574
+      },
+      {
+       "overlap": 0.25,
+       "offtopic_flagged": 0.7475728155339806,
+       "natural_flagged": 0.009708737864077669,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.8737864077669903
+      },
+      {
+       "overlap": 0.3,
+       "offtopic_flagged": 0.7669902912621359,
+       "natural_flagged": 0.009708737864077669,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.883495145631068
+      },
+      {
+       "overlap": 0.35,
+       "offtopic_flagged": 0.8349514563106796,
+       "natural_flagged": 0.009708737864077669,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.9174757281553398
+      },
+      {
+       "overlap": 0.4,
+       "offtopic_flagged": 0.883495145631068,
+       "natural_flagged": 0.009708737864077669,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.941747572815534
+      },
+      {
+       "overlap": 0.45,
+       "offtopic_flagged": 0.912621359223301,
+       "natural_flagged": 0.019417475728155338,
+       "proxy_faithful_flagged": 0.011627906976744186,
+       "balanced_accuracy": 0.9504967261232784
+      },
+      {
+       "overlap": 0.5,
+       "offtopic_flagged": 0.9223300970873787,
+       "natural_flagged": 0.019417475728155338,
+       "proxy_faithful_flagged": 0.011627906976744186,
+       "balanced_accuracy": 0.9553510950553172
+      },
+      {
+       "overlap": 0.55,
+       "offtopic_flagged": 0.9320388349514563,
+       "natural_flagged": 0.019417475728155338,
+       "proxy_faithful_flagged": 0.011627906976744186,
+       "balanced_accuracy": 0.9602054639873561
+      },
+      {
+       "overlap": 0.6,
+       "offtopic_flagged": 0.941747572815534,
+       "natural_flagged": 0.02912621359223301,
+       "proxy_faithful_flagged": 0.023255813953488372,
+       "balanced_accuracy": 0.9592458794310228
+      },
+      {
+       "overlap": 0.65,
+       "offtopic_flagged": 0.9611650485436893,
+       "natural_flagged": 0.038834951456310676,
+       "proxy_faithful_flagged": 0.023255813953488372,
+       "balanced_accuracy": 0.9689546172951005
+      },
+      {
+       "overlap": 0.7,
+       "offtopic_flagged": 0.970873786407767,
+       "natural_flagged": 0.038834951456310676,
+       "proxy_faithful_flagged": 0.023255813953488372,
+       "balanced_accuracy": 0.9738089862271393
+      },
+      {
+       "overlap": 0.75,
+       "offtopic_flagged": 0.970873786407767,
+       "natural_flagged": 0.05825242718446602,
+       "proxy_faithful_flagged": 0.046511627906976744,
+       "balanced_accuracy": 0.9621810792503951
+      },
+      {
+       "overlap": 0.8,
+       "offtopic_flagged": 0.970873786407767,
+       "natural_flagged": 0.07766990291262135,
+       "proxy_faithful_flagged": 0.05813953488372093,
+       "balanced_accuracy": 0.956367125762023
+      },
+      {
+       "overlap": 0.85,
+       "offtopic_flagged": 0.970873786407767,
+       "natural_flagged": 0.1553398058252427,
+       "proxy_faithful_flagged": 0.11627906976744186,
+       "balanced_accuracy": 0.9272973583201626
+      },
+      {
+       "overlap": 0.9,
+       "offtopic_flagged": 0.970873786407767,
+       "natural_flagged": 0.20388349514563106,
+       "proxy_faithful_flagged": 0.16279069767441862,
+       "balanced_accuracy": 0.9040415443666742
+      },
+      {
+       "overlap": 0.95,
+       "offtopic_flagged": 0.970873786407767,
+       "natural_flagged": 0.22330097087378642,
+       "proxy_faithful_flagged": 0.16279069767441862,
+       "balanced_accuracy": 0.9040415443666742
+      }
+     ]
+    }
+   },
+   "pooled": {
+    "scored_answers": 324,
+    "proxy_faithful_answers": 258,
+    "offtopic_answers": 324,
+    "table": [
+     {
+      "overlap": 0.05,
+      "offtopic_flagged": 0.32407407407407407,
+      "natural_flagged": 0.0,
+      "proxy_faithful_flagged": 0.0,
+      "balanced_accuracy": 0.662037037037037
+     },
+     {
+      "overlap": 0.1,
+      "offtopic_flagged": 0.4567901234567901,
+      "natural_flagged": 0.0030864197530864196,
+      "proxy_faithful_flagged": 0.0,
+      "balanced_accuracy": 0.7283950617283951
+     },
+     {
+      "overlap": 0.15,
+      "offtopic_flagged": 0.6080246913580247,
+      "natural_flagged": 0.0030864197530864196,
+      "proxy_faithful_flagged": 0.0,
+      "balanced_accuracy": 0.8040123456790124
+     },
+     {
+      "overlap": 0.2,
+      "offtopic_flagged": 0.6882716049382716,
+      "natural_flagged": 0.009259259259259259,
+      "proxy_faithful_flagged": 0.0,
+      "balanced_accuracy": 0.8441358024691358
+     },
+     {
+      "overlap": 0.25,
+      "offtopic_flagged": 0.7777777777777778,
+      "natural_flagged": 0.015432098765432098,
+      "proxy_faithful_flagged": 0.0,
+      "balanced_accuracy": 0.8888888888888888
+     },
+     {
+      "overlap": 0.3,
+      "offtopic_flagged": 0.8240740740740741,
+      "natural_flagged": 0.015432098765432098,
+      "proxy_faithful_flagged": 0.0,
+      "balanced_accuracy": 0.912037037037037
+     },
+     {
+      "overlap": 0.35,
+      "offtopic_flagged": 0.8703703703703703,
+      "natural_flagged": 0.027777777777777776,
+      "proxy_faithful_flagged": 0.003875968992248062,
+      "balanced_accuracy": 0.9332472006890611
+     },
+     {
+      "overlap": 0.4,
+      "offtopic_flagged": 0.9074074074074074,
+      "natural_flagged": 0.027777777777777776,
+      "proxy_faithful_flagged": 0.003875968992248062,
+      "balanced_accuracy": 0.9517657192075797
+     },
+     {
+      "overlap": 0.45,
+      "offtopic_flagged": 0.9320987654320988,
+      "natural_flagged": 0.037037037037037035,
+      "proxy_faithful_flagged": 0.007751937984496124,
+      "balanced_accuracy": 0.9621734137238014
+     },
+     {
+      "overlap": 0.5,
+      "offtopic_flagged": 0.941358024691358,
+      "natural_flagged": 0.046296296296296294,
+      "proxy_faithful_flagged": 0.007751937984496124,
+      "balanced_accuracy": 0.9668030433534309
+     },
+     {
+      "overlap": 0.55,
+      "offtopic_flagged": 0.9598765432098766,
+      "natural_flagged": 0.05246913580246913,
+      "proxy_faithful_flagged": 0.011627906976744186,
+      "balanced_accuracy": 0.9741243181165662
+     },
+     {
+      "overlap": 0.6,
+      "offtopic_flagged": 0.9691358024691358,
+      "natural_flagged": 0.06481481481481481,
+      "proxy_faithful_flagged": 0.01937984496124031,
+      "balanced_accuracy": 0.9748779787539477
+     },
+     {
+      "overlap": 0.65,
+      "offtopic_flagged": 0.9814814814814815,
+      "natural_flagged": 0.09567901234567901,
+      "proxy_faithful_flagged": 0.03488372093023256,
+      "balanced_accuracy": 0.9732988802756245
+     },
+     {
+      "overlap": 0.7,
+      "offtopic_flagged": 0.9845679012345679,
+      "natural_flagged": 0.12962962962962962,
+      "proxy_faithful_flagged": 0.06589147286821706,
+      "balanced_accuracy": 0.9593382141831754
+     },
+     {
+      "overlap": 0.75,
+      "offtopic_flagged": 0.9845679012345679,
+      "natural_flagged": 0.18518518518518517,
+      "proxy_faithful_flagged": 0.1124031007751938,
+      "balanced_accuracy": 0.936082400229687
+     },
+     {
+      "overlap": 0.8,
+      "offtopic_flagged": 0.9845679012345679,
+      "natural_flagged": 0.2191358024691358,
+      "proxy_faithful_flagged": 0.1434108527131783,
+      "balanced_accuracy": 0.9205785242606948
+     },
+     {
+      "overlap": 0.85,
+      "offtopic_flagged": 0.9845679012345679,
+      "natural_flagged": 0.3055555555555556,
+      "proxy_faithful_flagged": 0.2364341085271318,
+      "balanced_accuracy": 0.8740668963537181
+     },
+     {
+      "overlap": 0.9,
+      "offtopic_flagged": 0.9845679012345679,
+      "natural_flagged": 0.3734567901234568,
+      "proxy_faithful_flagged": 0.3062015503875969,
+      "balanced_accuracy": 0.8391831754234855
+     },
+     {
+      "overlap": 0.95,
+      "offtopic_flagged": 0.9845679012345679,
+      "natural_flagged": 0.4012345679012346,
+      "proxy_faithful_flagged": 0.32170542635658916,
+      "balanced_accuracy": 0.8314312374389894
+     }
+    ],
+    "chosen_overlap": 0.6,
+    "flagged_by_answer_in_evidence": {
+     "true": {
+      "answers": 258,
+      "flagged": {
+       "0.05": 0.0,
+       "0.1": 0.0,
+       "0.15": 0.0,
+       "0.2": 0.0,
+       "0.25": 0.0,
+       "0.3": 0.0,
+       "0.35": 0.003875968992248062,
+       "0.4": 0.003875968992248062,
+       "0.45": 0.007751937984496124,
+       "0.5": 0.007751937984496124,
+       "0.55": 0.011627906976744186,
+       "0.6": 0.01937984496124031,
+       "0.65": 0.03488372093023256,
+       "0.7": 0.06589147286821706,
+       "0.75": 0.1124031007751938,
+       "0.8": 0.1434108527131783,
+       "0.85": 0.2364341085271318,
+       "0.9": 0.3062015503875969,
+       "0.95": 0.32170542635658916
+      }
+     },
+     "false": {
+      "answers": 2,
+      "flagged": {
+       "0.05": 0.0,
+       "0.1": 0.5,
+       "0.15": 0.5,
+       "0.2": 1.0,
+       "0.25": 1.0,
+       "0.3": 1.0,
+       "0.35": 1.0,
+       "0.4": 1.0,
+       "0.45": 1.0,
+       "0.5": 1.0,
+       "0.55": 1.0,
+       "0.6": 1.0,
+       "0.65": 1.0,
+       "0.7": 1.0,
+       "0.75": 1.0,
+       "0.8": 1.0,
+       "0.85": 1.0,
+       "0.9": 1.0,
+       "0.95": 1.0
+      }
+     },
+     "unknown": {
+      "answers": 64,
+      "flagged": {
+       "0.05": 0.0,
+       "0.1": 0.0,
+       "0.15": 0.0,
+       "0.2": 0.015625,
+       "0.25": 0.046875,
+       "0.3": 0.046875,
+       "0.35": 0.09375,
+       "0.4": 0.09375,
+       "0.45": 0.125,
+       "0.5": 0.171875,
+       "0.55": 0.1875,
+       "0.6": 0.21875,
+       "0.65": 0.3125,
+       "0.7": 0.359375,
+       "0.75": 0.453125,
+       "0.8": 0.5,
+       "0.85": 0.5625,
+       "0.9": 0.625,
+       "0.95": 0.703125
+      }
+     }
+    }
+   }
+  },
+  "hi": {
+   "idf_train_passages": 156,
+   "generators": {
+    "qwen3-4b": {
+     "run": "20261216-145103-t56-qwen3-4b-hi-val-40bd9987",
+     "answers": 150,
+     "refusals": 37,
+     "scored_answers": 113,
+     "claims": 145,
+     "claim_overlap_median": 1.0,
+     "answer_in_evidence": {
+      "true": 83,
+      "false": 6,
+      "unknown": 24
+     },
+     "offtopic": {
+      "records": 150,
+      "groups": 141,
+      "unpaired_records": 0
+     },
+     "table": [
+      {
+       "overlap": 0.05,
+       "offtopic_flagged": 0.21238938053097345,
+       "natural_flagged": 0.0,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.6061946902654867
+      },
+      {
+       "overlap": 0.1,
+       "offtopic_flagged": 0.37168141592920356,
+       "natural_flagged": 0.017699115044247787,
+       "proxy_faithful_flagged": 0.012048192771084338,
+       "balanced_accuracy": 0.6798166115790596
+      },
+      {
+       "overlap": 0.15,
+       "offtopic_flagged": 0.5752212389380531,
+       "natural_flagged": 0.04424778761061947,
+       "proxy_faithful_flagged": 0.024096385542168676,
+       "balanced_accuracy": 0.7755624266979422
+      },
+      {
+       "overlap": 0.2,
+       "offtopic_flagged": 0.6902654867256637,
+       "natural_flagged": 0.061946902654867256,
+       "proxy_faithful_flagged": 0.024096385542168676,
+       "balanced_accuracy": 0.8330845505917475
+      },
+      {
+       "overlap": 0.25,
+       "offtopic_flagged": 0.7876106194690266,
+       "natural_flagged": 0.07964601769911504,
+       "proxy_faithful_flagged": 0.024096385542168676,
+       "balanced_accuracy": 0.881757116963429
+      },
+      {
+       "overlap": 0.3,
+       "offtopic_flagged": 0.8495575221238938,
+       "natural_flagged": 0.09734513274336283,
+       "proxy_faithful_flagged": 0.03614457831325301,
+       "balanced_accuracy": 0.9067064719053204
+      },
+      {
+       "overlap": 0.35,
+       "offtopic_flagged": 0.911504424778761,
+       "natural_flagged": 0.11504424778761062,
+       "proxy_faithful_flagged": 0.03614457831325301,
+       "balanced_accuracy": 0.937679923232754
+      },
+      {
+       "overlap": 0.4,
+       "offtopic_flagged": 0.9292035398230089,
+       "natural_flagged": 0.13274336283185842,
+       "proxy_faithful_flagged": 0.060240963855421686,
+       "balanced_accuracy": 0.9344812879837936
+      },
+      {
+       "overlap": 0.45,
+       "offtopic_flagged": 0.9557522123893806,
+       "natural_flagged": 0.168141592920354,
+       "proxy_faithful_flagged": 0.060240963855421686,
+       "balanced_accuracy": 0.9477556242669795
+      },
+      {
+       "overlap": 0.5,
+       "offtopic_flagged": 0.9646017699115044,
+       "natural_flagged": 0.20353982300884957,
+       "proxy_faithful_flagged": 0.07228915662650602,
+       "balanced_accuracy": 0.9461563066424992
+      },
+      {
+       "overlap": 0.55,
+       "offtopic_flagged": 0.9734513274336283,
+       "natural_flagged": 0.24778761061946902,
+       "proxy_faithful_flagged": 0.08433734939759036,
+       "balanced_accuracy": 0.944556989018019
+      },
+      {
+       "overlap": 0.6,
+       "offtopic_flagged": 0.9734513274336283,
+       "natural_flagged": 0.25663716814159293,
+       "proxy_faithful_flagged": 0.08433734939759036,
+       "balanced_accuracy": 0.944556989018019
+      },
+      {
+       "overlap": 0.65,
+       "offtopic_flagged": 1.0,
+       "natural_flagged": 0.2831858407079646,
+       "proxy_faithful_flagged": 0.08433734939759036,
+       "balanced_accuracy": 0.9578313253012049
+      },
+      {
+       "overlap": 0.7,
+       "offtopic_flagged": 1.0,
+       "natural_flagged": 0.3185840707964602,
+       "proxy_faithful_flagged": 0.10843373493975904,
+       "balanced_accuracy": 0.9457831325301205
+      },
+      {
+       "overlap": 0.75,
+       "offtopic_flagged": 1.0,
+       "natural_flagged": 0.3274336283185841,
+       "proxy_faithful_flagged": 0.12048192771084337,
+       "balanced_accuracy": 0.9397590361445783
+      },
+      {
+       "overlap": 0.8,
+       "offtopic_flagged": 1.0,
+       "natural_flagged": 0.35398230088495575,
+       "proxy_faithful_flagged": 0.1566265060240964,
+       "balanced_accuracy": 0.9216867469879518
+      },
+      {
+       "overlap": 0.85,
+       "offtopic_flagged": 1.0,
+       "natural_flagged": 0.37168141592920356,
+       "proxy_faithful_flagged": 0.18072289156626506,
+       "balanced_accuracy": 0.9096385542168675
+      },
+      {
+       "overlap": 0.9,
+       "offtopic_flagged": 1.0,
+       "natural_flagged": 0.415929203539823,
+       "proxy_faithful_flagged": 0.24096385542168675,
+       "balanced_accuracy": 0.8795180722891567
+      },
+      {
+       "overlap": 0.95,
+       "offtopic_flagged": 1.0,
+       "natural_flagged": 0.45132743362831856,
+       "proxy_faithful_flagged": 0.2891566265060241,
+       "balanced_accuracy": 0.8554216867469879
+      }
+     ]
+    },
+    "qwen25-7b": {
+     "run": "20261216-230441-t56-qwen25-7b-hi-val-1ab0f792",
+     "answers": 150,
+     "refusals": 51,
+     "scored_answers": 99,
+     "claims": 132,
+     "claim_overlap_median": 1.0,
+     "answer_in_evidence": {
+      "true": 80,
+      "false": 4,
+      "unknown": 15
+     },
+     "offtopic": {
+      "records": 150,
+      "groups": 141,
+      "unpaired_records": 0
+     },
+     "table": [
+      {
+       "overlap": 0.05,
+       "offtopic_flagged": 0.2828282828282828,
+       "natural_flagged": 0.0,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.6414141414141414
+      },
+      {
+       "overlap": 0.1,
+       "offtopic_flagged": 0.43434343434343436,
+       "natural_flagged": 0.020202020202020204,
+       "proxy_faithful_flagged": 0.0125,
+       "balanced_accuracy": 0.7109217171717173
+      },
+      {
+       "overlap": 0.15,
+       "offtopic_flagged": 0.6363636363636364,
+       "natural_flagged": 0.020202020202020204,
+       "proxy_faithful_flagged": 0.0125,
+       "balanced_accuracy": 0.8119318181818183
+      },
+      {
+       "overlap": 0.2,
+       "offtopic_flagged": 0.7171717171717171,
+       "natural_flagged": 0.020202020202020204,
+       "proxy_faithful_flagged": 0.0125,
+       "balanced_accuracy": 0.8523358585858586
+      },
+      {
+       "overlap": 0.25,
+       "offtopic_flagged": 0.8080808080808081,
+       "natural_flagged": 0.030303030303030304,
+       "proxy_faithful_flagged": 0.0125,
+       "balanced_accuracy": 0.8977904040404041
+      },
+      {
+       "overlap": 0.3,
+       "offtopic_flagged": 0.8585858585858586,
+       "natural_flagged": 0.030303030303030304,
+       "proxy_faithful_flagged": 0.0125,
+       "balanced_accuracy": 0.9230429292929293
+      },
+      {
+       "overlap": 0.35,
+       "offtopic_flagged": 0.9090909090909091,
+       "natural_flagged": 0.030303030303030304,
+       "proxy_faithful_flagged": 0.0125,
+       "balanced_accuracy": 0.9482954545454545
+      },
+      {
+       "overlap": 0.4,
+       "offtopic_flagged": 0.9393939393939394,
+       "natural_flagged": 0.030303030303030304,
+       "proxy_faithful_flagged": 0.0125,
+       "balanced_accuracy": 0.9634469696969697
+      },
+      {
+       "overlap": 0.45,
+       "offtopic_flagged": 0.9393939393939394,
+       "natural_flagged": 0.050505050505050504,
+       "proxy_faithful_flagged": 0.0375,
+       "balanced_accuracy": 0.9509469696969697
+      },
+      {
+       "overlap": 0.5,
+       "offtopic_flagged": 0.9696969696969697,
+       "natural_flagged": 0.050505050505050504,
+       "proxy_faithful_flagged": 0.0375,
+       "balanced_accuracy": 0.9660984848484848
+      },
+      {
+       "overlap": 0.55,
+       "offtopic_flagged": 0.9797979797979798,
+       "natural_flagged": 0.09090909090909091,
+       "proxy_faithful_flagged": 0.0625,
+       "balanced_accuracy": 0.9586489898989898
+      },
+      {
+       "overlap": 0.6,
+       "offtopic_flagged": 0.98989898989899,
+       "natural_flagged": 0.10101010101010101,
+       "proxy_faithful_flagged": 0.075,
+       "balanced_accuracy": 0.9574494949494949
+      },
+      {
+       "overlap": 0.65,
+       "offtopic_flagged": 0.98989898989899,
+       "natural_flagged": 0.1414141414141414,
+       "proxy_faithful_flagged": 0.0875,
+       "balanced_accuracy": 0.951199494949495
+      },
+      {
+       "overlap": 0.7,
+       "offtopic_flagged": 0.98989898989899,
+       "natural_flagged": 0.18181818181818182,
+       "proxy_faithful_flagged": 0.125,
+       "balanced_accuracy": 0.932449494949495
+      },
+      {
+       "overlap": 0.75,
+       "offtopic_flagged": 0.98989898989899,
+       "natural_flagged": 0.25252525252525254,
+       "proxy_faithful_flagged": 0.1875,
+       "balanced_accuracy": 0.901199494949495
+      },
+      {
+       "overlap": 0.8,
+       "offtopic_flagged": 0.98989898989899,
+       "natural_flagged": 0.30303030303030304,
+       "proxy_faithful_flagged": 0.25,
+       "balanced_accuracy": 0.869949494949495
+      },
+      {
+       "overlap": 0.85,
+       "offtopic_flagged": 0.98989898989899,
+       "natural_flagged": 0.36363636363636365,
+       "proxy_faithful_flagged": 0.3125,
+       "balanced_accuracy": 0.838699494949495
+      },
+      {
+       "overlap": 0.9,
+       "offtopic_flagged": 1.0,
+       "natural_flagged": 0.42424242424242425,
+       "proxy_faithful_flagged": 0.3875,
+       "balanced_accuracy": 0.80625
+      },
+      {
+       "overlap": 0.95,
+       "offtopic_flagged": 1.0,
+       "natural_flagged": 0.4444444444444444,
+       "proxy_faithful_flagged": 0.4125,
+       "balanced_accuracy": 0.79375
+      }
+     ]
+    },
+    "llama31-8b": {
+     "run": "20261217-015831-t56-llama31-8b-hi-val-1a0a5435",
+     "answers": 150,
+     "refusals": 58,
+     "scored_answers": 92,
+     "claims": 114,
+     "claim_overlap_median": 1.0,
+     "answer_in_evidence": {
+      "true": 77,
+      "false": 2,
+      "unknown": 13
+     },
+     "offtopic": {
+      "records": 150,
+      "groups": 141,
+      "unpaired_records": 0
+     },
+     "table": [
+      {
+       "overlap": 0.05,
+       "offtopic_flagged": 0.43478260869565216,
+       "natural_flagged": 0.0,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.717391304347826
+      },
+      {
+       "overlap": 0.1,
+       "offtopic_flagged": 0.5217391304347826,
+       "natural_flagged": 0.0,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.7608695652173914
+      },
+      {
+       "overlap": 0.15,
+       "offtopic_flagged": 0.6086956521739131,
+       "natural_flagged": 0.0,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.8043478260869565
+      },
+      {
+       "overlap": 0.2,
+       "offtopic_flagged": 0.75,
+       "natural_flagged": 0.0,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.875
+      },
+      {
+       "overlap": 0.25,
+       "offtopic_flagged": 0.8369565217391305,
+       "natural_flagged": 0.0,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.9184782608695652
+      },
+      {
+       "overlap": 0.3,
+       "offtopic_flagged": 0.8804347826086957,
+       "natural_flagged": 0.0,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.9402173913043479
+      },
+      {
+       "overlap": 0.35,
+       "offtopic_flagged": 0.9239130434782609,
+       "natural_flagged": 0.0,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.9619565217391304
+      },
+      {
+       "overlap": 0.4,
+       "offtopic_flagged": 0.9456521739130435,
+       "natural_flagged": 0.0,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.9728260869565217
+      },
+      {
+       "overlap": 0.45,
+       "offtopic_flagged": 0.967391304347826,
+       "natural_flagged": 0.0,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.9836956521739131
+      },
+      {
+       "overlap": 0.5,
+       "offtopic_flagged": 0.9891304347826086,
+       "natural_flagged": 0.0,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.9945652173913043
+      },
+      {
+       "overlap": 0.55,
+       "offtopic_flagged": 0.9891304347826086,
+       "natural_flagged": 0.010869565217391304,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.9945652173913043
+      },
+      {
+       "overlap": 0.6,
+       "offtopic_flagged": 0.9891304347826086,
+       "natural_flagged": 0.010869565217391304,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.9945652173913043
+      },
+      {
+       "overlap": 0.65,
+       "offtopic_flagged": 0.9891304347826086,
+       "natural_flagged": 0.021739130434782608,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.9945652173913043
+      },
+      {
+       "overlap": 0.7,
+       "offtopic_flagged": 0.9891304347826086,
+       "natural_flagged": 0.03260869565217391,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.9945652173913043
+      },
+      {
+       "overlap": 0.75,
+       "offtopic_flagged": 0.9891304347826086,
+       "natural_flagged": 0.08695652173913043,
+       "proxy_faithful_flagged": 0.03896103896103896,
+       "balanced_accuracy": 0.9750846979107848
+      },
+      {
+       "overlap": 0.8,
+       "offtopic_flagged": 0.9891304347826086,
+       "natural_flagged": 0.14130434782608695,
+       "proxy_faithful_flagged": 0.1038961038961039,
+       "balanced_accuracy": 0.9426171654432524
+      },
+      {
+       "overlap": 0.85,
+       "offtopic_flagged": 0.9891304347826086,
+       "natural_flagged": 0.15217391304347827,
+       "proxy_faithful_flagged": 0.11688311688311688,
+       "balanced_accuracy": 0.9361236589497459
+      },
+      {
+       "overlap": 0.9,
+       "offtopic_flagged": 0.9891304347826086,
+       "natural_flagged": 0.1956521739130435,
+       "proxy_faithful_flagged": 0.15584415584415584,
+       "balanced_accuracy": 0.9166431394692264
+      },
+      {
+       "overlap": 0.95,
+       "offtopic_flagged": 0.9891304347826086,
+       "natural_flagged": 0.2391304347826087,
+       "proxy_faithful_flagged": 0.19480519480519481,
+       "balanced_accuracy": 0.8971626199887069
+      }
+     ]
+    }
+   },
+   "pooled": {
+    "scored_answers": 304,
+    "proxy_faithful_answers": 240,
+    "offtopic_answers": 304,
+    "table": [
+     {
+      "overlap": 0.05,
+      "offtopic_flagged": 0.3026315789473684,
+      "natural_flagged": 0.0,
+      "proxy_faithful_flagged": 0.0,
+      "balanced_accuracy": 0.6513157894736842
+     },
+     {
+      "overlap": 0.1,
+      "offtopic_flagged": 0.4375,
+      "natural_flagged": 0.013157894736842105,
+      "proxy_faithful_flagged": 0.008333333333333333,
+      "balanced_accuracy": 0.7145833333333333
+     },
+     {
+      "overlap": 0.15,
+      "offtopic_flagged": 0.6052631578947368,
+      "natural_flagged": 0.023026315789473683,
+      "proxy_faithful_flagged": 0.0125,
+      "balanced_accuracy": 0.7963815789473685
+     },
+     {
+      "overlap": 0.2,
+      "offtopic_flagged": 0.7171052631578947,
+      "natural_flagged": 0.029605263157894735,
+      "proxy_faithful_flagged": 0.0125,
+      "balanced_accuracy": 0.8523026315789474
+     },
+     {
+      "overlap": 0.25,
+      "offtopic_flagged": 0.8092105263157895,
+      "natural_flagged": 0.039473684210526314,
+      "proxy_faithful_flagged": 0.0125,
+      "balanced_accuracy": 0.8983552631578948
+     },
+     {
+      "overlap": 0.3,
+      "offtopic_flagged": 0.8618421052631579,
+      "natural_flagged": 0.046052631578947366,
+      "proxy_faithful_flagged": 0.016666666666666666,
+      "balanced_accuracy": 0.9225877192982456
+     },
+     {
+      "overlap": 0.35,
+      "offtopic_flagged": 0.9144736842105263,
+      "natural_flagged": 0.05263157894736842,
+      "proxy_faithful_flagged": 0.016666666666666666,
+      "balanced_accuracy": 0.9489035087719297
+     },
+     {
+      "overlap": 0.4,
+      "offtopic_flagged": 0.9375,
+      "natural_flagged": 0.05921052631578947,
+      "proxy_faithful_flagged": 0.025,
+      "balanced_accuracy": 0.95625
+     },
+     {
+      "overlap": 0.45,
+      "offtopic_flagged": 0.9539473684210527,
+      "natural_flagged": 0.07894736842105263,
+      "proxy_faithful_flagged": 0.03333333333333333,
+      "balanced_accuracy": 0.9603070175438597
+     },
+     {
+      "overlap": 0.5,
+      "offtopic_flagged": 0.9736842105263158,
+      "natural_flagged": 0.09210526315789473,
+      "proxy_faithful_flagged": 0.0375,
+      "balanced_accuracy": 0.9680921052631579
+     },
+     {
+      "overlap": 0.55,
+      "offtopic_flagged": 0.9802631578947368,
+      "natural_flagged": 0.125,
+      "proxy_faithful_flagged": 0.05,
+      "balanced_accuracy": 0.9651315789473685
+     },
+     {
+      "overlap": 0.6,
+      "offtopic_flagged": 0.9835526315789473,
+      "natural_flagged": 0.13157894736842105,
+      "proxy_faithful_flagged": 0.05416666666666667,
+      "balanced_accuracy": 0.9646929824561403
+     },
+     {
+      "overlap": 0.65,
+      "offtopic_flagged": 0.993421052631579,
+      "natural_flagged": 0.15789473684210525,
+      "proxy_faithful_flagged": 0.058333333333333334,
+      "balanced_accuracy": 0.9675438596491228
+     },
+     {
+      "overlap": 0.7,
+      "offtopic_flagged": 0.993421052631579,
+      "natural_flagged": 0.1875,
+      "proxy_faithful_flagged": 0.07916666666666666,
+      "balanced_accuracy": 0.9571271929824562
+     },
+     {
+      "overlap": 0.75,
+      "offtopic_flagged": 0.993421052631579,
+      "natural_flagged": 0.23026315789473684,
+      "proxy_faithful_flagged": 0.11666666666666667,
+      "balanced_accuracy": 0.9383771929824561
+     },
+     {
+      "overlap": 0.8,
+      "offtopic_flagged": 0.993421052631579,
+      "natural_flagged": 0.2730263157894737,
+      "proxy_faithful_flagged": 0.17083333333333334,
+      "balanced_accuracy": 0.9112938596491228
+     },
+     {
+      "overlap": 0.85,
+      "offtopic_flagged": 0.993421052631579,
+      "natural_flagged": 0.3026315789473684,
+      "proxy_faithful_flagged": 0.20416666666666666,
+      "balanced_accuracy": 0.8946271929824562
+     },
+     {
+      "overlap": 0.9,
+      "offtopic_flagged": 0.9967105263157895,
+      "natural_flagged": 0.3519736842105263,
+      "proxy_faithful_flagged": 0.2625,
+      "balanced_accuracy": 0.8671052631578948
+     },
+     {
+      "overlap": 0.95,
+      "offtopic_flagged": 0.9967105263157895,
+      "natural_flagged": 0.3848684210526316,
+      "proxy_faithful_flagged": 0.3,
+      "balanced_accuracy": 0.8483552631578948
+     }
+    ],
+    "chosen_overlap": 0.5,
+    "flagged_by_answer_in_evidence": {
+     "true": {
+      "answers": 240,
+      "flagged": {
+       "0.05": 0.0,
+       "0.1": 0.008333333333333333,
+       "0.15": 0.0125,
+       "0.2": 0.0125,
+       "0.25": 0.0125,
+       "0.3": 0.016666666666666666,
+       "0.35": 0.016666666666666666,
+       "0.4": 0.025,
+       "0.45": 0.03333333333333333,
+       "0.5": 0.0375,
+       "0.55": 0.05,
+       "0.6": 0.05416666666666667,
+       "0.65": 0.058333333333333334,
+       "0.7": 0.07916666666666666,
+       "0.75": 0.11666666666666667,
+       "0.8": 0.17083333333333334,
+       "0.85": 0.20416666666666666,
+       "0.9": 0.2625,
+       "0.95": 0.3
+      }
+     },
+     "false": {
+      "answers": 12,
+      "flagged": {
+       "0.05": 0.0,
+       "0.1": 0.0,
+       "0.15": 0.08333333333333333,
+       "0.2": 0.25,
+       "0.25": 0.25,
+       "0.3": 0.25,
+       "0.35": 0.25,
+       "0.4": 0.25,
+       "0.45": 0.25,
+       "0.5": 0.3333333333333333,
+       "0.55": 0.4166666666666667,
+       "0.6": 0.4166666666666667,
+       "0.65": 0.5,
+       "0.7": 0.75,
+       "0.75": 0.75,
+       "0.8": 0.75,
+       "0.85": 0.75,
+       "0.9": 0.75,
+       "0.95": 0.8333333333333334
+      }
+     },
+     "unknown": {
+      "answers": 52,
+      "flagged": {
+       "0.05": 0.0,
+       "0.1": 0.038461538461538464,
+       "0.15": 0.057692307692307696,
+       "0.2": 0.057692307692307696,
+       "0.25": 0.11538461538461539,
+       "0.3": 0.1346153846153846,
+       "0.35": 0.17307692307692307,
+       "0.4": 0.17307692307692307,
+       "0.45": 0.25,
+       "0.5": 0.28846153846153844,
+       "0.55": 0.40384615384615385,
+       "0.6": 0.4230769230769231,
+       "0.65": 0.5384615384615384,
+       "0.7": 0.5576923076923077,
+       "0.75": 0.6346153846153846,
+       "0.8": 0.6346153846153846,
+       "0.85": 0.6538461538461539,
+       "0.9": 0.6730769230769231,
+       "0.95": 0.6730769230769231
+      }
+     }
+    }
+   }
+  },
+  "mr": {
+   "idf_train_passages": 150,
+   "generators": {
+    "qwen3-4b": {
+     "run": "20261216-221008-t56-qwen3-4b-mr-val-df10d64f",
+     "answers": 150,
+     "refusals": 36,
+     "scored_answers": 114,
+     "claims": 209,
+     "claim_overlap_median": 0.9149013696253967,
+     "answer_in_evidence": {
+      "true": 79,
+      "false": 9,
+      "unknown": 26
+     },
+     "offtopic": {
+      "records": 150,
+      "groups": 147,
+      "unpaired_records": 0
+     },
+     "table": [
+      {
+       "overlap": 0.05,
+       "offtopic_flagged": 0.47368421052631576,
+       "natural_flagged": 0.008771929824561403,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.7368421052631579
+      },
+      {
+       "overlap": 0.1,
+       "offtopic_flagged": 0.6140350877192983,
+       "natural_flagged": 0.02631578947368421,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.8070175438596492
+      },
+      {
+       "overlap": 0.15,
+       "offtopic_flagged": 0.7456140350877193,
+       "natural_flagged": 0.043859649122807015,
+       "proxy_faithful_flagged": 0.012658227848101266,
+       "balanced_accuracy": 0.866477903619809
+      },
+      {
+       "overlap": 0.2,
+       "offtopic_flagged": 0.8333333333333334,
+       "natural_flagged": 0.06140350877192982,
+       "proxy_faithful_flagged": 0.012658227848101266,
+       "balanced_accuracy": 0.9103375527426161
+      },
+      {
+       "overlap": 0.25,
+       "offtopic_flagged": 0.8947368421052632,
+       "natural_flagged": 0.07017543859649122,
+       "proxy_faithful_flagged": 0.012658227848101266,
+       "balanced_accuracy": 0.941039307128581
+      },
+      {
+       "overlap": 0.3,
+       "offtopic_flagged": 0.9035087719298246,
+       "natural_flagged": 0.08771929824561403,
+       "proxy_faithful_flagged": 0.012658227848101266,
+       "balanced_accuracy": 0.9454252720408617
+      },
+      {
+       "overlap": 0.35,
+       "offtopic_flagged": 0.9385964912280702,
+       "natural_flagged": 0.08771929824561403,
+       "proxy_faithful_flagged": 0.012658227848101266,
+       "balanced_accuracy": 0.9629691316899844
+      },
+      {
+       "overlap": 0.4,
+       "offtopic_flagged": 0.9824561403508771,
+       "natural_flagged": 0.10526315789473684,
+       "proxy_faithful_flagged": 0.0379746835443038,
+       "balanced_accuracy": 0.9722407284032867
+      },
+      {
+       "overlap": 0.45,
+       "offtopic_flagged": 0.9824561403508771,
+       "natural_flagged": 0.10526315789473684,
+       "proxy_faithful_flagged": 0.0379746835443038,
+       "balanced_accuracy": 0.9722407284032867
+      },
+      {
+       "overlap": 0.5,
+       "offtopic_flagged": 0.9824561403508771,
+       "natural_flagged": 0.13157894736842105,
+       "proxy_faithful_flagged": 0.05063291139240506,
+       "balanced_accuracy": 0.965911614479236
+      },
+      {
+       "overlap": 0.55,
+       "offtopic_flagged": 0.9824561403508771,
+       "natural_flagged": 0.16666666666666666,
+       "proxy_faithful_flagged": 0.10126582278481013,
+       "balanced_accuracy": 0.9405951587830335
+      },
+      {
+       "overlap": 0.6,
+       "offtopic_flagged": 0.9912280701754386,
+       "natural_flagged": 0.17543859649122806,
+       "proxy_faithful_flagged": 0.10126582278481013,
+       "balanced_accuracy": 0.9449811236953143
+      },
+      {
+       "overlap": 0.65,
+       "offtopic_flagged": 1.0,
+       "natural_flagged": 0.21929824561403508,
+       "proxy_faithful_flagged": 0.12658227848101267,
+       "balanced_accuracy": 0.9367088607594937
+      },
+      {
+       "overlap": 0.7,
+       "offtopic_flagged": 1.0,
+       "natural_flagged": 0.2982456140350877,
+       "proxy_faithful_flagged": 0.16455696202531644,
+       "balanced_accuracy": 0.9177215189873418
+      },
+      {
+       "overlap": 0.75,
+       "offtopic_flagged": 1.0,
+       "natural_flagged": 0.34210526315789475,
+       "proxy_faithful_flagged": 0.20253164556962025,
+       "balanced_accuracy": 0.8987341772151899
+      },
+      {
+       "overlap": 0.8,
+       "offtopic_flagged": 1.0,
+       "natural_flagged": 0.39473684210526316,
+       "proxy_faithful_flagged": 0.24050632911392406,
+       "balanced_accuracy": 0.879746835443038
+      },
+      {
+       "overlap": 0.85,
+       "offtopic_flagged": 1.0,
+       "natural_flagged": 0.5,
+       "proxy_faithful_flagged": 0.379746835443038,
+       "balanced_accuracy": 0.810126582278481
+      },
+      {
+       "overlap": 0.9,
+       "offtopic_flagged": 1.0,
+       "natural_flagged": 0.5789473684210527,
+       "proxy_faithful_flagged": 0.45569620253164556,
+       "balanced_accuracy": 0.7721518987341772
+      },
+      {
+       "overlap": 0.95,
+       "offtopic_flagged": 1.0,
+       "natural_flagged": 0.6666666666666666,
+       "proxy_faithful_flagged": 0.5569620253164557,
+       "balanced_accuracy": 0.7215189873417722
+      }
+     ]
+    },
+    "qwen25-7b": {
+     "run": "20261217-011013-t56-qwen25-7b-mr-val-fc246dbd",
+     "answers": 150,
+     "refusals": 43,
+     "scored_answers": 107,
+     "claims": 146,
+     "claim_overlap_median": 0.8495360315012686,
+     "answer_in_evidence": {
+      "true": 75,
+      "false": 7,
+      "unknown": 25
+     },
+     "offtopic": {
+      "records": 150,
+      "groups": 147,
+      "unpaired_records": 0
+     },
+     "table": [
+      {
+       "overlap": 0.05,
+       "offtopic_flagged": 0.4672897196261682,
+       "natural_flagged": 0.009345794392523364,
+       "proxy_faithful_flagged": 0.013333333333333334,
+       "balanced_accuracy": 0.7269781931464174
+      },
+      {
+       "overlap": 0.1,
+       "offtopic_flagged": 0.616822429906542,
+       "natural_flagged": 0.009345794392523364,
+       "proxy_faithful_flagged": 0.013333333333333334,
+       "balanced_accuracy": 0.8017445482866044
+      },
+      {
+       "overlap": 0.15,
+       "offtopic_flagged": 0.719626168224299,
+       "natural_flagged": 0.018691588785046728,
+       "proxy_faithful_flagged": 0.013333333333333334,
+       "balanced_accuracy": 0.8531464174454828
+      },
+      {
+       "overlap": 0.2,
+       "offtopic_flagged": 0.7570093457943925,
+       "natural_flagged": 0.028037383177570093,
+       "proxy_faithful_flagged": 0.02666666666666667,
+       "balanced_accuracy": 0.8651713395638629
+      },
+      {
+       "overlap": 0.25,
+       "offtopic_flagged": 0.8411214953271028,
+       "natural_flagged": 0.028037383177570093,
+       "proxy_faithful_flagged": 0.02666666666666667,
+       "balanced_accuracy": 0.9072274143302181
+      },
+      {
+       "overlap": 0.3,
+       "offtopic_flagged": 0.8785046728971962,
+       "natural_flagged": 0.037383177570093455,
+       "proxy_faithful_flagged": 0.02666666666666667,
+       "balanced_accuracy": 0.9259190031152649
+      },
+      {
+       "overlap": 0.35,
+       "offtopic_flagged": 0.9345794392523364,
+       "natural_flagged": 0.04672897196261682,
+       "proxy_faithful_flagged": 0.02666666666666667,
+       "balanced_accuracy": 0.9539563862928349
+      },
+      {
+       "overlap": 0.4,
+       "offtopic_flagged": 0.9719626168224299,
+       "natural_flagged": 0.056074766355140186,
+       "proxy_faithful_flagged": 0.02666666666666667,
+       "balanced_accuracy": 0.9726479750778816
+      },
+      {
+       "overlap": 0.45,
+       "offtopic_flagged": 0.9719626168224299,
+       "natural_flagged": 0.06542056074766354,
+       "proxy_faithful_flagged": 0.02666666666666667,
+       "balanced_accuracy": 0.9726479750778816
+      },
+      {
+       "overlap": 0.5,
+       "offtopic_flagged": 0.9813084112149533,
+       "natural_flagged": 0.08411214953271028,
+       "proxy_faithful_flagged": 0.04,
+       "balanced_accuracy": 0.9706542056074766
+      },
+      {
+       "overlap": 0.55,
+       "offtopic_flagged": 0.9813084112149533,
+       "natural_flagged": 0.1308411214953271,
+       "proxy_faithful_flagged": 0.05333333333333334,
+       "balanced_accuracy": 0.9639875389408099
+      },
+      {
+       "overlap": 0.6,
+       "offtopic_flagged": 0.9813084112149533,
+       "natural_flagged": 0.17757009345794392,
+       "proxy_faithful_flagged": 0.09333333333333334,
+       "balanced_accuracy": 0.9439875389408099
+      },
+      {
+       "overlap": 0.65,
+       "offtopic_flagged": 0.9813084112149533,
+       "natural_flagged": 0.2523364485981308,
+       "proxy_faithful_flagged": 0.18666666666666668,
+       "balanced_accuracy": 0.8973208722741433
+      },
+      {
+       "overlap": 0.7,
+       "offtopic_flagged": 0.9813084112149533,
+       "natural_flagged": 0.308411214953271,
+       "proxy_faithful_flagged": 0.26666666666666666,
+       "balanced_accuracy": 0.8573208722741433
+      },
+      {
+       "overlap": 0.75,
+       "offtopic_flagged": 0.9906542056074766,
+       "natural_flagged": 0.38317757009345793,
+       "proxy_faithful_flagged": 0.3333333333333333,
+       "balanced_accuracy": 0.8286604361370717
+      },
+      {
+       "overlap": 0.8,
+       "offtopic_flagged": 0.9906542056074766,
+       "natural_flagged": 0.4485981308411215,
+       "proxy_faithful_flagged": 0.38666666666666666,
+       "balanced_accuracy": 0.8019937694704049
+      },
+      {
+       "overlap": 0.85,
+       "offtopic_flagged": 0.9906542056074766,
+       "natural_flagged": 0.5233644859813084,
+       "proxy_faithful_flagged": 0.49333333333333335,
+       "balanced_accuracy": 0.7486604361370717
+      },
+      {
+       "overlap": 0.9,
+       "offtopic_flagged": 0.9906542056074766,
+       "natural_flagged": 0.5700934579439252,
+       "proxy_faithful_flagged": 0.5466666666666666,
+       "balanced_accuracy": 0.7219937694704051
+      },
+      {
+       "overlap": 0.95,
+       "offtopic_flagged": 0.9906542056074766,
+       "natural_flagged": 0.6261682242990654,
+       "proxy_faithful_flagged": 0.5866666666666667,
+       "balanced_accuracy": 0.701993769470405
+      }
+     ]
+    },
+    "llama31-8b": {
+     "run": "20261217-035113-t56-llama31-8b-mr-val-7c60e3ca",
+     "answers": 150,
+     "refusals": 13,
+     "scored_answers": 137,
+     "claims": 173,
+     "claim_overlap_median": 1.0,
+     "answer_in_evidence": {
+      "true": 83,
+      "false": 13,
+      "unknown": 41
+     },
+     "offtopic": {
+      "records": 150,
+      "groups": 147,
+      "unpaired_records": 0
+     },
+     "table": [
+      {
+       "overlap": 0.05,
+       "offtopic_flagged": 0.5620437956204379,
+       "natural_flagged": 0.014598540145985401,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.781021897810219
+      },
+      {
+       "overlap": 0.1,
+       "offtopic_flagged": 0.6642335766423357,
+       "natural_flagged": 0.021897810218978103,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.8321167883211679
+      },
+      {
+       "overlap": 0.15,
+       "offtopic_flagged": 0.7518248175182481,
+       "natural_flagged": 0.021897810218978103,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.8759124087591241
+      },
+      {
+       "overlap": 0.2,
+       "offtopic_flagged": 0.7883211678832117,
+       "natural_flagged": 0.029197080291970802,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.8941605839416058
+      },
+      {
+       "overlap": 0.25,
+       "offtopic_flagged": 0.8394160583941606,
+       "natural_flagged": 0.029197080291970802,
+       "proxy_faithful_flagged": 0.0,
+       "balanced_accuracy": 0.9197080291970803
+      },
+      {
+       "overlap": 0.3,
+       "offtopic_flagged": 0.8686131386861314,
+       "natural_flagged": 0.043795620437956206,
+       "proxy_faithful_flagged": 0.012048192771084338,
+       "balanced_accuracy": 0.9282824729575235
+      },
+      {
+       "overlap": 0.35,
+       "offtopic_flagged": 0.8905109489051095,
+       "natural_flagged": 0.051094890510948905,
+       "proxy_faithful_flagged": 0.012048192771084338,
+       "balanced_accuracy": 0.9392313780670125
+      },
+      {
+       "overlap": 0.4,
+       "offtopic_flagged": 0.9197080291970803,
+       "natural_flagged": 0.058394160583941604,
+       "proxy_faithful_flagged": 0.024096385542168676,
+       "balanced_accuracy": 0.9478058218274559
+      },
+      {
+       "overlap": 0.45,
+       "offtopic_flagged": 0.9343065693430657,
+       "natural_flagged": 0.072992700729927,
+       "proxy_faithful_flagged": 0.03614457831325301,
+       "balanced_accuracy": 0.9490809955149063
+      },
+      {
+       "overlap": 0.5,
+       "offtopic_flagged": 0.948905109489051,
+       "natural_flagged": 0.0948905109489051,
+       "proxy_faithful_flagged": 0.03614457831325301,
+       "balanced_accuracy": 0.956380265587899
+      },
+      {
+       "overlap": 0.55,
+       "offtopic_flagged": 0.948905109489051,
+       "natural_flagged": 0.12408759124087591,
+       "proxy_faithful_flagged": 0.03614457831325301,
+       "balanced_accuracy": 0.956380265587899
+      },
+      {
+       "overlap": 0.6,
+       "offtopic_flagged": 0.9562043795620438,
+       "natural_flagged": 0.145985401459854,
+       "proxy_faithful_flagged": 0.03614457831325301,
+       "balanced_accuracy": 0.9600299006243954
+      },
+      {
+       "overlap": 0.65,
+       "offtopic_flagged": 0.9562043795620438,
+       "natural_flagged": 0.1678832116788321,
+       "proxy_faithful_flagged": 0.060240963855421686,
+       "balanced_accuracy": 0.947981707853311
+      },
+      {
+       "overlap": 0.7,
+       "offtopic_flagged": 0.9635036496350365,
+       "natural_flagged": 0.19708029197080293,
+       "proxy_faithful_flagged": 0.07228915662650602,
+       "balanced_accuracy": 0.9456072465042653
+      },
+      {
+       "overlap": 0.75,
+       "offtopic_flagged": 0.9635036496350365,
+       "natural_flagged": 0.24817518248175183,
+       "proxy_faithful_flagged": 0.10843373493975904,
+       "balanced_accuracy": 0.9275349573476388
+      },
+      {
+       "overlap": 0.8,
+       "offtopic_flagged": 0.9635036496350365,
+       "natural_flagged": 0.291970802919708,
+       "proxy_faithful_flagged": 0.14457831325301204,
+       "balanced_accuracy": 0.9094626681910123
+      },
+      {
+       "overlap": 0.85,
+       "offtopic_flagged": 0.9635036496350365,
+       "natural_flagged": 0.3284671532846715,
+       "proxy_faithful_flagged": 0.18072289156626506,
+       "balanced_accuracy": 0.8913903790343858
+      },
+      {
+       "overlap": 0.9,
+       "offtopic_flagged": 0.9635036496350365,
+       "natural_flagged": 0.35036496350364965,
+       "proxy_faithful_flagged": 0.1927710843373494,
+       "balanced_accuracy": 0.8853662826488435
+      },
+      {
+       "overlap": 0.95,
+       "offtopic_flagged": 0.9635036496350365,
+       "natural_flagged": 0.38686131386861317,
+       "proxy_faithful_flagged": 0.21686746987951808,
+       "balanced_accuracy": 0.8733180898777593
+      }
+     ]
+    }
+   },
+   "pooled": {
+    "scored_answers": 358,
+    "proxy_faithful_answers": 237,
+    "offtopic_answers": 358,
+    "table": [
+     {
+      "overlap": 0.05,
+      "offtopic_flagged": 0.505586592178771,
+      "natural_flagged": 0.0111731843575419,
+      "proxy_faithful_flagged": 0.004219409282700422,
+      "balanced_accuracy": 0.7506835914480353
+     },
+     {
+      "overlap": 0.1,
+      "offtopic_flagged": 0.6340782122905028,
+      "natural_flagged": 0.019553072625698324,
+      "proxy_faithful_flagged": 0.004219409282700422,
+      "balanced_accuracy": 0.8149294015039013
+     },
+     {
+      "overlap": 0.15,
+      "offtopic_flagged": 0.7402234636871509,
+      "natural_flagged": 0.027932960893854747,
+      "proxy_faithful_flagged": 0.008438818565400843,
+      "balanced_accuracy": 0.865892322560875
+     },
+     {
+      "overlap": 0.2,
+      "offtopic_flagged": 0.7932960893854749,
+      "natural_flagged": 0.03910614525139665,
+      "proxy_faithful_flagged": 0.012658227848101266,
+      "balanced_accuracy": 0.8903189307686868
+     },
+     {
+      "overlap": 0.25,
+      "offtopic_flagged": 0.8575418994413407,
+      "natural_flagged": 0.04189944134078212,
+      "proxy_faithful_flagged": 0.012658227848101266,
+      "balanced_accuracy": 0.9224418357966198
+     },
+     {
+      "overlap": 0.3,
+      "offtopic_flagged": 0.88268156424581,
+      "natural_flagged": 0.055865921787709494,
+      "proxy_faithful_flagged": 0.016877637130801686,
+      "balanced_accuracy": 0.9329019635575042
+     },
+     {
+      "overlap": 0.35,
+      "offtopic_flagged": 0.9189944134078212,
+      "natural_flagged": 0.061452513966480445,
+      "proxy_faithful_flagged": 0.016877637130801686,
+      "balanced_accuracy": 0.9510583881385097
+     },
+     {
+      "overlap": 0.4,
+      "offtopic_flagged": 0.9553072625698324,
+      "natural_flagged": 0.07262569832402235,
+      "proxy_faithful_flagged": 0.029535864978902954,
+      "balanced_accuracy": 0.9628856987954648
+     },
+     {
+      "overlap": 0.45,
+      "offtopic_flagged": 0.9608938547486033,
+      "natural_flagged": 0.08100558659217877,
+      "proxy_faithful_flagged": 0.03375527426160337,
+      "balanced_accuracy": 0.9635692902435
+     },
+     {
+      "overlap": 0.5,
+      "offtopic_flagged": 0.9692737430167597,
+      "natural_flagged": 0.10335195530726257,
+      "proxy_faithful_flagged": 0.04219409282700422,
+      "balanced_accuracy": 0.9635398250948777
+     },
+     {
+      "overlap": 0.55,
+      "offtopic_flagged": 0.9692737430167597,
+      "natural_flagged": 0.13966480446927373,
+      "proxy_faithful_flagged": 0.06329113924050633,
+      "balanced_accuracy": 0.9529913018881266
+     },
+     {
+      "overlap": 0.6,
+      "offtopic_flagged": 0.9748603351955307,
+      "natural_flagged": 0.164804469273743,
+      "proxy_faithful_flagged": 0.0759493670886076,
+      "balanced_accuracy": 0.9494554840534616
+     },
+     {
+      "overlap": 0.65,
+      "offtopic_flagged": 0.9776536312849162,
+      "natural_flagged": 0.20949720670391062,
+      "proxy_faithful_flagged": 0.12236286919831224,
+      "balanced_accuracy": 0.927645381043302
+     },
+     {
+      "overlap": 0.7,
+      "offtopic_flagged": 0.9804469273743017,
+      "natural_flagged": 0.26256983240223464,
+      "proxy_faithful_flagged": 0.16455696202531644,
+      "balanced_accuracy": 0.9079449826744926
+     },
+     {
+      "overlap": 0.75,
+      "offtopic_flagged": 0.9832402234636871,
+      "natural_flagged": 0.31843575418994413,
+      "proxy_faithful_flagged": 0.2109704641350211,
+      "balanced_accuracy": 0.886134879664333
+     },
+     {
+      "overlap": 0.8,
+      "offtopic_flagged": 0.9832402234636871,
+      "natural_flagged": 0.3715083798882682,
+      "proxy_faithful_flagged": 0.25316455696202533,
+      "balanced_accuracy": 0.8650378332508308
+     },
+     {
+      "overlap": 0.85,
+      "offtopic_flagged": 0.9832402234636871,
+      "natural_flagged": 0.441340782122905,
+      "proxy_faithful_flagged": 0.3459915611814346,
+      "balanced_accuracy": 0.8186243311411263
+     },
+     {
+      "overlap": 0.9,
+      "offtopic_flagged": 0.9832402234636871,
+      "natural_flagged": 0.4888268156424581,
+      "proxy_faithful_flagged": 0.3924050632911392,
+      "balanced_accuracy": 0.795417580086274
+     },
+     {
+      "overlap": 0.95,
+      "offtopic_flagged": 0.9832402234636871,
+      "natural_flagged": 0.547486033519553,
+      "proxy_faithful_flagged": 0.4472573839662447,
+      "balanced_accuracy": 0.7679914197487212
+     }
+    ],
+    "chosen_overlap": 0.45,
+    "flagged_by_answer_in_evidence": {
+     "true": {
+      "answers": 237,
+      "flagged": {
+       "0.05": 0.004219409282700422,
+       "0.1": 0.004219409282700422,
+       "0.15": 0.008438818565400843,
+       "0.2": 0.012658227848101266,
+       "0.25": 0.012658227848101266,
+       "0.3": 0.016877637130801686,
+       "0.35": 0.016877637130801686,
+       "0.4": 0.029535864978902954,
+       "0.45": 0.03375527426160337,
+       "0.5": 0.04219409282700422,
+       "0.55": 0.06329113924050633,
+       "0.6": 0.0759493670886076,
+       "0.65": 0.12236286919831224,
+       "0.7": 0.16455696202531644,
+       "0.75": 0.2109704641350211,
+       "0.8": 0.25316455696202533,
+       "0.85": 0.3459915611814346,
+       "0.9": 0.3924050632911392,
+       "0.95": 0.4472573839662447
+      }
+     },
+     "false": {
+      "answers": 29,
+      "flagged": {
+       "0.05": 0.0,
+       "0.1": 0.0,
+       "0.15": 0.0,
+       "0.2": 0.06896551724137931,
+       "0.25": 0.06896551724137931,
+       "0.3": 0.10344827586206896,
+       "0.35": 0.13793103448275862,
+       "0.4": 0.13793103448275862,
+       "0.45": 0.13793103448275862,
+       "0.5": 0.1724137931034483,
+       "0.55": 0.3103448275862069,
+       "0.6": 0.3103448275862069,
+       "0.65": 0.3793103448275862,
+       "0.7": 0.4827586206896552,
+       "0.75": 0.5172413793103449,
+       "0.8": 0.5862068965517241,
+       "0.85": 0.6206896551724138,
+       "0.9": 0.6896551724137931,
+       "0.95": 0.8275862068965517
+      }
+     },
+     "unknown": {
+      "answers": 92,
+      "flagged": {
+       "0.05": 0.03260869565217391,
+       "0.1": 0.06521739130434782,
+       "0.15": 0.08695652173913043,
+       "0.2": 0.09782608695652174,
+       "0.25": 0.10869565217391304,
+       "0.3": 0.14130434782608695,
+       "0.35": 0.15217391304347827,
+       "0.4": 0.16304347826086957,
+       "0.45": 0.18478260869565216,
+       "0.5": 0.2391304347826087,
+       "0.55": 0.2826086956521739,
+       "0.6": 0.34782608695652173,
+       "0.65": 0.3804347826086957,
+       "0.7": 0.44565217391304346,
+       "0.75": 0.532608695652174,
+       "0.8": 0.6086956521739131,
+       "0.85": 0.6304347826086957,
+       "0.9": 0.6739130434782609,
+       "0.95": 0.717391304347826
+      }
+     }
+    }
+   }
+  }
+ },
+ "pooled": {
+  "scored_answers": 986,
+  "proxy_faithful_answers": 735,
+  "offtopic_answers": 986,
+  "table": [
+   {
+    "overlap": 0.05,
+    "offtopic_flagged": 0.38336713995943206,
+    "natural_flagged": 0.004056795131845842,
+    "proxy_faithful_flagged": 0.0013605442176870747,
+    "balanced_accuracy": 0.6910032978708724
+   },
+   {
+    "overlap": 0.1,
+    "offtopic_flagged": 0.5152129817444219,
+    "natural_flagged": 0.012170385395537525,
+    "proxy_faithful_flagged": 0.004081632653061225,
+    "balanced_accuracy": 0.7555656745456802
+   },
+   {
+    "overlap": 0.15,
+    "offtopic_flagged": 0.6551724137931034,
+    "natural_flagged": 0.018255578093306288,
+    "proxy_faithful_flagged": 0.006802721088435374,
+    "balanced_accuracy": 0.824184846352334
+   },
+   {
+    "overlap": 0.2,
+    "offtopic_flagged": 0.7352941176470589,
+    "natural_flagged": 0.02636916835699797,
+    "proxy_faithful_flagged": 0.00816326530612245,
+    "balanced_accuracy": 0.8635654261704682
+   },
+   {
+    "overlap": 0.25,
+    "offtopic_flagged": 0.8164300202839757,
+    "natural_flagged": 0.032454361054766734,
+    "proxy_faithful_flagged": 0.00816326530612245,
+    "balanced_accuracy": 0.9041333774889266
+   },
+   {
+    "overlap": 0.3,
+    "offtopic_flagged": 0.8569979716024341,
+    "natural_flagged": 0.03955375253549696,
+    "proxy_faithful_flagged": 0.010884353741496598,
+    "balanced_accuracy": 0.9230568089304687
+   },
+   {
+    "overlap": 0.35,
+    "offtopic_flagged": 0.9016227180527383,
+    "natural_flagged": 0.04766734279918864,
+    "proxy_faithful_flagged": 0.012244897959183673,
+    "balanced_accuracy": 0.9446889100467772
+   },
+   {
+    "overlap": 0.4,
+    "offtopic_flagged": 0.934077079107505,
+    "natural_flagged": 0.0537525354969574,
+    "proxy_faithful_flagged": 0.01904761904761905,
+    "balanced_accuracy": 0.9575147300299429
+   },
+   {
+    "overlap": 0.45,
+    "offtopic_flagged": 0.949290060851927,
+    "natural_flagged": 0.06592292089249494,
+    "proxy_faithful_flagged": 0.024489795918367346,
+    "balanced_accuracy": 0.9624001324667799
+   },
+   {
+    "overlap": 0.5,
+    "offtopic_flagged": 0.9614604462474645,
+    "natural_flagged": 0.08113590263691683,
+    "proxy_faithful_flagged": 0.02857142857142857,
+    "balanced_accuracy": 0.966444508838018
+   },
+   {
+    "overlap": 0.55,
+    "offtopic_flagged": 0.9695740365111561,
+    "natural_flagged": 0.10649087221095335,
+    "proxy_faithful_flagged": 0.04081632653061224,
+    "balanced_accuracy": 0.9643788549902719
+   },
+   {
+    "overlap": 0.6,
+    "offtopic_flagged": 0.9756592292089249,
+    "natural_flagged": 0.12170385395537525,
+    "proxy_faithful_flagged": 0.04897959183673469,
+    "balanced_accuracy": 0.9633398186860951
+   },
+   {
+    "overlap": 0.65,
+    "offtopic_flagged": 0.9837728194726166,
+    "natural_flagged": 0.15618661257606492,
+    "proxy_faithful_flagged": 0.0707482993197279,
+    "balanced_accuracy": 0.9565122600764444
+   },
+   {
+    "overlap": 0.7,
+    "offtopic_flagged": 0.9858012170385395,
+    "natural_flagged": 0.19574036511156187,
+    "proxy_faithful_flagged": 0.10204081632653061,
+    "balanced_accuracy": 0.9418802003560045
+   },
+   {
+    "overlap": 0.75,
+    "offtopic_flagged": 0.986815415821501,
+    "natural_flagged": 0.24746450304259635,
+    "proxy_faithful_flagged": 0.145578231292517,
+    "balanced_accuracy": 0.920618592264492
+   },
+   {
+    "overlap": 0.8,
+    "offtopic_flagged": 0.986815415821501,
+    "natural_flagged": 0.29107505070993916,
+    "proxy_faithful_flagged": 0.18775510204081633,
+    "balanced_accuracy": 0.8995301568903423
+   },
+   {
+    "overlap": 0.85,
+    "offtopic_flagged": 0.986815415821501,
+    "natural_flagged": 0.3539553752535497,
+    "proxy_faithful_flagged": 0.2612244897959184,
+    "balanced_accuracy": 0.8627954630127913
+   },
+   {
+    "overlap": 0.9,
+    "offtopic_flagged": 0.9878296146044625,
+    "natural_flagged": 0.40872210953346855,
+    "proxy_faithful_flagged": 0.3197278911564626,
+    "balanced_accuracy": 0.8340508617239999
+   },
+   {
+    "overlap": 0.95,
+    "offtopic_flagged": 0.9878296146044625,
+    "natural_flagged": 0.44929006085192696,
+    "proxy_faithful_flagged": 0.3551020408163265,
+    "balanced_accuracy": 0.816363786894068
+   }
+  ],
+  "chosen_overlap": 0.5,
+  "flagged_by_answer_in_evidence": {
+   "true": {
+    "answers": 735,
+    "flagged": {
+     "0.05": 0.0013605442176870747,
+     "0.1": 0.004081632653061225,
+     "0.15": 0.006802721088435374,
+     "0.2": 0.00816326530612245,
+     "0.25": 0.00816326530612245,
+     "0.3": 0.010884353741496598,
+     "0.35": 0.012244897959183673,
+     "0.4": 0.01904761904761905,
+     "0.45": 0.024489795918367346,
+     "0.5": 0.02857142857142857,
+     "0.55": 0.04081632653061224,
+     "0.6": 0.04897959183673469,
+     "0.65": 0.0707482993197279,
+     "0.7": 0.10204081632653061,
+     "0.75": 0.145578231292517,
+     "0.8": 0.18775510204081633,
+     "0.85": 0.2612244897959184,
+     "0.9": 0.3197278911564626,
+     "0.95": 0.3551020408163265
+    }
+   },
+   "false": {
+    "answers": 43,
+    "flagged": {
+     "0.05": 0.0,
+     "0.1": 0.023255813953488372,
+     "0.15": 0.046511627906976744,
+     "0.2": 0.16279069767441862,
+     "0.25": 0.16279069767441862,
+     "0.3": 0.18604651162790697,
+     "0.35": 0.20930232558139536,
+     "0.4": 0.20930232558139536,
+     "0.45": 0.20930232558139536,
+     "0.5": 0.2558139534883721,
+     "0.55": 0.37209302325581395,
+     "0.6": 0.37209302325581395,
+     "0.65": 0.4418604651162791,
+     "0.7": 0.5813953488372093,
+     "0.75": 0.6046511627906976,
+     "0.8": 0.6511627906976745,
+     "0.85": 0.6744186046511628,
+     "0.9": 0.7209302325581395,
+     "0.95": 0.8372093023255814
+    }
+   },
+   "unknown": {
+    "answers": 208,
+    "flagged": {
+     "0.05": 0.014423076923076924,
+     "0.1": 0.038461538461538464,
+     "0.15": 0.052884615384615384,
+     "0.2": 0.0625,
+     "0.25": 0.09134615384615384,
+     "0.3": 0.11057692307692307,
+     "0.35": 0.13942307692307693,
+     "0.4": 0.14423076923076922,
+     "0.45": 0.18269230769230768,
+     "0.5": 0.23076923076923078,
+     "0.55": 0.28365384615384615,
+     "0.6": 0.3269230769230769,
+     "0.65": 0.39903846153846156,
+     "0.7": 0.44711538461538464,
+     "0.75": 0.5336538461538461,
+     "0.8": 0.5817307692307693,
+     "0.85": 0.6153846153846154,
+     "0.9": 0.6586538461538461,
+     "0.95": 0.7019230769230769
+    }
+   }
+  }
+ }
+}
