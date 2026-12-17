@@ -14,6 +14,8 @@ Dated log of what was done, what broke, and what's next. Newest first.
 - **Annotation tool checked in a browser (issue #97, #116).** Every case of the check passes in Chrome 158: Hindi selection, emoji, `\r\n`, partial-word widening, resume, restored spans. The one bug found, an empty mouse selection, is fixed: the answer box is interactive and read-only in the page, with typed edits also undone on the server. D-050 records the check.
 - **Issue #94 (T66 Marathi annotation examples).** Reviewed the Marathi passage, question and M1–M6 in `docs/annotation_guidelines.md` for naturalness, spelling, labels and span boundaries against §3–§7. Added "लहान" to M3 to preserve the eligibility restriction in the passage. All existing labels and spans were retained. Removed the Marathi native-check pending marker and recorded the review in §10.
 - **Config model resources checks (#107, #111).** The test introduced in #107 recursively checks that config `model_id` and `revision` references are recorded in `docs/RESOURCES.md`. Issue #111 extends it to Hugging Face `model` and `hf_source` references with their sibling `hf_revision`, ignoring Ollama tags. Parametrized tests now use made-up RESOURCES text instead of the live documentation. All 13 targeted tests pass in Docker. No missing models or revisions were found, so RESOURCES.md is unchanged.
+- **Issue #95 (T66 Hindi annotation examples).** Completed the native Hindi review of the passages, questions and H1–H17, S17. Verified wording, labels, spans, types, relations and explanations against the annotation guidelines. No example changes were needed. Recorded the review in §10.
+
 ## 2026-12-16
 
 **Done**
