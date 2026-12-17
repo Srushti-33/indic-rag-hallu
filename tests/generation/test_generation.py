@@ -306,3 +306,54 @@ def test_request_timeout_comes_from_config_and_is_not_part_of_identity(monkeypat
     assert cfg.request_timeout_s == 1800
     assert make_backend(cfg).timeout == 1800
     assert replace(cfg, request_timeout_s=5).identity() == cfg.identity()
+
+
+# --- D-062: a larger answer budget for Malayalam ----------------------------------------
+
+
+def test_for_language_changes_only_the_listed_language():
+    base = cfg(max_new_tokens_by_lang={"ml": 512})
+    ml = base.for_language("ml")
+    assert ml.decoding["max_new_tokens"] == 512
+    assert ml.decoding["temperature"] == base.decoding["temperature"]
+    assert ml.record_info()["decoding"]["max_new_tokens"] == 512  # records say what was used
+    assert base.for_language("hi") is base  # nothing else changes: same object, same cache key
+    assert base.decoding["max_new_tokens"] != 512  # the original config is untouched
+
+
+def test_the_budget_changes_the_cache_key_for_that_language_only():
+    base = cfg(max_new_tokens_by_lang={"ml": 512})
+    plain = cfg()
+    assert cache_key(base.for_language("hi").identity(), "p") == cache_key(plain.identity(), "p")
+    assert cache_key(base.for_language("ml").identity(), "p") != cache_key(plain.identity(), "p")
+
+
+@pytest.mark.parametrize("bad", [0, -1, "512", 2.5, True])
+def test_a_bad_language_budget_is_refused(tmp_path, monkeypatch, bad):
+    import yaml
+
+    import indichallu.generation.generate as gen
+
+    raw = {
+        "backend": "mock",
+        "model": "m",
+        "hf_revision": "r",
+        "prompt_template": "hi",
+        "context_passages": 1,
+        "decoding": {"temperature": 0.0, "max_new_tokens": 8},
+        "max_new_tokens_by_lang": {"ml": bad},
+    }
+    (tmp_path / "bad.yaml").write_text(yaml.safe_dump(raw), encoding="utf-8")
+    monkeypatch.setattr(gen, "GENERATION_CONFIGS", tmp_path)
+    with pytest.raises(ValueError, match="max_new_tokens_by_lang"):
+        load_generator_config("bad")
+
+
+def test_the_t56_generators_give_malayalam_512_and_nobody_else_a_change():
+    for name in ("m0_hf", "qwen25_7b", "llama31_8b"):
+        base = load_generator_config(name)
+        assert base.decoding["max_new_tokens"] == 256
+        assert base.max_new_tokens_by_lang == {"ml": 512}
+        assert base.for_language("ml").decoding["max_new_tokens"] == 512
+        for lang in ("hi", "bn", "mr", "kn", "gu", "pa", "ta", "te"):
+            assert base.for_language(lang).identity() == base.identity()

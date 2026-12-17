@@ -997,3 +997,19 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
   - "unknown" mixes unanswerable questions (where a long answer is likely invented) with answers not checked, so its 23.1% is not a hit rate.
   - Each IDF table comes from about 150 passages; rare words get high weight.
   - The refusal patterns were written for the template's fixed sentence and marked provisional until real generations were read (D-041). These generations show the gap; widening the patterns is a separate change with a native speaker per language.
+
+## D-062 · Malayalam answers need a 512-token budget (2026-12-18, T56, after session 2)
+
+- **What was seen.** T56 session 2 (Kaggle, T4 x2, commit cd539a4) gave 12 runs; none failed or was empty. Malayalam answers were cut at the fixed 256-token limit (D-051), in the middle of a word or letter:
+  - Qwen2.5-7B: 74 of 150 val and 72 of 150 test answers cut;
+  - Llama-3.1-8B: 13 and 18 of 150;
+  - Qwen3-4B: 3 and 6 of 150;
+  - Kannada, same generators: 4-19 of 150 per run; Hindi, Bengali and Marathi: at most 6 per run (session 1 and the pilot).
+- **Why.** Malayalam writes about 1.1 characters per token on these tokenizers: the cut answers I looked at were 158-195 characters long when they hit 256 tokens.. One token budget for every language therefore treats Malayalam unfairly, and an answer cut inside a letter gives the detector and the annotators a broken last claim. Qwen2.5-7B also repeats itself in some of its long Malayalam answers.
+- **Decision.**
+  - `max_new_tokens_by_lang: {ml: 512}` in `m0_hf`, `qwen25_7b` and `llama31_8b`. `GeneratorConfig.for_language` applies it, `generate_answers.py` calls it, and the record's `generator.decoding.max_new_tokens` says 512 for those answers.
+  - Everything else is unchanged: other languages keep 256, temperature 0, and every other language's cache key. The budget is in the cache key (decoding is part of the identity), so a Malayalam answer made at 256 is never reused as one made at 512.
+  - All three generators are rerun on Malayalam val and test, so the generators stay comparable. This costs a full regeneration (all 150 questions per run, not only the cut ones), about 7 h on the T4 x2: the six 256-token Malayalam runs took 6.3 h. The earlier estimate of 2-3 extra hours was wrong, because the cache cannot reuse the old answers.
+  - The six 256-token Malayalam runs are set aside (`results/runs/_superseded_256/`, not deleted) and are not used for any number. Kannada session-2 runs stay.
+- **Also for gu, pa, ta, te.** Their budget is decided when their prompts are reviewed and their runs are added: a short pilot of the answer length per token for each script, then the same mechanism.
+- **Limits.** 512 may still cut a few Malayalam answers (the `cut_at_max_new_tokens` count in each summary tells). Kannada's cut answers (up to 19 of 150) are kept at 256 for now; the count is reported with its results.
