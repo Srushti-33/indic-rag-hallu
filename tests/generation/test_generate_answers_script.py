@@ -39,12 +39,13 @@ def run_script(tmp_path, monkeypatch, argv, translator=None, backend=None, cache
     ``gold`` is false) with a mock backend; returns the run folder and the backend."""
     tmp_path.mkdir(parents=True, exist_ok=True)
     mod = load_script()
-    passages = [SimpleNamespace(passage_id=f"hi-p{i}", text=f"अनुच्छेद {i}।") for i in range(1, 6)]
+    lang = argv[argv.index("--lang") + 1] if "--lang" in argv else "hi"
+    passages = [SimpleNamespace(passage_id=f"{lang}-p{i}", text=f"अनुच्छेद {i}।") for i in range(1, 6)]
     passages[4].text = "अनुच्छेद 5। आयु २१ वर्ष है।"
     question = SimpleNamespace(
-        qa_id="hi-q1",
+        qa_id=f"{lang}-q1",
         question="प्रश्न?",
-        gold_passage_id="hi-p5",
+        gold_passage_id=f"{lang}-p5",
         answerable=True,
         answer_text="२१ वर्ष",
     )
@@ -264,3 +265,14 @@ def test_sample_sizes_must_be_non_negative():
     for bad in ("-1", "0"):
         with pytest.raises(SystemExit):
             mod.main(["--sample", bad])
+
+
+@pytest.mark.parametrize("lang, tokens", [("ml", 512), ("hi", 256)])
+def test_malayalam_gets_the_larger_answer_budget_and_records_it(
+    tmp_path, monkeypatch, lang, tokens
+):
+    """D-062: the budget in the config for that language is what the run uses and records."""
+    argv = ["--embedder", "x", "--k", "5", "--generator", "m0_hf", "--lang", lang]
+    run_dir, _ = run_script(tmp_path, monkeypatch, argv)
+    (record,) = read_jsonl(run_dir / "records.jsonl")
+    assert record.generator.decoding.max_new_tokens == tokens
