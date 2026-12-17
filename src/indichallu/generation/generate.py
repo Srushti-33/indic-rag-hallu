@@ -11,7 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -51,6 +51,22 @@ class GeneratorConfig:
     # not part of identity(): placement does not change an answer. "balanced" spreads the
     # layers over every visible GPU (D-060); otherwise a device such as "cuda:0" or "cpu"
     device: str | None = None
+    # A larger answer budget for languages whose script costs many tokens per character
+    # (Malayalam: about 1.1 characters per token, so 256 tokens cut half the answers, D-062).
+    # ``for_language`` applies it; the cache key then differs only for those languages.
+    max_new_tokens_by_lang: dict[str, int] = field(default_factory=dict)
+
+    def for_language(self, lang: str) -> GeneratorConfig:
+        """This config with ``decoding.max_new_tokens`` set for ``lang`` if the config lists it.
+        Every other setting, and every other language's cache key, stays as it was."""
+        budget = self.max_new_tokens_by_lang.get(lang)
+        if budget is None:
+            return self
+        return replace(
+            self,
+            decoding={**self.decoding, "max_new_tokens": budget},
+            max_new_tokens_by_lang={},
+        )
 
     def identity(self) -> dict[str, Any]:
         """Everything that determines an answer apart from the prompt. The HF loading
@@ -83,6 +99,12 @@ def load_generator_config(name: str = "m0") -> GeneratorConfig:
     for key in ("temperature", "max_new_tokens"):
         if key not in cfg.decoding:
             raise ValueError(f"generation config {name!r}: decoding needs {key!r}")
+    for lang, budget in cfg.max_new_tokens_by_lang.items():
+        if not isinstance(budget, int) or isinstance(budget, bool) or budget < 1:
+            raise ValueError(
+                f"generation config {name!r}: max_new_tokens_by_lang[{lang!r}] must be a "
+                f"positive integer, not {budget!r}"
+            )
     if cfg.ollama_digest is None and cfg.hf_revision is None:
         raise ValueError(f"generation config {name!r}: pin ollama_digest or hf_revision")
     return cfg

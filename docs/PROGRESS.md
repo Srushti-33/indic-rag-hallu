@@ -4,6 +4,11 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 ---
 
+## 2026-12-18
+
+**Done**
+- **T56 session 2 finished (ml, kn, commit cd539a4).** 12 runs completed, no empty answers, no out-of-memory error. Malayalam answers were cut at 256 tokens (Qwen2.5-7B: about half), so Malayalam is rerun with 512 (D-062): `max_new_tokens_by_lang` in the three generator configs, `GeneratorConfig.for_language`, tests, and the notebook now holds the six Malayalam runs (about 7 h, run after this merges). The six 256-token runs are set aside, not used.
+
 ## 2026-12-17
 
 **Broke**

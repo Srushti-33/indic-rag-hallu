@@ -174,7 +174,7 @@ def run_config(args: argparse.Namespace) -> dict:
 
 def generate(args: argparse.Namespace, run: Run) -> list[Record]:
     """Retrieve and generate inside ``run``; writes records.jsonl and retrieval.jsonl."""
-    gen_cfg = load_generator_config(args.generator)
+    gen_cfg = load_generator_config(args.generator).for_language(args.lang)  # D-062
     dataset = load_pinned_dataset()
     ds = load_indicqa(verified_local_path(dataset, args.lang), args.lang)
     split = split_dataset(ds)
