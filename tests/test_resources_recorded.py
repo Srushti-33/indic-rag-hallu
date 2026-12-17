@@ -54,13 +54,34 @@ def collect_model_refs(configs: Path = CONFIGS) -> list[tuple[str, str | None, s
 
 
 def _rows_naming(model_id: str, resources_text: str) -> list[str]:
-    """Table rows of RESOURCES that name `model_id` in backticks."""
-    cell = f"`{model_id}`"
-    return [
-        line
-        for line in resources_text.splitlines()
-        if line.lstrip().startswith("|") and cell in line
-    ]
+    """Return revision cells for table rows naming the model."""
+    model_cell = f"`{model_id}`"
+    model_index = revision_index = None
+    revisions = []
+
+    for line in resources_text.splitlines():
+        if not line.strip().startswith("|"):
+            model_index = revision_index = None
+            continue
+
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+
+        if "Revision" in cells or "HF revision" in cells:
+            revision_header = "HF revision" if "HF revision" in cells else "Revision"
+            revision_index = cells.index(revision_header)
+            model_index = revision_index - 1
+            continue
+
+        if (
+            model_index is not None
+            and revision_index is not None
+            and 0 <= model_index < len(cells)
+            and revision_index < len(cells)
+            and model_cell in cells[model_index]
+        ):
+            revisions.append(cells[revision_index])
+
+    return revisions
 
 
 def missing_from_resources(refs, resources_text: str) -> list[str]:
@@ -69,9 +90,8 @@ def missing_from_resources(refs, resources_text: str) -> list[str]:
         rows = _rows_naming(model_id, resources_text)
         if not rows:
             problems.append(f"{source}: model_id {model_id} has no row in docs/RESOURCES.md")
-        elif revision and not any(revision[:SHORT_REVISION] in row for row in rows):
-            # The revision must sit in a row for this model, not anywhere in the file:
-            # another model's revision does not count.
+        elif revision and not any(f"`{revision[:SHORT_REVISION]}`" in cell for cell in rows):
+            # Match the revision cell, not the model name or other row text.
             problems.append(
                 f"{source}: {model_id} revision {revision[:SHORT_REVISION]} "
                 "is not in its docs/RESOURCES.md row"
@@ -142,6 +162,16 @@ def test_every_config_model_is_recorded_in_resources():
         (
             "hf_source: example/generator\nhf_revision: deadbeefdeadbeef\n",
             ["example/generator revision deadbeefdead is not in"],
+        ),
+        (
+            # Text in the model name must not count as a revision.
+            "model: example/generator\nhf_revision: example\n",
+            ["example/generator revision example is not in"],
+        ),
+        (
+            # A partial revision must not count as an exact match.
+            "model: example/generator\nhf_revision: cccc\n",
+            ["example/generator revision cccc is not in"],
         ),
     ],
 )
