@@ -48,133 +48,152 @@
        "offtopic_flagged": 0.23893805309734514,
        "natural_flagged": 0.0,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.6194690265486725
+       "balanced_accuracy": 0.6194690265486725,
+       "balanced_accuracy_exact": "70/113"
       },
       {
        "overlap": 0.1,
        "offtopic_flagged": 0.36283185840707965,
        "natural_flagged": 0.008849557522123894,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.6814159292035398
+       "balanced_accuracy": 0.6814159292035398,
+       "balanced_accuracy_exact": "77/113"
       },
       {
        "overlap": 0.15,
        "offtopic_flagged": 0.5752212389380531,
        "natural_flagged": 0.008849557522123894,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.7876106194690266
+       "balanced_accuracy": 0.7876106194690266,
+       "balanced_accuracy_exact": "89/113"
       },
       {
        "overlap": 0.2,
        "offtopic_flagged": 0.6548672566371682,
        "natural_flagged": 0.017699115044247787,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.8274336283185841
+       "balanced_accuracy": 0.827433628318584,
+       "balanced_accuracy_exact": "187/226"
       },
       {
        "overlap": 0.25,
        "offtopic_flagged": 0.7699115044247787,
        "natural_flagged": 0.02654867256637168,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.8849557522123894
+       "balanced_accuracy": 0.8849557522123894,
+       "balanced_accuracy_exact": "100/113"
       },
       {
        "overlap": 0.3,
        "offtopic_flagged": 0.8407079646017699,
        "natural_flagged": 0.02654867256637168,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.9203539823008849
+       "balanced_accuracy": 0.9203539823008849,
+       "balanced_accuracy_exact": "104/113"
       },
       {
        "overlap": 0.35,
        "offtopic_flagged": 0.8849557522123894,
        "natural_flagged": 0.04424778761061947,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.9424778761061947
+       "balanced_accuracy": 0.9424778761061947,
+       "balanced_accuracy_exact": "213/226"
       },
       {
        "overlap": 0.4,
        "offtopic_flagged": 0.9203539823008849,
        "natural_flagged": 0.04424778761061947,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.9601769911504425
+       "balanced_accuracy": 0.9601769911504425,
+       "balanced_accuracy_exact": "217/226"
       },
       {
        "overlap": 0.45,
        "offtopic_flagged": 0.9292035398230089,
        "natural_flagged": 0.061946902654867256,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.9646017699115044
+       "balanced_accuracy": 0.9646017699115044,
+       "balanced_accuracy_exact": "109/113"
       },
       {
        "overlap": 0.5,
        "offtopic_flagged": 0.9380530973451328,
        "natural_flagged": 0.07079646017699115,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.9690265486725664
+       "balanced_accuracy": 0.9690265486725663,
+       "balanced_accuracy_exact": "219/226"
       },
       {
        "overlap": 0.55,
        "offtopic_flagged": 0.9646017699115044,
        "natural_flagged": 0.08849557522123894,
        "proxy_faithful_flagged": 0.011363636363636364,
-       "balanced_accuracy": 0.9766190667739341
+       "balanced_accuracy": 0.9766190667739341,
+       "balanced_accuracy_exact": "19423/19888"
       },
       {
        "overlap": 0.6,
        "offtopic_flagged": 0.9734513274336283,
        "natural_flagged": 0.10619469026548672,
        "proxy_faithful_flagged": 0.011363636363636364,
-       "balanced_accuracy": 0.9810438455349959
+       "balanced_accuracy": 0.981043845534996,
+       "balanced_accuracy_exact": "19511/19888"
       },
       {
        "overlap": 0.65,
        "offtopic_flagged": 0.9911504424778761,
        "natural_flagged": 0.13274336283185842,
        "proxy_faithful_flagged": 0.022727272727272728,
-       "balanced_accuracy": 0.9842115848753017
+       "balanced_accuracy": 0.9842115848753017,
+       "balanced_accuracy_exact": "9787/9944"
       },
       {
        "overlap": 0.7,
        "offtopic_flagged": 0.9911504424778761,
        "natural_flagged": 0.20353982300884957,
        "proxy_faithful_flagged": 0.09090909090909091,
-       "balanced_accuracy": 0.9501206757843925
+       "balanced_accuracy": 0.9501206757843926,
+       "balanced_accuracy_exact": "1181/1243"
       },
       {
        "overlap": 0.75,
        "offtopic_flagged": 0.9911504424778761,
        "natural_flagged": 0.2743362831858407,
        "proxy_faithful_flagged": 0.1590909090909091,
-       "balanced_accuracy": 0.9160297666934836
+       "balanced_accuracy": 0.9160297666934835,
+       "balanced_accuracy_exact": "9109/9944"
       },
       {
        "overlap": 0.8,
        "offtopic_flagged": 0.9911504424778761,
        "natural_flagged": 0.3008849557522124,
        "proxy_faithful_flagged": 0.18181818181818182,
-       "balanced_accuracy": 0.9046661303298471
+       "balanced_accuracy": 0.9046661303298471,
+       "balanced_accuracy_exact": "2249/2486"
       },
       {
        "overlap": 0.85,
        "offtopic_flagged": 0.9911504424778761,
        "natural_flagged": 0.39823008849557523,
        "proxy_faithful_flagged": 0.3068181818181818,
-       "balanced_accuracy": 0.8421661303298471
+       "balanced_accuracy": 0.8421661303298471,
+       "balanced_accuracy_exact": "16749/19888"
       },
       {
        "overlap": 0.9,
        "offtopic_flagged": 0.9911504424778761,
        "natural_flagged": 0.46017699115044247,
        "proxy_faithful_flagged": 0.375,
-       "balanced_accuracy": 0.808075221238938
+       "balanced_accuracy": 0.808075221238938,
+       "balanced_accuracy_exact": "1461/1808"
       },
       {
        "overlap": 0.95,
        "offtopic_flagged": 0.9911504424778761,
        "natural_flagged": 0.48672566371681414,
        "proxy_faithful_flagged": 0.3977272727272727,
-       "balanced_accuracy": 0.7967115848753017
+       "balanced_accuracy": 0.7967115848753017,
+       "balanced_accuracy_exact": "15845/19888"
       }
      ]
     },
@@ -201,133 +220,152 @@
        "offtopic_flagged": 0.35185185185185186,
        "natural_flagged": 0.0,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.6759259259259259
+       "balanced_accuracy": 0.6759259259259259,
+       "balanced_accuracy_exact": "73/108"
       },
       {
        "overlap": 0.1,
        "offtopic_flagged": 0.5092592592592593,
        "natural_flagged": 0.0,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.7546296296296297
+       "balanced_accuracy": 0.7546296296296297,
+       "balanced_accuracy_exact": "163/216"
       },
       {
        "overlap": 0.15,
        "offtopic_flagged": 0.6203703703703703,
        "natural_flagged": 0.0,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.8101851851851851
+       "balanced_accuracy": 0.8101851851851852,
+       "balanced_accuracy_exact": "175/216"
       },
       {
        "overlap": 0.2,
        "offtopic_flagged": 0.7222222222222222,
        "natural_flagged": 0.0,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.8611111111111112
+       "balanced_accuracy": 0.8611111111111112,
+       "balanced_accuracy_exact": "31/36"
       },
       {
        "overlap": 0.25,
        "offtopic_flagged": 0.8148148148148148,
        "natural_flagged": 0.009259259259259259,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.9074074074074074
+       "balanced_accuracy": 0.9074074074074074,
+       "balanced_accuracy_exact": "49/54"
       },
       {
        "overlap": 0.3,
        "offtopic_flagged": 0.8611111111111112,
        "natural_flagged": 0.009259259259259259,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.9305555555555556
+       "balanced_accuracy": 0.9305555555555556,
+       "balanced_accuracy_exact": "67/72"
       },
       {
        "overlap": 0.35,
        "offtopic_flagged": 0.8888888888888888,
        "natural_flagged": 0.027777777777777776,
        "proxy_faithful_flagged": 0.011904761904761904,
-       "balanced_accuracy": 0.9384920634920635
+       "balanced_accuracy": 0.9384920634920635,
+       "balanced_accuracy_exact": "473/504"
       },
       {
        "overlap": 0.4,
        "offtopic_flagged": 0.9166666666666666,
        "natural_flagged": 0.027777777777777776,
        "proxy_faithful_flagged": 0.011904761904761904,
-       "balanced_accuracy": 0.9523809523809523
+       "balanced_accuracy": 0.9523809523809523,
+       "balanced_accuracy_exact": "20/21"
       },
       {
        "overlap": 0.45,
        "offtopic_flagged": 0.9537037037037037,
        "natural_flagged": 0.027777777777777776,
        "proxy_faithful_flagged": 0.011904761904761904,
-       "balanced_accuracy": 0.9708994708994709
+       "balanced_accuracy": 0.9708994708994709,
+       "balanced_accuracy_exact": "367/378"
       },
       {
        "overlap": 0.5,
        "offtopic_flagged": 0.9629629629629629,
        "natural_flagged": 0.046296296296296294,
        "proxy_faithful_flagged": 0.011904761904761904,
-       "balanced_accuracy": 0.9755291005291005
+       "balanced_accuracy": 0.9755291005291006,
+       "balanced_accuracy_exact": "1475/1512"
       },
       {
        "overlap": 0.55,
        "offtopic_flagged": 0.9814814814814815,
        "natural_flagged": 0.046296296296296294,
        "proxy_faithful_flagged": 0.011904761904761904,
-       "balanced_accuracy": 0.9847883597883598
+       "balanced_accuracy": 0.9847883597883598,
+       "balanced_accuracy_exact": "1489/1512"
       },
       {
        "overlap": 0.6,
        "offtopic_flagged": 0.9907407407407407,
        "natural_flagged": 0.05555555555555555,
        "proxy_faithful_flagged": 0.023809523809523808,
-       "balanced_accuracy": 0.9834656084656084
+       "balanced_accuracy": 0.9834656084656085,
+       "balanced_accuracy_exact": "1487/1512"
       },
       {
        "overlap": 0.65,
        "offtopic_flagged": 0.9907407407407407,
        "natural_flagged": 0.1111111111111111,
        "proxy_faithful_flagged": 0.05952380952380952,
-       "balanced_accuracy": 0.9656084656084656
+       "balanced_accuracy": 0.9656084656084656,
+       "balanced_accuracy_exact": "365/378"
       },
       {
        "overlap": 0.7,
        "offtopic_flagged": 0.9907407407407407,
        "natural_flagged": 0.1388888888888889,
        "proxy_faithful_flagged": 0.08333333333333333,
-       "balanced_accuracy": 0.9537037037037037
+       "balanced_accuracy": 0.9537037037037037,
+       "balanced_accuracy_exact": "103/108"
       },
       {
        "overlap": 0.75,
        "offtopic_flagged": 0.9907407407407407,
        "natural_flagged": 0.21296296296296297,
        "proxy_faithful_flagged": 0.13095238095238096,
-       "balanced_accuracy": 0.9298941798941799
+       "balanced_accuracy": 0.9298941798941799,
+       "balanced_accuracy_exact": "703/756"
       },
       {
        "overlap": 0.8,
        "offtopic_flagged": 0.9907407407407407,
        "natural_flagged": 0.26851851851851855,
        "proxy_faithful_flagged": 0.19047619047619047,
-       "balanced_accuracy": 0.9001322751322751
+       "balanced_accuracy": 0.9001322751322751,
+       "balanced_accuracy_exact": "1361/1512"
       },
       {
        "overlap": 0.85,
        "offtopic_flagged": 0.9907407407407407,
        "natural_flagged": 0.35185185185185186,
        "proxy_faithful_flagged": 0.2857142857142857,
-       "balanced_accuracy": 0.8525132275132274
+       "balanced_accuracy": 0.8525132275132276,
+       "balanced_accuracy_exact": "1289/1512"
       },
       {
        "overlap": 0.9,
        "offtopic_flagged": 0.9907407407407407,
        "natural_flagged": 0.4444444444444444,
        "proxy_faithful_flagged": 0.38095238095238093,
-       "balanced_accuracy": 0.8048941798941799
+       "balanced_accuracy": 0.8048941798941799,
+       "balanced_accuracy_exact": "1217/1512"
       },
       {
        "overlap": 0.95,
        "offtopic_flagged": 0.9907407407407407,
        "natural_flagged": 0.48148148148148145,
        "proxy_faithful_flagged": 0.40476190476190477,
-       "balanced_accuracy": 0.7929894179894179
+       "balanced_accuracy": 0.792989417989418,
+       "balanced_accuracy_exact": "1199/1512"
       }
      ]
     },
@@ -354,133 +392,152 @@
        "offtopic_flagged": 0.3883495145631068,
        "natural_flagged": 0.0,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.6941747572815534
+       "balanced_accuracy": 0.6941747572815534,
+       "balanced_accuracy_exact": "143/206"
       },
       {
        "overlap": 0.1,
        "offtopic_flagged": 0.5048543689320388,
        "natural_flagged": 0.0,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.7524271844660194
+       "balanced_accuracy": 0.7524271844660194,
+       "balanced_accuracy_exact": "155/206"
       },
       {
        "overlap": 0.15,
        "offtopic_flagged": 0.6310679611650486,
        "natural_flagged": 0.0,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.8155339805825244
+       "balanced_accuracy": 0.8155339805825242,
+       "balanced_accuracy_exact": "84/103"
       },
       {
        "overlap": 0.2,
        "offtopic_flagged": 0.6893203883495146,
        "natural_flagged": 0.009708737864077669,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.8446601941747574
+       "balanced_accuracy": 0.8446601941747572,
+       "balanced_accuracy_exact": "87/103"
       },
       {
        "overlap": 0.25,
        "offtopic_flagged": 0.7475728155339806,
        "natural_flagged": 0.009708737864077669,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.8737864077669903
+       "balanced_accuracy": 0.8737864077669902,
+       "balanced_accuracy_exact": "90/103"
       },
       {
        "overlap": 0.3,
        "offtopic_flagged": 0.7669902912621359,
        "natural_flagged": 0.009708737864077669,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.883495145631068
+       "balanced_accuracy": 0.883495145631068,
+       "balanced_accuracy_exact": "91/103"
       },
       {
        "overlap": 0.35,
        "offtopic_flagged": 0.8349514563106796,
        "natural_flagged": 0.009708737864077669,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.9174757281553398
+       "balanced_accuracy": 0.9174757281553398,
+       "balanced_accuracy_exact": "189/206"
       },
       {
        "overlap": 0.4,
        "offtopic_flagged": 0.883495145631068,
        "natural_flagged": 0.009708737864077669,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.941747572815534
+       "balanced_accuracy": 0.941747572815534,
+       "balanced_accuracy_exact": "97/103"
       },
       {
        "overlap": 0.45,
        "offtopic_flagged": 0.912621359223301,
        "natural_flagged": 0.019417475728155338,
        "proxy_faithful_flagged": 0.011627906976744186,
-       "balanced_accuracy": 0.9504967261232784
+       "balanced_accuracy": 0.9504967261232784,
+       "balanced_accuracy_exact": "16839/17716"
       },
       {
        "overlap": 0.5,
        "offtopic_flagged": 0.9223300970873787,
        "natural_flagged": 0.019417475728155338,
        "proxy_faithful_flagged": 0.011627906976744186,
-       "balanced_accuracy": 0.9553510950553172
+       "balanced_accuracy": 0.9553510950553172,
+       "balanced_accuracy_exact": "16925/17716"
       },
       {
        "overlap": 0.55,
        "offtopic_flagged": 0.9320388349514563,
        "natural_flagged": 0.019417475728155338,
        "proxy_faithful_flagged": 0.011627906976744186,
-       "balanced_accuracy": 0.9602054639873561
+       "balanced_accuracy": 0.9602054639873561,
+       "balanced_accuracy_exact": "17011/17716"
       },
       {
        "overlap": 0.6,
        "offtopic_flagged": 0.941747572815534,
        "natural_flagged": 0.02912621359223301,
        "proxy_faithful_flagged": 0.023255813953488372,
-       "balanced_accuracy": 0.9592458794310228
+       "balanced_accuracy": 0.9592458794310228,
+       "balanced_accuracy_exact": "8497/8858"
       },
       {
        "overlap": 0.65,
        "offtopic_flagged": 0.9611650485436893,
        "natural_flagged": 0.038834951456310676,
        "proxy_faithful_flagged": 0.023255813953488372,
-       "balanced_accuracy": 0.9689546172951005
+       "balanced_accuracy": 0.9689546172951005,
+       "balanced_accuracy_exact": "8583/8858"
       },
       {
        "overlap": 0.7,
        "offtopic_flagged": 0.970873786407767,
        "natural_flagged": 0.038834951456310676,
        "proxy_faithful_flagged": 0.023255813953488372,
-       "balanced_accuracy": 0.9738089862271393
+       "balanced_accuracy": 0.9738089862271393,
+       "balanced_accuracy_exact": "4313/4429"
       },
       {
        "overlap": 0.75,
        "offtopic_flagged": 0.970873786407767,
        "natural_flagged": 0.05825242718446602,
        "proxy_faithful_flagged": 0.046511627906976744,
-       "balanced_accuracy": 0.9621810792503951
+       "balanced_accuracy": 0.9621810792503951,
+       "balanced_accuracy_exact": "8523/8858"
       },
       {
        "overlap": 0.8,
        "offtopic_flagged": 0.970873786407767,
        "natural_flagged": 0.07766990291262135,
        "proxy_faithful_flagged": 0.05813953488372093,
-       "balanced_accuracy": 0.956367125762023
+       "balanced_accuracy": 0.956367125762023,
+       "balanced_accuracy_exact": "16943/17716"
       },
       {
        "overlap": 0.85,
        "offtopic_flagged": 0.970873786407767,
        "natural_flagged": 0.1553398058252427,
        "proxy_faithful_flagged": 0.11627906976744186,
-       "balanced_accuracy": 0.9272973583201626
+       "balanced_accuracy": 0.9272973583201626,
+       "balanced_accuracy_exact": "4107/4429"
       },
       {
        "overlap": 0.9,
        "offtopic_flagged": 0.970873786407767,
        "natural_flagged": 0.20388349514563106,
        "proxy_faithful_flagged": 0.16279069767441862,
-       "balanced_accuracy": 0.9040415443666742
+       "balanced_accuracy": 0.9040415443666742,
+       "balanced_accuracy_exact": "4004/4429"
       },
       {
        "overlap": 0.95,
        "offtopic_flagged": 0.970873786407767,
        "natural_flagged": 0.22330097087378642,
        "proxy_faithful_flagged": 0.16279069767441862,
-       "balanced_accuracy": 0.9040415443666742
+       "balanced_accuracy": 0.9040415443666742,
+       "balanced_accuracy_exact": "4004/4429"
       }
      ]
     }
@@ -495,133 +552,152 @@
       "offtopic_flagged": 0.32407407407407407,
       "natural_flagged": 0.0,
       "proxy_faithful_flagged": 0.0,
-      "balanced_accuracy": 0.662037037037037
+      "balanced_accuracy": 0.6620370370370371,
+      "balanced_accuracy_exact": "143/216"
      },
      {
       "overlap": 0.1,
       "offtopic_flagged": 0.4567901234567901,
       "natural_flagged": 0.0030864197530864196,
       "proxy_faithful_flagged": 0.0,
-      "balanced_accuracy": 0.7283950617283951
+      "balanced_accuracy": 0.7283950617283951,
+      "balanced_accuracy_exact": "59/81"
      },
      {
       "overlap": 0.15,
       "offtopic_flagged": 0.6080246913580247,
       "natural_flagged": 0.0030864197530864196,
       "proxy_faithful_flagged": 0.0,
-      "balanced_accuracy": 0.8040123456790124
+      "balanced_accuracy": 0.8040123456790124,
+      "balanced_accuracy_exact": "521/648"
      },
      {
       "overlap": 0.2,
       "offtopic_flagged": 0.6882716049382716,
       "natural_flagged": 0.009259259259259259,
       "proxy_faithful_flagged": 0.0,
-      "balanced_accuracy": 0.8441358024691358
+      "balanced_accuracy": 0.8441358024691358,
+      "balanced_accuracy_exact": "547/648"
      },
      {
       "overlap": 0.25,
       "offtopic_flagged": 0.7777777777777778,
       "natural_flagged": 0.015432098765432098,
       "proxy_faithful_flagged": 0.0,
-      "balanced_accuracy": 0.8888888888888888
+      "balanced_accuracy": 0.8888888888888888,
+      "balanced_accuracy_exact": "8/9"
      },
      {
       "overlap": 0.3,
       "offtopic_flagged": 0.8240740740740741,
       "natural_flagged": 0.015432098765432098,
       "proxy_faithful_flagged": 0.0,
-      "balanced_accuracy": 0.912037037037037
+      "balanced_accuracy": 0.9120370370370371,
+      "balanced_accuracy_exact": "197/216"
      },
      {
       "overlap": 0.35,
       "offtopic_flagged": 0.8703703703703703,
       "natural_flagged": 0.027777777777777776,
       "proxy_faithful_flagged": 0.003875968992248062,
-      "balanced_accuracy": 0.9332472006890611
+      "balanced_accuracy": 0.9332472006890612,
+      "balanced_accuracy_exact": "2167/2322"
      },
      {
       "overlap": 0.4,
       "offtopic_flagged": 0.9074074074074074,
       "natural_flagged": 0.027777777777777776,
       "proxy_faithful_flagged": 0.003875968992248062,
-      "balanced_accuracy": 0.9517657192075797
+      "balanced_accuracy": 0.9517657192075797,
+      "balanced_accuracy_exact": "1105/1161"
      },
      {
       "overlap": 0.45,
       "offtopic_flagged": 0.9320987654320988,
       "natural_flagged": 0.037037037037037035,
       "proxy_faithful_flagged": 0.007751937984496124,
-      "balanced_accuracy": 0.9621734137238014
+      "balanced_accuracy": 0.9621734137238013,
+      "balanced_accuracy_exact": "13405/13932"
      },
      {
       "overlap": 0.5,
       "offtopic_flagged": 0.941358024691358,
       "natural_flagged": 0.046296296296296294,
       "proxy_faithful_flagged": 0.007751937984496124,
-      "balanced_accuracy": 0.9668030433534309
+      "balanced_accuracy": 0.9668030433534309,
+      "balanced_accuracy_exact": "26939/27864"
      },
      {
       "overlap": 0.55,
       "offtopic_flagged": 0.9598765432098766,
       "natural_flagged": 0.05246913580246913,
       "proxy_faithful_flagged": 0.011627906976744186,
-      "balanced_accuracy": 0.9741243181165662
+      "balanced_accuracy": 0.9741243181165662,
+      "balanced_accuracy_exact": "27143/27864"
      },
      {
       "overlap": 0.6,
       "offtopic_flagged": 0.9691358024691358,
       "natural_flagged": 0.06481481481481481,
       "proxy_faithful_flagged": 0.01937984496124031,
-      "balanced_accuracy": 0.9748779787539477
+      "balanced_accuracy": 0.9748779787539478,
+      "balanced_accuracy_exact": "6791/6966"
      },
      {
       "overlap": 0.65,
       "offtopic_flagged": 0.9814814814814815,
       "natural_flagged": 0.09567901234567901,
       "proxy_faithful_flagged": 0.03488372093023256,
-      "balanced_accuracy": 0.9732988802756245
+      "balanced_accuracy": 0.9732988802756245,
+      "balanced_accuracy_exact": "1130/1161"
      },
      {
       "overlap": 0.7,
       "offtopic_flagged": 0.9845679012345679,
       "natural_flagged": 0.12962962962962962,
       "proxy_faithful_flagged": 0.06589147286821706,
-      "balanced_accuracy": 0.9593382141831754
+      "balanced_accuracy": 0.9593382141831754,
+      "balanced_accuracy_exact": "26731/27864"
      },
      {
       "overlap": 0.75,
       "offtopic_flagged": 0.9845679012345679,
       "natural_flagged": 0.18518518518518517,
       "proxy_faithful_flagged": 0.1124031007751938,
-      "balanced_accuracy": 0.936082400229687
+      "balanced_accuracy": 0.936082400229687,
+      "balanced_accuracy_exact": "26083/27864"
      },
      {
       "overlap": 0.8,
       "offtopic_flagged": 0.9845679012345679,
       "natural_flagged": 0.2191358024691358,
       "proxy_faithful_flagged": 0.1434108527131783,
-      "balanced_accuracy": 0.9205785242606948
+      "balanced_accuracy": 0.9205785242606948,
+      "balanced_accuracy_exact": "25651/27864"
      },
      {
       "overlap": 0.85,
       "offtopic_flagged": 0.9845679012345679,
       "natural_flagged": 0.3055555555555556,
       "proxy_faithful_flagged": 0.2364341085271318,
-      "balanced_accuracy": 0.8740668963537181
+      "balanced_accuracy": 0.874066896353718,
+      "balanced_accuracy_exact": "24355/27864"
      },
      {
       "overlap": 0.9,
       "offtopic_flagged": 0.9845679012345679,
       "natural_flagged": 0.3734567901234568,
       "proxy_faithful_flagged": 0.3062015503875969,
-      "balanced_accuracy": 0.8391831754234855
+      "balanced_accuracy": 0.8391831754234855,
+      "balanced_accuracy_exact": "23383/27864"
      },
      {
       "overlap": 0.95,
       "offtopic_flagged": 0.9845679012345679,
       "natural_flagged": 0.4012345679012346,
       "proxy_faithful_flagged": 0.32170542635658916,
-      "balanced_accuracy": 0.8314312374389894
+      "balanced_accuracy": 0.8314312374389894,
+      "balanced_accuracy_exact": "23167/27864"
      }
     ],
     "chosen_overlap": 0.6,
@@ -727,133 +803,152 @@
        "offtopic_flagged": 0.21238938053097345,
        "natural_flagged": 0.0,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.6061946902654867
+       "balanced_accuracy": 0.6061946902654868,
+       "balanced_accuracy_exact": "137/226"
       },
       {
        "overlap": 0.1,
        "offtopic_flagged": 0.37168141592920356,
        "natural_flagged": 0.017699115044247787,
        "proxy_faithful_flagged": 0.012048192771084338,
-       "balanced_accuracy": 0.6798166115790596
+       "balanced_accuracy": 0.6798166115790596,
+       "balanced_accuracy_exact": "6376/9379"
       },
       {
        "overlap": 0.15,
        "offtopic_flagged": 0.5752212389380531,
        "natural_flagged": 0.04424778761061947,
        "proxy_faithful_flagged": 0.024096385542168676,
-       "balanced_accuracy": 0.7755624266979422
+       "balanced_accuracy": 0.7755624266979422,
+       "balanced_accuracy_exact": "7274/9379"
       },
       {
        "overlap": 0.2,
        "offtopic_flagged": 0.6902654867256637,
        "natural_flagged": 0.061946902654867256,
        "proxy_faithful_flagged": 0.024096385542168676,
-       "balanced_accuracy": 0.8330845505917475
+       "balanced_accuracy": 0.8330845505917476,
+       "balanced_accuracy_exact": "15627/18758"
       },
       {
        "overlap": 0.25,
        "offtopic_flagged": 0.7876106194690266,
        "natural_flagged": 0.07964601769911504,
        "proxy_faithful_flagged": 0.024096385542168676,
-       "balanced_accuracy": 0.881757116963429
+       "balanced_accuracy": 0.881757116963429,
+       "balanced_accuracy_exact": "8270/9379"
       },
       {
        "overlap": 0.3,
        "offtopic_flagged": 0.8495575221238938,
        "natural_flagged": 0.09734513274336283,
        "proxy_faithful_flagged": 0.03614457831325301,
-       "balanced_accuracy": 0.9067064719053204
+       "balanced_accuracy": 0.9067064719053204,
+       "balanced_accuracy_exact": "8504/9379"
       },
       {
        "overlap": 0.35,
        "offtopic_flagged": 0.911504424778761,
        "natural_flagged": 0.11504424778761062,
        "proxy_faithful_flagged": 0.03614457831325301,
-       "balanced_accuracy": 0.937679923232754
+       "balanced_accuracy": 0.9376799232327541,
+       "balanced_accuracy_exact": "17589/18758"
       },
       {
        "overlap": 0.4,
        "offtopic_flagged": 0.9292035398230089,
        "natural_flagged": 0.13274336283185842,
        "proxy_faithful_flagged": 0.060240963855421686,
-       "balanced_accuracy": 0.9344812879837936
+       "balanced_accuracy": 0.9344812879837936,
+       "balanced_accuracy_exact": "17529/18758"
       },
       {
        "overlap": 0.45,
        "offtopic_flagged": 0.9557522123893806,
        "natural_flagged": 0.168141592920354,
        "proxy_faithful_flagged": 0.060240963855421686,
-       "balanced_accuracy": 0.9477556242669795
+       "balanced_accuracy": 0.9477556242669795,
+       "balanced_accuracy_exact": "8889/9379"
       },
       {
        "overlap": 0.5,
        "offtopic_flagged": 0.9646017699115044,
        "natural_flagged": 0.20353982300884957,
        "proxy_faithful_flagged": 0.07228915662650602,
-       "balanced_accuracy": 0.9461563066424992
+       "balanced_accuracy": 0.9461563066424992,
+       "balanced_accuracy_exact": "8874/9379"
       },
       {
        "overlap": 0.55,
        "offtopic_flagged": 0.9734513274336283,
        "natural_flagged": 0.24778761061946902,
        "proxy_faithful_flagged": 0.08433734939759036,
-       "balanced_accuracy": 0.944556989018019
+       "balanced_accuracy": 0.944556989018019,
+       "balanced_accuracy_exact": "8859/9379"
       },
       {
        "overlap": 0.6,
        "offtopic_flagged": 0.9734513274336283,
        "natural_flagged": 0.25663716814159293,
        "proxy_faithful_flagged": 0.08433734939759036,
-       "balanced_accuracy": 0.944556989018019
+       "balanced_accuracy": 0.944556989018019,
+       "balanced_accuracy_exact": "8859/9379"
       },
       {
        "overlap": 0.65,
        "offtopic_flagged": 1.0,
        "natural_flagged": 0.2831858407079646,
        "proxy_faithful_flagged": 0.08433734939759036,
-       "balanced_accuracy": 0.9578313253012049
+       "balanced_accuracy": 0.9578313253012049,
+       "balanced_accuracy_exact": "159/166"
       },
       {
        "overlap": 0.7,
        "offtopic_flagged": 1.0,
        "natural_flagged": 0.3185840707964602,
        "proxy_faithful_flagged": 0.10843373493975904,
-       "balanced_accuracy": 0.9457831325301205
+       "balanced_accuracy": 0.9457831325301205,
+       "balanced_accuracy_exact": "157/166"
       },
       {
        "overlap": 0.75,
        "offtopic_flagged": 1.0,
        "natural_flagged": 0.3274336283185841,
        "proxy_faithful_flagged": 0.12048192771084337,
-       "balanced_accuracy": 0.9397590361445783
+       "balanced_accuracy": 0.9397590361445783,
+       "balanced_accuracy_exact": "78/83"
       },
       {
        "overlap": 0.8,
        "offtopic_flagged": 1.0,
        "natural_flagged": 0.35398230088495575,
        "proxy_faithful_flagged": 0.1566265060240964,
-       "balanced_accuracy": 0.9216867469879518
+       "balanced_accuracy": 0.9216867469879518,
+       "balanced_accuracy_exact": "153/166"
       },
       {
        "overlap": 0.85,
        "offtopic_flagged": 1.0,
        "natural_flagged": 0.37168141592920356,
        "proxy_faithful_flagged": 0.18072289156626506,
-       "balanced_accuracy": 0.9096385542168675
+       "balanced_accuracy": 0.9096385542168675,
+       "balanced_accuracy_exact": "151/166"
       },
       {
        "overlap": 0.9,
        "offtopic_flagged": 1.0,
        "natural_flagged": 0.415929203539823,
        "proxy_faithful_flagged": 0.24096385542168675,
-       "balanced_accuracy": 0.8795180722891567
+       "balanced_accuracy": 0.8795180722891566,
+       "balanced_accuracy_exact": "73/83"
       },
       {
        "overlap": 0.95,
        "offtopic_flagged": 1.0,
        "natural_flagged": 0.45132743362831856,
        "proxy_faithful_flagged": 0.2891566265060241,
-       "balanced_accuracy": 0.8554216867469879
+       "balanced_accuracy": 0.8554216867469879,
+       "balanced_accuracy_exact": "71/83"
       }
      ]
     },
@@ -880,133 +975,152 @@
        "offtopic_flagged": 0.2828282828282828,
        "natural_flagged": 0.0,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.6414141414141414
+       "balanced_accuracy": 0.6414141414141414,
+       "balanced_accuracy_exact": "127/198"
       },
       {
        "overlap": 0.1,
        "offtopic_flagged": 0.43434343434343436,
        "natural_flagged": 0.020202020202020204,
        "proxy_faithful_flagged": 0.0125,
-       "balanced_accuracy": 0.7109217171717173
+       "balanced_accuracy": 0.7109217171717171,
+       "balanced_accuracy_exact": "11261/15840"
       },
       {
        "overlap": 0.15,
        "offtopic_flagged": 0.6363636363636364,
        "natural_flagged": 0.020202020202020204,
        "proxy_faithful_flagged": 0.0125,
-       "balanced_accuracy": 0.8119318181818183
+       "balanced_accuracy": 0.8119318181818181,
+       "balanced_accuracy_exact": "1429/1760"
       },
       {
        "overlap": 0.2,
        "offtopic_flagged": 0.7171717171717171,
        "natural_flagged": 0.020202020202020204,
        "proxy_faithful_flagged": 0.0125,
-       "balanced_accuracy": 0.8523358585858586
+       "balanced_accuracy": 0.8523358585858586,
+       "balanced_accuracy_exact": "13501/15840"
       },
       {
        "overlap": 0.25,
        "offtopic_flagged": 0.8080808080808081,
        "natural_flagged": 0.030303030303030304,
        "proxy_faithful_flagged": 0.0125,
-       "balanced_accuracy": 0.8977904040404041
+       "balanced_accuracy": 0.897790404040404,
+       "balanced_accuracy_exact": "14221/15840"
       },
       {
        "overlap": 0.3,
        "offtopic_flagged": 0.8585858585858586,
        "natural_flagged": 0.030303030303030304,
        "proxy_faithful_flagged": 0.0125,
-       "balanced_accuracy": 0.9230429292929293
+       "balanced_accuracy": 0.9230429292929293,
+       "balanced_accuracy_exact": "14621/15840"
       },
       {
        "overlap": 0.35,
        "offtopic_flagged": 0.9090909090909091,
        "natural_flagged": 0.030303030303030304,
        "proxy_faithful_flagged": 0.0125,
-       "balanced_accuracy": 0.9482954545454545
+       "balanced_accuracy": 0.9482954545454545,
+       "balanced_accuracy_exact": "1669/1760"
       },
       {
        "overlap": 0.4,
        "offtopic_flagged": 0.9393939393939394,
        "natural_flagged": 0.030303030303030304,
        "proxy_faithful_flagged": 0.0125,
-       "balanced_accuracy": 0.9634469696969697
+       "balanced_accuracy": 0.9634469696969697,
+       "balanced_accuracy_exact": "5087/5280"
       },
       {
        "overlap": 0.45,
        "offtopic_flagged": 0.9393939393939394,
        "natural_flagged": 0.050505050505050504,
        "proxy_faithful_flagged": 0.0375,
-       "balanced_accuracy": 0.9509469696969697
+       "balanced_accuracy": 0.9509469696969697,
+       "balanced_accuracy_exact": "5021/5280"
       },
       {
        "overlap": 0.5,
        "offtopic_flagged": 0.9696969696969697,
        "natural_flagged": 0.050505050505050504,
        "proxy_faithful_flagged": 0.0375,
-       "balanced_accuracy": 0.9660984848484848
+       "balanced_accuracy": 0.9660984848484848,
+       "balanced_accuracy_exact": "5101/5280"
       },
       {
        "overlap": 0.55,
        "offtopic_flagged": 0.9797979797979798,
        "natural_flagged": 0.09090909090909091,
        "proxy_faithful_flagged": 0.0625,
-       "balanced_accuracy": 0.9586489898989898
+       "balanced_accuracy": 0.95864898989899,
+       "balanced_accuracy_exact": "3037/3168"
       },
       {
        "overlap": 0.6,
        "offtopic_flagged": 0.98989898989899,
        "natural_flagged": 0.10101010101010101,
        "proxy_faithful_flagged": 0.075,
-       "balanced_accuracy": 0.9574494949494949
+       "balanced_accuracy": 0.9574494949494949,
+       "balanced_accuracy_exact": "7583/7920"
       },
       {
        "overlap": 0.65,
        "offtopic_flagged": 0.98989898989899,
        "natural_flagged": 0.1414141414141414,
        "proxy_faithful_flagged": 0.0875,
-       "balanced_accuracy": 0.951199494949495
+       "balanced_accuracy": 0.951199494949495,
+       "balanced_accuracy_exact": "15067/15840"
       },
       {
        "overlap": 0.7,
        "offtopic_flagged": 0.98989898989899,
        "natural_flagged": 0.18181818181818182,
        "proxy_faithful_flagged": 0.125,
-       "balanced_accuracy": 0.932449494949495
+       "balanced_accuracy": 0.9324494949494949,
+       "balanced_accuracy_exact": "1477/1584"
       },
       {
        "overlap": 0.75,
        "offtopic_flagged": 0.98989898989899,
        "natural_flagged": 0.25252525252525254,
        "proxy_faithful_flagged": 0.1875,
-       "balanced_accuracy": 0.901199494949495
+       "balanced_accuracy": 0.9011994949494949,
+       "balanced_accuracy_exact": "2855/3168"
       },
       {
        "overlap": 0.8,
        "offtopic_flagged": 0.98989898989899,
        "natural_flagged": 0.30303030303030304,
        "proxy_faithful_flagged": 0.25,
-       "balanced_accuracy": 0.869949494949495
+       "balanced_accuracy": 0.8699494949494949,
+       "balanced_accuracy_exact": "689/792"
       },
       {
        "overlap": 0.85,
        "offtopic_flagged": 0.98989898989899,
        "natural_flagged": 0.36363636363636365,
        "proxy_faithful_flagged": 0.3125,
-       "balanced_accuracy": 0.838699494949495
+       "balanced_accuracy": 0.8386994949494949,
+       "balanced_accuracy_exact": "2657/3168"
       },
       {
        "overlap": 0.9,
        "offtopic_flagged": 1.0,
        "natural_flagged": 0.42424242424242425,
        "proxy_faithful_flagged": 0.3875,
-       "balanced_accuracy": 0.80625
+       "balanced_accuracy": 0.80625,
+       "balanced_accuracy_exact": "129/160"
       },
       {
        "overlap": 0.95,
        "offtopic_flagged": 1.0,
        "natural_flagged": 0.4444444444444444,
        "proxy_faithful_flagged": 0.4125,
-       "balanced_accuracy": 0.79375
+       "balanced_accuracy": 0.79375,
+       "balanced_accuracy_exact": "127/160"
       }
      ]
     },
@@ -1033,133 +1147,152 @@
        "offtopic_flagged": 0.43478260869565216,
        "natural_flagged": 0.0,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.717391304347826
+       "balanced_accuracy": 0.717391304347826,
+       "balanced_accuracy_exact": "33/46"
       },
       {
        "overlap": 0.1,
        "offtopic_flagged": 0.5217391304347826,
        "natural_flagged": 0.0,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.7608695652173914
+       "balanced_accuracy": 0.7608695652173914,
+       "balanced_accuracy_exact": "35/46"
       },
       {
        "overlap": 0.15,
        "offtopic_flagged": 0.6086956521739131,
        "natural_flagged": 0.0,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.8043478260869565
+       "balanced_accuracy": 0.8043478260869565,
+       "balanced_accuracy_exact": "37/46"
       },
       {
        "overlap": 0.2,
        "offtopic_flagged": 0.75,
        "natural_flagged": 0.0,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.875
+       "balanced_accuracy": 0.875,
+       "balanced_accuracy_exact": "7/8"
       },
       {
        "overlap": 0.25,
        "offtopic_flagged": 0.8369565217391305,
        "natural_flagged": 0.0,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.9184782608695652
+       "balanced_accuracy": 0.9184782608695652,
+       "balanced_accuracy_exact": "169/184"
       },
       {
        "overlap": 0.3,
        "offtopic_flagged": 0.8804347826086957,
        "natural_flagged": 0.0,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.9402173913043479
+       "balanced_accuracy": 0.9402173913043478,
+       "balanced_accuracy_exact": "173/184"
       },
       {
        "overlap": 0.35,
        "offtopic_flagged": 0.9239130434782609,
        "natural_flagged": 0.0,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.9619565217391304
+       "balanced_accuracy": 0.9619565217391305,
+       "balanced_accuracy_exact": "177/184"
       },
       {
        "overlap": 0.4,
        "offtopic_flagged": 0.9456521739130435,
        "natural_flagged": 0.0,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.9728260869565217
+       "balanced_accuracy": 0.9728260869565217,
+       "balanced_accuracy_exact": "179/184"
       },
       {
        "overlap": 0.45,
        "offtopic_flagged": 0.967391304347826,
        "natural_flagged": 0.0,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.9836956521739131
+       "balanced_accuracy": 0.9836956521739131,
+       "balanced_accuracy_exact": "181/184"
       },
       {
        "overlap": 0.5,
        "offtopic_flagged": 0.9891304347826086,
        "natural_flagged": 0.0,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.9945652173913043
+       "balanced_accuracy": 0.9945652173913043,
+       "balanced_accuracy_exact": "183/184"
       },
       {
        "overlap": 0.55,
        "offtopic_flagged": 0.9891304347826086,
        "natural_flagged": 0.010869565217391304,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.9945652173913043
+       "balanced_accuracy": 0.9945652173913043,
+       "balanced_accuracy_exact": "183/184"
       },
       {
        "overlap": 0.6,
        "offtopic_flagged": 0.9891304347826086,
        "natural_flagged": 0.010869565217391304,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.9945652173913043
+       "balanced_accuracy": 0.9945652173913043,
+       "balanced_accuracy_exact": "183/184"
       },
       {
        "overlap": 0.65,
        "offtopic_flagged": 0.9891304347826086,
        "natural_flagged": 0.021739130434782608,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.9945652173913043
+       "balanced_accuracy": 0.9945652173913043,
+       "balanced_accuracy_exact": "183/184"
       },
       {
        "overlap": 0.7,
        "offtopic_flagged": 0.9891304347826086,
        "natural_flagged": 0.03260869565217391,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.9945652173913043
+       "balanced_accuracy": 0.9945652173913043,
+       "balanced_accuracy_exact": "183/184"
       },
       {
        "overlap": 0.75,
        "offtopic_flagged": 0.9891304347826086,
        "natural_flagged": 0.08695652173913043,
        "proxy_faithful_flagged": 0.03896103896103896,
-       "balanced_accuracy": 0.9750846979107848
+       "balanced_accuracy": 0.9750846979107849,
+       "balanced_accuracy_exact": "13815/14168"
       },
       {
        "overlap": 0.8,
        "offtopic_flagged": 0.9891304347826086,
        "natural_flagged": 0.14130434782608695,
        "proxy_faithful_flagged": 0.1038961038961039,
-       "balanced_accuracy": 0.9426171654432524
+       "balanced_accuracy": 0.9426171654432524,
+       "balanced_accuracy_exact": "13355/14168"
       },
       {
        "overlap": 0.85,
        "offtopic_flagged": 0.9891304347826086,
        "natural_flagged": 0.15217391304347827,
        "proxy_faithful_flagged": 0.11688311688311688,
-       "balanced_accuracy": 0.9361236589497459
+       "balanced_accuracy": 0.9361236589497459,
+       "balanced_accuracy_exact": "13263/14168"
       },
       {
        "overlap": 0.9,
        "offtopic_flagged": 0.9891304347826086,
        "natural_flagged": 0.1956521739130435,
        "proxy_faithful_flagged": 0.15584415584415584,
-       "balanced_accuracy": 0.9166431394692264
+       "balanced_accuracy": 0.9166431394692264,
+       "balanced_accuracy_exact": "12987/14168"
       },
       {
        "overlap": 0.95,
        "offtopic_flagged": 0.9891304347826086,
        "natural_flagged": 0.2391304347826087,
        "proxy_faithful_flagged": 0.19480519480519481,
-       "balanced_accuracy": 0.8971626199887069
+       "balanced_accuracy": 0.8971626199887069,
+       "balanced_accuracy_exact": "12711/14168"
       }
      ]
     }
@@ -1174,133 +1307,152 @@
       "offtopic_flagged": 0.3026315789473684,
       "natural_flagged": 0.0,
       "proxy_faithful_flagged": 0.0,
-      "balanced_accuracy": 0.6513157894736842
+      "balanced_accuracy": 0.6513157894736842,
+      "balanced_accuracy_exact": "99/152"
      },
      {
       "overlap": 0.1,
       "offtopic_flagged": 0.4375,
       "natural_flagged": 0.013157894736842105,
       "proxy_faithful_flagged": 0.008333333333333333,
-      "balanced_accuracy": 0.7145833333333333
+      "balanced_accuracy": 0.7145833333333333,
+      "balanced_accuracy_exact": "343/480"
      },
      {
       "overlap": 0.15,
       "offtopic_flagged": 0.6052631578947368,
       "natural_flagged": 0.023026315789473683,
       "proxy_faithful_flagged": 0.0125,
-      "balanced_accuracy": 0.7963815789473685
+      "balanced_accuracy": 0.7963815789473684,
+      "balanced_accuracy_exact": "2421/3040"
      },
      {
       "overlap": 0.2,
       "offtopic_flagged": 0.7171052631578947,
       "natural_flagged": 0.029605263157894735,
       "proxy_faithful_flagged": 0.0125,
-      "balanced_accuracy": 0.8523026315789474
+      "balanced_accuracy": 0.8523026315789474,
+      "balanced_accuracy_exact": "2591/3040"
      },
      {
       "overlap": 0.25,
       "offtopic_flagged": 0.8092105263157895,
       "natural_flagged": 0.039473684210526314,
       "proxy_faithful_flagged": 0.0125,
-      "balanced_accuracy": 0.8983552631578948
+      "balanced_accuracy": 0.8983552631578947,
+      "balanced_accuracy_exact": "2731/3040"
      },
      {
       "overlap": 0.3,
       "offtopic_flagged": 0.8618421052631579,
       "natural_flagged": 0.046052631578947366,
       "proxy_faithful_flagged": 0.016666666666666666,
-      "balanced_accuracy": 0.9225877192982456
+      "balanced_accuracy": 0.9225877192982456,
+      "balanced_accuracy_exact": "4207/4560"
      },
      {
       "overlap": 0.35,
       "offtopic_flagged": 0.9144736842105263,
       "natural_flagged": 0.05263157894736842,
       "proxy_faithful_flagged": 0.016666666666666666,
-      "balanced_accuracy": 0.9489035087719297
+      "balanced_accuracy": 0.9489035087719299,
+      "balanced_accuracy_exact": "4327/4560"
      },
      {
       "overlap": 0.4,
       "offtopic_flagged": 0.9375,
       "natural_flagged": 0.05921052631578947,
       "proxy_faithful_flagged": 0.025,
-      "balanced_accuracy": 0.95625
+      "balanced_accuracy": 0.95625,
+      "balanced_accuracy_exact": "153/160"
      },
      {
       "overlap": 0.45,
       "offtopic_flagged": 0.9539473684210527,
       "natural_flagged": 0.07894736842105263,
       "proxy_faithful_flagged": 0.03333333333333333,
-      "balanced_accuracy": 0.9603070175438597
+      "balanced_accuracy": 0.9603070175438596,
+      "balanced_accuracy_exact": "4379/4560"
      },
      {
       "overlap": 0.5,
       "offtopic_flagged": 0.9736842105263158,
       "natural_flagged": 0.09210526315789473,
       "proxy_faithful_flagged": 0.0375,
-      "balanced_accuracy": 0.9680921052631579
+      "balanced_accuracy": 0.9680921052631579,
+      "balanced_accuracy_exact": "2943/3040"
      },
      {
       "overlap": 0.55,
       "offtopic_flagged": 0.9802631578947368,
       "natural_flagged": 0.125,
       "proxy_faithful_flagged": 0.05,
-      "balanced_accuracy": 0.9651315789473685
+      "balanced_accuracy": 0.9651315789473685,
+      "balanced_accuracy_exact": "1467/1520"
      },
      {
       "overlap": 0.6,
       "offtopic_flagged": 0.9835526315789473,
       "natural_flagged": 0.13157894736842105,
       "proxy_faithful_flagged": 0.05416666666666667,
-      "balanced_accuracy": 0.9646929824561403
+      "balanced_accuracy": 0.9646929824561403,
+      "balanced_accuracy_exact": "4399/4560"
      },
      {
       "overlap": 0.65,
       "offtopic_flagged": 0.993421052631579,
       "natural_flagged": 0.15789473684210525,
       "proxy_faithful_flagged": 0.058333333333333334,
-      "balanced_accuracy": 0.9675438596491228
+      "balanced_accuracy": 0.9675438596491228,
+      "balanced_accuracy_exact": "1103/1140"
      },
      {
       "overlap": 0.7,
       "offtopic_flagged": 0.993421052631579,
       "natural_flagged": 0.1875,
       "proxy_faithful_flagged": 0.07916666666666666,
-      "balanced_accuracy": 0.9571271929824562
+      "balanced_accuracy": 0.9571271929824562,
+      "balanced_accuracy_exact": "8729/9120"
      },
      {
       "overlap": 0.75,
       "offtopic_flagged": 0.993421052631579,
       "natural_flagged": 0.23026315789473684,
       "proxy_faithful_flagged": 0.11666666666666667,
-      "balanced_accuracy": 0.9383771929824561
+      "balanced_accuracy": 0.9383771929824561,
+      "balanced_accuracy_exact": "4279/4560"
      },
      {
       "overlap": 0.8,
       "offtopic_flagged": 0.993421052631579,
       "natural_flagged": 0.2730263157894737,
       "proxy_faithful_flagged": 0.17083333333333334,
-      "balanced_accuracy": 0.9112938596491228
+      "balanced_accuracy": 0.9112938596491228,
+      "balanced_accuracy_exact": "8311/9120"
      },
      {
       "overlap": 0.85,
       "offtopic_flagged": 0.993421052631579,
       "natural_flagged": 0.3026315789473684,
       "proxy_faithful_flagged": 0.20416666666666666,
-      "balanced_accuracy": 0.8946271929824562
+      "balanced_accuracy": 0.8946271929824562,
+      "balanced_accuracy_exact": "8159/9120"
      },
      {
       "overlap": 0.9,
       "offtopic_flagged": 0.9967105263157895,
       "natural_flagged": 0.3519736842105263,
       "proxy_faithful_flagged": 0.2625,
-      "balanced_accuracy": 0.8671052631578948
+      "balanced_accuracy": 0.8671052631578947,
+      "balanced_accuracy_exact": "659/760"
      },
      {
       "overlap": 0.95,
       "offtopic_flagged": 0.9967105263157895,
       "natural_flagged": 0.3848684210526316,
       "proxy_faithful_flagged": 0.3,
-      "balanced_accuracy": 0.8483552631578948
+      "balanced_accuracy": 0.8483552631578948,
+      "balanced_accuracy_exact": "2579/3040"
      }
     ],
     "chosen_overlap": 0.5,
@@ -1406,133 +1558,152 @@
        "offtopic_flagged": 0.47368421052631576,
        "natural_flagged": 0.008771929824561403,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.7368421052631579
+       "balanced_accuracy": 0.7368421052631579,
+       "balanced_accuracy_exact": "14/19"
       },
       {
        "overlap": 0.1,
        "offtopic_flagged": 0.6140350877192983,
        "natural_flagged": 0.02631578947368421,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.8070175438596492
+       "balanced_accuracy": 0.8070175438596491,
+       "balanced_accuracy_exact": "46/57"
       },
       {
        "overlap": 0.15,
        "offtopic_flagged": 0.7456140350877193,
        "natural_flagged": 0.043859649122807015,
        "proxy_faithful_flagged": 0.012658227848101266,
-       "balanced_accuracy": 0.866477903619809
+       "balanced_accuracy": 0.866477903619809,
+       "balanced_accuracy_exact": "15607/18012"
       },
       {
        "overlap": 0.2,
        "offtopic_flagged": 0.8333333333333334,
        "natural_flagged": 0.06140350877192982,
        "proxy_faithful_flagged": 0.012658227848101266,
-       "balanced_accuracy": 0.9103375527426161
+       "balanced_accuracy": 0.9103375527426161,
+       "balanced_accuracy_exact": "863/948"
       },
       {
        "overlap": 0.25,
        "offtopic_flagged": 0.8947368421052632,
        "natural_flagged": 0.07017543859649122,
        "proxy_faithful_flagged": 0.012658227848101266,
-       "balanced_accuracy": 0.941039307128581
+       "balanced_accuracy": 0.941039307128581,
+       "balanced_accuracy_exact": "2825/3002"
       },
       {
        "overlap": 0.3,
        "offtopic_flagged": 0.9035087719298246,
        "natural_flagged": 0.08771929824561403,
        "proxy_faithful_flagged": 0.012658227848101266,
-       "balanced_accuracy": 0.9454252720408617
+       "balanced_accuracy": 0.9454252720408617,
+       "balanced_accuracy_exact": "17029/18012"
       },
       {
        "overlap": 0.35,
        "offtopic_flagged": 0.9385964912280702,
        "natural_flagged": 0.08771929824561403,
        "proxy_faithful_flagged": 0.012658227848101266,
-       "balanced_accuracy": 0.9629691316899844
+       "balanced_accuracy": 0.9629691316899844,
+       "balanced_accuracy_exact": "17345/18012"
       },
       {
        "overlap": 0.4,
        "offtopic_flagged": 0.9824561403508771,
        "natural_flagged": 0.10526315789473684,
        "proxy_faithful_flagged": 0.0379746835443038,
-       "balanced_accuracy": 0.9722407284032867
+       "balanced_accuracy": 0.9722407284032867,
+       "balanced_accuracy_exact": "4378/4503"
       },
       {
        "overlap": 0.45,
        "offtopic_flagged": 0.9824561403508771,
        "natural_flagged": 0.10526315789473684,
        "proxy_faithful_flagged": 0.0379746835443038,
-       "balanced_accuracy": 0.9722407284032867
+       "balanced_accuracy": 0.9722407284032867,
+       "balanced_accuracy_exact": "4378/4503"
       },
       {
        "overlap": 0.5,
        "offtopic_flagged": 0.9824561403508771,
        "natural_flagged": 0.13157894736842105,
        "proxy_faithful_flagged": 0.05063291139240506,
-       "balanced_accuracy": 0.965911614479236
+       "balanced_accuracy": 0.965911614479236,
+       "balanced_accuracy_exact": "8699/9006"
       },
       {
        "overlap": 0.55,
        "offtopic_flagged": 0.9824561403508771,
        "natural_flagged": 0.16666666666666666,
        "proxy_faithful_flagged": 0.10126582278481013,
-       "balanced_accuracy": 0.9405951587830335
+       "balanced_accuracy": 0.9405951587830336,
+       "balanced_accuracy_exact": "8471/9006"
       },
       {
        "overlap": 0.6,
        "offtopic_flagged": 0.9912280701754386,
        "natural_flagged": 0.17543859649122806,
        "proxy_faithful_flagged": 0.10126582278481013,
-       "balanced_accuracy": 0.9449811236953143
+       "balanced_accuracy": 0.9449811236953143,
+       "balanced_accuracy_exact": "17021/18012"
       },
       {
        "overlap": 0.65,
        "offtopic_flagged": 1.0,
        "natural_flagged": 0.21929824561403508,
        "proxy_faithful_flagged": 0.12658227848101267,
-       "balanced_accuracy": 0.9367088607594937
+       "balanced_accuracy": 0.9367088607594937,
+       "balanced_accuracy_exact": "74/79"
       },
       {
        "overlap": 0.7,
        "offtopic_flagged": 1.0,
        "natural_flagged": 0.2982456140350877,
        "proxy_faithful_flagged": 0.16455696202531644,
-       "balanced_accuracy": 0.9177215189873418
+       "balanced_accuracy": 0.9177215189873418,
+       "balanced_accuracy_exact": "145/158"
       },
       {
        "overlap": 0.75,
        "offtopic_flagged": 1.0,
        "natural_flagged": 0.34210526315789475,
        "proxy_faithful_flagged": 0.20253164556962025,
-       "balanced_accuracy": 0.8987341772151899
+       "balanced_accuracy": 0.8987341772151899,
+       "balanced_accuracy_exact": "71/79"
       },
       {
        "overlap": 0.8,
        "offtopic_flagged": 1.0,
        "natural_flagged": 0.39473684210526316,
        "proxy_faithful_flagged": 0.24050632911392406,
-       "balanced_accuracy": 0.879746835443038
+       "balanced_accuracy": 0.879746835443038,
+       "balanced_accuracy_exact": "139/158"
       },
       {
        "overlap": 0.85,
        "offtopic_flagged": 1.0,
        "natural_flagged": 0.5,
        "proxy_faithful_flagged": 0.379746835443038,
-       "balanced_accuracy": 0.810126582278481
+       "balanced_accuracy": 0.810126582278481,
+       "balanced_accuracy_exact": "64/79"
       },
       {
        "overlap": 0.9,
        "offtopic_flagged": 1.0,
        "natural_flagged": 0.5789473684210527,
        "proxy_faithful_flagged": 0.45569620253164556,
-       "balanced_accuracy": 0.7721518987341772
+       "balanced_accuracy": 0.7721518987341772,
+       "balanced_accuracy_exact": "61/79"
       },
       {
        "overlap": 0.95,
        "offtopic_flagged": 1.0,
        "natural_flagged": 0.6666666666666666,
        "proxy_faithful_flagged": 0.5569620253164557,
-       "balanced_accuracy": 0.7215189873417722
+       "balanced_accuracy": 0.7215189873417721,
+       "balanced_accuracy_exact": "57/79"
       }
      ]
     },
@@ -1559,133 +1730,152 @@
        "offtopic_flagged": 0.4672897196261682,
        "natural_flagged": 0.009345794392523364,
        "proxy_faithful_flagged": 0.013333333333333334,
-       "balanced_accuracy": 0.7269781931464174
+       "balanced_accuracy": 0.7269781931464174,
+       "balanced_accuracy_exact": "5834/8025"
       },
       {
        "overlap": 0.1,
        "offtopic_flagged": 0.616822429906542,
        "natural_flagged": 0.009345794392523364,
        "proxy_faithful_flagged": 0.013333333333333334,
-       "balanced_accuracy": 0.8017445482866044
+       "balanced_accuracy": 0.8017445482866044,
+       "balanced_accuracy_exact": "6434/8025"
       },
       {
        "overlap": 0.15,
        "offtopic_flagged": 0.719626168224299,
        "natural_flagged": 0.018691588785046728,
        "proxy_faithful_flagged": 0.013333333333333334,
-       "balanced_accuracy": 0.8531464174454828
+       "balanced_accuracy": 0.8531464174454829,
+       "balanced_accuracy_exact": "13693/16050"
       },
       {
        "overlap": 0.2,
        "offtopic_flagged": 0.7570093457943925,
        "natural_flagged": 0.028037383177570093,
        "proxy_faithful_flagged": 0.02666666666666667,
-       "balanced_accuracy": 0.8651713395638629
+       "balanced_accuracy": 0.8651713395638629,
+       "balanced_accuracy_exact": "6943/8025"
       },
       {
        "overlap": 0.25,
        "offtopic_flagged": 0.8411214953271028,
        "natural_flagged": 0.028037383177570093,
        "proxy_faithful_flagged": 0.02666666666666667,
-       "balanced_accuracy": 0.9072274143302181
+       "balanced_accuracy": 0.907227414330218,
+       "balanced_accuracy_exact": "14561/16050"
       },
       {
        "overlap": 0.3,
        "offtopic_flagged": 0.8785046728971962,
        "natural_flagged": 0.037383177570093455,
        "proxy_faithful_flagged": 0.02666666666666667,
-       "balanced_accuracy": 0.9259190031152649
+       "balanced_accuracy": 0.9259190031152648,
+       "balanced_accuracy_exact": "14861/16050"
       },
       {
        "overlap": 0.35,
        "offtopic_flagged": 0.9345794392523364,
        "natural_flagged": 0.04672897196261682,
        "proxy_faithful_flagged": 0.02666666666666667,
-       "balanced_accuracy": 0.9539563862928349
+       "balanced_accuracy": 0.9539563862928349,
+       "balanced_accuracy_exact": "15311/16050"
       },
       {
        "overlap": 0.4,
        "offtopic_flagged": 0.9719626168224299,
        "natural_flagged": 0.056074766355140186,
        "proxy_faithful_flagged": 0.02666666666666667,
-       "balanced_accuracy": 0.9726479750778816
+       "balanced_accuracy": 0.9726479750778816,
+       "balanced_accuracy_exact": "15611/16050"
       },
       {
        "overlap": 0.45,
        "offtopic_flagged": 0.9719626168224299,
        "natural_flagged": 0.06542056074766354,
        "proxy_faithful_flagged": 0.02666666666666667,
-       "balanced_accuracy": 0.9726479750778816
+       "balanced_accuracy": 0.9726479750778816,
+       "balanced_accuracy_exact": "15611/16050"
       },
       {
        "overlap": 0.5,
        "offtopic_flagged": 0.9813084112149533,
        "natural_flagged": 0.08411214953271028,
        "proxy_faithful_flagged": 0.04,
-       "balanced_accuracy": 0.9706542056074766
+       "balanced_accuracy": 0.9706542056074766,
+       "balanced_accuracy_exact": "5193/5350"
       },
       {
        "overlap": 0.55,
        "offtopic_flagged": 0.9813084112149533,
        "natural_flagged": 0.1308411214953271,
        "proxy_faithful_flagged": 0.05333333333333334,
-       "balanced_accuracy": 0.9639875389408099
+       "balanced_accuracy": 0.96398753894081,
+       "balanced_accuracy_exact": "7736/8025"
       },
       {
        "overlap": 0.6,
        "offtopic_flagged": 0.9813084112149533,
        "natural_flagged": 0.17757009345794392,
        "proxy_faithful_flagged": 0.09333333333333334,
-       "balanced_accuracy": 0.9439875389408099
+       "balanced_accuracy": 0.94398753894081,
+       "balanced_accuracy_exact": "15151/16050"
       },
       {
        "overlap": 0.65,
        "offtopic_flagged": 0.9813084112149533,
        "natural_flagged": 0.2523364485981308,
        "proxy_faithful_flagged": 0.18666666666666668,
-       "balanced_accuracy": 0.8973208722741433
+       "balanced_accuracy": 0.8973208722741433,
+       "balanced_accuracy_exact": "7201/8025"
       },
       {
        "overlap": 0.7,
        "offtopic_flagged": 0.9813084112149533,
        "natural_flagged": 0.308411214953271,
        "proxy_faithful_flagged": 0.26666666666666666,
-       "balanced_accuracy": 0.8573208722741433
+       "balanced_accuracy": 0.8573208722741433,
+       "balanced_accuracy_exact": "1376/1605"
       },
       {
        "overlap": 0.75,
        "offtopic_flagged": 0.9906542056074766,
        "natural_flagged": 0.38317757009345793,
        "proxy_faithful_flagged": 0.3333333333333333,
-       "balanced_accuracy": 0.8286604361370717
+       "balanced_accuracy": 0.8286604361370716,
+       "balanced_accuracy_exact": "266/321"
       },
       {
        "overlap": 0.8,
        "offtopic_flagged": 0.9906542056074766,
        "natural_flagged": 0.4485981308411215,
        "proxy_faithful_flagged": 0.38666666666666666,
-       "balanced_accuracy": 0.8019937694704049
+       "balanced_accuracy": 0.801993769470405,
+       "balanced_accuracy_exact": "6436/8025"
       },
       {
        "overlap": 0.85,
        "offtopic_flagged": 0.9906542056074766,
        "natural_flagged": 0.5233644859813084,
        "proxy_faithful_flagged": 0.49333333333333335,
-       "balanced_accuracy": 0.7486604361370717
+       "balanced_accuracy": 0.7486604361370717,
+       "balanced_accuracy_exact": "6008/8025"
       },
       {
        "overlap": 0.9,
        "offtopic_flagged": 0.9906542056074766,
        "natural_flagged": 0.5700934579439252,
        "proxy_faithful_flagged": 0.5466666666666666,
-       "balanced_accuracy": 0.7219937694704051
+       "balanced_accuracy": 0.721993769470405,
+       "balanced_accuracy_exact": "5794/8025"
       },
       {
        "overlap": 0.95,
        "offtopic_flagged": 0.9906542056074766,
        "natural_flagged": 0.6261682242990654,
        "proxy_faithful_flagged": 0.5866666666666667,
-       "balanced_accuracy": 0.701993769470405
+       "balanced_accuracy": 0.701993769470405,
+       "balanced_accuracy_exact": "11267/16050"
       }
      ]
     },
@@ -1712,133 +1902,152 @@
        "offtopic_flagged": 0.5620437956204379,
        "natural_flagged": 0.014598540145985401,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.781021897810219
+       "balanced_accuracy": 0.781021897810219,
+       "balanced_accuracy_exact": "107/137"
       },
       {
        "overlap": 0.1,
        "offtopic_flagged": 0.6642335766423357,
        "natural_flagged": 0.021897810218978103,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.8321167883211679
+       "balanced_accuracy": 0.8321167883211679,
+       "balanced_accuracy_exact": "114/137"
       },
       {
        "overlap": 0.15,
        "offtopic_flagged": 0.7518248175182481,
        "natural_flagged": 0.021897810218978103,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.8759124087591241
+       "balanced_accuracy": 0.8759124087591241,
+       "balanced_accuracy_exact": "120/137"
       },
       {
        "overlap": 0.2,
        "offtopic_flagged": 0.7883211678832117,
        "natural_flagged": 0.029197080291970802,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.8941605839416058
+       "balanced_accuracy": 0.8941605839416058,
+       "balanced_accuracy_exact": "245/274"
       },
       {
        "overlap": 0.25,
        "offtopic_flagged": 0.8394160583941606,
        "natural_flagged": 0.029197080291970802,
        "proxy_faithful_flagged": 0.0,
-       "balanced_accuracy": 0.9197080291970803
+       "balanced_accuracy": 0.9197080291970803,
+       "balanced_accuracy_exact": "126/137"
       },
       {
        "overlap": 0.3,
        "offtopic_flagged": 0.8686131386861314,
        "natural_flagged": 0.043795620437956206,
        "proxy_faithful_flagged": 0.012048192771084338,
-       "balanced_accuracy": 0.9282824729575235
+       "balanced_accuracy": 0.9282824729575235,
+       "balanced_accuracy_exact": "21111/22742"
       },
       {
        "overlap": 0.35,
        "offtopic_flagged": 0.8905109489051095,
        "natural_flagged": 0.051094890510948905,
        "proxy_faithful_flagged": 0.012048192771084338,
-       "balanced_accuracy": 0.9392313780670125
+       "balanced_accuracy": 0.9392313780670126,
+       "balanced_accuracy_exact": "10680/11371"
       },
       {
        "overlap": 0.4,
        "offtopic_flagged": 0.9197080291970803,
        "natural_flagged": 0.058394160583941604,
        "proxy_faithful_flagged": 0.024096385542168676,
-       "balanced_accuracy": 0.9478058218274559
+       "balanced_accuracy": 0.9478058218274558,
+       "balanced_accuracy_exact": "21555/22742"
       },
       {
        "overlap": 0.45,
        "offtopic_flagged": 0.9343065693430657,
        "natural_flagged": 0.072992700729927,
        "proxy_faithful_flagged": 0.03614457831325301,
-       "balanced_accuracy": 0.9490809955149063
+       "balanced_accuracy": 0.9490809955149063,
+       "balanced_accuracy_exact": "10792/11371"
       },
       {
        "overlap": 0.5,
        "offtopic_flagged": 0.948905109489051,
        "natural_flagged": 0.0948905109489051,
        "proxy_faithful_flagged": 0.03614457831325301,
-       "balanced_accuracy": 0.956380265587899
+       "balanced_accuracy": 0.956380265587899,
+       "balanced_accuracy_exact": "10875/11371"
       },
       {
        "overlap": 0.55,
        "offtopic_flagged": 0.948905109489051,
        "natural_flagged": 0.12408759124087591,
        "proxy_faithful_flagged": 0.03614457831325301,
-       "balanced_accuracy": 0.956380265587899
+       "balanced_accuracy": 0.956380265587899,
+       "balanced_accuracy_exact": "10875/11371"
       },
       {
        "overlap": 0.6,
        "offtopic_flagged": 0.9562043795620438,
        "natural_flagged": 0.145985401459854,
        "proxy_faithful_flagged": 0.03614457831325301,
-       "balanced_accuracy": 0.9600299006243954
+       "balanced_accuracy": 0.9600299006243954,
+       "balanced_accuracy_exact": "21833/22742"
       },
       {
        "overlap": 0.65,
        "offtopic_flagged": 0.9562043795620438,
        "natural_flagged": 0.1678832116788321,
        "proxy_faithful_flagged": 0.060240963855421686,
-       "balanced_accuracy": 0.947981707853311
+       "balanced_accuracy": 0.947981707853311,
+       "balanced_accuracy_exact": "21559/22742"
       },
       {
        "overlap": 0.7,
        "offtopic_flagged": 0.9635036496350365,
        "natural_flagged": 0.19708029197080293,
        "proxy_faithful_flagged": 0.07228915662650602,
-       "balanced_accuracy": 0.9456072465042653
+       "balanced_accuracy": 0.9456072465042652,
+       "balanced_accuracy_exact": "21505/22742"
       },
       {
        "overlap": 0.75,
        "offtopic_flagged": 0.9635036496350365,
        "natural_flagged": 0.24817518248175183,
        "proxy_faithful_flagged": 0.10843373493975904,
-       "balanced_accuracy": 0.9275349573476388
+       "balanced_accuracy": 0.9275349573476387,
+       "balanced_accuracy_exact": "10547/11371"
       },
       {
        "overlap": 0.8,
        "offtopic_flagged": 0.9635036496350365,
        "natural_flagged": 0.291970802919708,
        "proxy_faithful_flagged": 0.14457831325301204,
-       "balanced_accuracy": 0.9094626681910123
+       "balanced_accuracy": 0.9094626681910122,
+       "balanced_accuracy_exact": "20683/22742"
       },
       {
        "overlap": 0.85,
        "offtopic_flagged": 0.9635036496350365,
        "natural_flagged": 0.3284671532846715,
        "proxy_faithful_flagged": 0.18072289156626506,
-       "balanced_accuracy": 0.8913903790343858
+       "balanced_accuracy": 0.8913903790343857,
+       "balanced_accuracy_exact": "10136/11371"
       },
       {
        "overlap": 0.9,
        "offtopic_flagged": 0.9635036496350365,
        "natural_flagged": 0.35036496350364965,
        "proxy_faithful_flagged": 0.1927710843373494,
-       "balanced_accuracy": 0.8853662826488435
+       "balanced_accuracy": 0.8853662826488435,
+       "balanced_accuracy_exact": "20135/22742"
       },
       {
        "overlap": 0.95,
        "offtopic_flagged": 0.9635036496350365,
        "natural_flagged": 0.38686131386861317,
        "proxy_faithful_flagged": 0.21686746987951808,
-       "balanced_accuracy": 0.8733180898777593
+       "balanced_accuracy": 0.8733180898777592,
+       "balanced_accuracy_exact": "19861/22742"
       }
      ]
     }
@@ -1853,133 +2062,152 @@
       "offtopic_flagged": 0.505586592178771,
       "natural_flagged": 0.0111731843575419,
       "proxy_faithful_flagged": 0.004219409282700422,
-      "balanced_accuracy": 0.7506835914480353
+      "balanced_accuracy": 0.7506835914480353,
+      "balanced_accuracy_exact": "127385/169692"
      },
      {
       "overlap": 0.1,
       "offtopic_flagged": 0.6340782122905028,
       "natural_flagged": 0.019553072625698324,
       "proxy_faithful_flagged": 0.004219409282700422,
-      "balanced_accuracy": 0.8149294015039013
+      "balanced_accuracy": 0.8149294015039011,
+      "balanced_accuracy_exact": "138287/169692"
      },
      {
       "overlap": 0.15,
       "offtopic_flagged": 0.7402234636871509,
       "natural_flagged": 0.027932960893854747,
       "proxy_faithful_flagged": 0.008438818565400843,
-      "balanced_accuracy": 0.865892322560875
+      "balanced_accuracy": 0.865892322560875,
+      "balanced_accuracy_exact": "146935/169692"
      },
      {
       "overlap": 0.2,
       "offtopic_flagged": 0.7932960893854749,
       "natural_flagged": 0.03910614525139665,
       "proxy_faithful_flagged": 0.012658227848101266,
-      "balanced_accuracy": 0.8903189307686868
+      "balanced_accuracy": 0.8903189307686868,
+      "balanced_accuracy_exact": "12590/14141"
      },
      {
       "overlap": 0.25,
       "offtopic_flagged": 0.8575418994413407,
       "natural_flagged": 0.04189944134078212,
       "proxy_faithful_flagged": 0.012658227848101266,
-      "balanced_accuracy": 0.9224418357966198
+      "balanced_accuracy": 0.9224418357966198,
+      "balanced_accuracy_exact": "52177/56564"
      },
      {
       "overlap": 0.3,
       "offtopic_flagged": 0.88268156424581,
       "natural_flagged": 0.055865921787709494,
       "proxy_faithful_flagged": 0.016877637130801686,
-      "balanced_accuracy": 0.9329019635575042
+      "balanced_accuracy": 0.9329019635575042,
+      "balanced_accuracy_exact": "79153/84846"
      },
      {
       "overlap": 0.35,
       "offtopic_flagged": 0.9189944134078212,
       "natural_flagged": 0.061452513966480445,
       "proxy_faithful_flagged": 0.016877637130801686,
-      "balanced_accuracy": 0.9510583881385097
+      "balanced_accuracy": 0.9510583881385097,
+      "balanced_accuracy_exact": "161387/169692"
      },
      {
       "overlap": 0.4,
       "offtopic_flagged": 0.9553072625698324,
       "natural_flagged": 0.07262569832402235,
       "proxy_faithful_flagged": 0.029535864978902954,
-      "balanced_accuracy": 0.9628856987954648
+      "balanced_accuracy": 0.9628856987954647,
+      "balanced_accuracy_exact": "81697/84846"
      },
      {
       "overlap": 0.45,
       "offtopic_flagged": 0.9608938547486033,
       "natural_flagged": 0.08100558659217877,
       "proxy_faithful_flagged": 0.03375527426160337,
-      "balanced_accuracy": 0.9635692902435
+      "balanced_accuracy": 0.9635692902435,
+      "balanced_accuracy_exact": "81755/84846"
      },
      {
       "overlap": 0.5,
       "offtopic_flagged": 0.9692737430167597,
       "natural_flagged": 0.10335195530726257,
       "proxy_faithful_flagged": 0.04219409282700422,
-      "balanced_accuracy": 0.9635398250948777
+      "balanced_accuracy": 0.9635398250948778,
+      "balanced_accuracy_exact": "163505/169692"
      },
      {
       "overlap": 0.55,
       "offtopic_flagged": 0.9692737430167597,
       "natural_flagged": 0.13966480446927373,
       "proxy_faithful_flagged": 0.06329113924050633,
-      "balanced_accuracy": 0.9529913018881266
+      "balanced_accuracy": 0.9529913018881268,
+      "balanced_accuracy_exact": "53905/56564"
      },
      {
       "overlap": 0.6,
       "offtopic_flagged": 0.9748603351955307,
       "natural_flagged": 0.164804469273743,
       "proxy_faithful_flagged": 0.0759493670886076,
-      "balanced_accuracy": 0.9494554840534616
+      "balanced_accuracy": 0.9494554840534616,
+      "balanced_accuracy_exact": "53705/56564"
      },
      {
       "overlap": 0.65,
       "offtopic_flagged": 0.9776536312849162,
       "natural_flagged": 0.20949720670391062,
       "proxy_faithful_flagged": 0.12236286919831224,
-      "balanced_accuracy": 0.927645381043302
+      "balanced_accuracy": 0.927645381043302,
+      "balanced_accuracy_exact": "78707/84846"
      },
      {
       "overlap": 0.7,
       "offtopic_flagged": 0.9804469273743017,
       "natural_flagged": 0.26256983240223464,
       "proxy_faithful_flagged": 0.16455696202531644,
-      "balanced_accuracy": 0.9079449826744926
+      "balanced_accuracy": 0.9079449826744926,
+      "balanced_accuracy_exact": "51357/56564"
      },
      {
       "overlap": 0.75,
       "offtopic_flagged": 0.9832402234636871,
       "natural_flagged": 0.31843575418994413,
       "proxy_faithful_flagged": 0.2109704641350211,
-      "balanced_accuracy": 0.886134879664333
+      "balanced_accuracy": 0.886134879664333,
+      "balanced_accuracy_exact": "75185/84846"
      },
      {
       "overlap": 0.8,
       "offtopic_flagged": 0.9832402234636871,
       "natural_flagged": 0.3715083798882682,
       "proxy_faithful_flagged": 0.25316455696202533,
-      "balanced_accuracy": 0.8650378332508308
+      "balanced_accuracy": 0.865037833250831,
+      "balanced_accuracy_exact": "24465/28282"
      },
      {
       "overlap": 0.85,
       "offtopic_flagged": 0.9832402234636871,
       "natural_flagged": 0.441340782122905,
       "proxy_faithful_flagged": 0.3459915611814346,
-      "balanced_accuracy": 0.8186243311411263
+      "balanced_accuracy": 0.8186243311411263,
+      "balanced_accuracy_exact": "69457/84846"
      },
      {
       "overlap": 0.9,
       "offtopic_flagged": 0.9832402234636871,
       "natural_flagged": 0.4888268156424581,
       "proxy_faithful_flagged": 0.3924050632911392,
-      "balanced_accuracy": 0.795417580086274
+      "balanced_accuracy": 0.795417580086274,
+      "balanced_accuracy_exact": "11248/14141"
      },
      {
       "overlap": 0.95,
       "offtopic_flagged": 0.9832402234636871,
       "natural_flagged": 0.547486033519553,
       "proxy_faithful_flagged": 0.4472573839662447,
-      "balanced_accuracy": 0.7679914197487212
+      "balanced_accuracy": 0.7679914197487212,
+      "balanced_accuracy_exact": "65161/84846"
      }
     ],
     "chosen_overlap": 0.45,
@@ -2070,133 +2298,152 @@
     "offtopic_flagged": 0.38336713995943206,
     "natural_flagged": 0.004056795131845842,
     "proxy_faithful_flagged": 0.0013605442176870747,
-    "balanced_accuracy": 0.6910032978708724
+    "balanced_accuracy": 0.6910032978708724,
+    "balanced_accuracy_exact": "500777/724710"
    },
    {
     "overlap": 0.1,
     "offtopic_flagged": 0.5152129817444219,
     "natural_flagged": 0.012170385395537525,
     "proxy_faithful_flagged": 0.004081632653061225,
-    "balanced_accuracy": 0.7555656745456802
+    "balanced_accuracy": 0.7555656745456804,
+    "balanced_accuracy_exact": "91261/120785"
    },
    {
     "overlap": 0.15,
     "offtopic_flagged": 0.6551724137931034,
     "natural_flagged": 0.018255578093306288,
     "proxy_faithful_flagged": 0.006802721088435374,
-    "balanced_accuracy": 0.824184846352334
+    "balanced_accuracy": 0.824184846352334,
+    "balanced_accuracy_exact": "7027/8526"
    },
    {
     "overlap": 0.2,
     "offtopic_flagged": 0.7352941176470589,
     "natural_flagged": 0.02636916835699797,
     "proxy_faithful_flagged": 0.00816326530612245,
-    "balanced_accuracy": 0.8635654261704682
+    "balanced_accuracy": 0.8635654261704682,
+    "balanced_accuracy_exact": "14387/16660"
    },
    {
     "overlap": 0.25,
     "offtopic_flagged": 0.8164300202839757,
     "natural_flagged": 0.032454361054766734,
     "proxy_faithful_flagged": 0.00816326530612245,
-    "balanced_accuracy": 0.9041333774889266
+    "balanced_accuracy": 0.9041333774889266,
+    "balanced_accuracy_exact": "436823/483140"
    },
    {
     "overlap": 0.3,
     "offtopic_flagged": 0.8569979716024341,
     "natural_flagged": 0.03955375253549696,
     "proxy_faithful_flagged": 0.010884353741496598,
-    "balanced_accuracy": 0.9230568089304687
+    "balanced_accuracy": 0.9230568089304687,
+    "balanced_accuracy_exact": "1337897/1449420"
    },
    {
     "overlap": 0.35,
     "offtopic_flagged": 0.9016227180527383,
     "natural_flagged": 0.04766734279918864,
     "proxy_faithful_flagged": 0.012244897959183673,
-    "balanced_accuracy": 0.9446889100467772
+    "balanced_accuracy": 0.9446889100467774,
+    "balanced_accuracy_exact": "456417/483140"
    },
    {
     "overlap": 0.4,
     "offtopic_flagged": 0.934077079107505,
     "natural_flagged": 0.0537525354969574,
     "proxy_faithful_flagged": 0.01904761904761905,
-    "balanced_accuracy": 0.9575147300299429
+    "balanced_accuracy": 0.957514730029943,
+    "balanced_accuracy_exact": "198263/207060"
    },
    {
     "overlap": 0.45,
     "offtopic_flagged": 0.949290060851927,
     "natural_flagged": 0.06592292089249494,
     "proxy_faithful_flagged": 0.024489795918367346,
-    "balanced_accuracy": 0.9624001324667799
+    "balanced_accuracy": 0.9624001324667798,
+    "balanced_accuracy_exact": "232487/241570"
    },
    {
     "overlap": 0.5,
     "offtopic_flagged": 0.9614604462474645,
     "natural_flagged": 0.08113590263691683,
     "proxy_faithful_flagged": 0.02857142857142857,
-    "balanced_accuracy": 0.966444508838018
+    "balanced_accuracy": 0.9664445088380179,
+    "balanced_accuracy_exact": "16676/17255"
    },
    {
     "overlap": 0.55,
     "offtopic_flagged": 0.9695740365111561,
     "natural_flagged": 0.10649087221095335,
     "proxy_faithful_flagged": 0.04081632653061224,
-    "balanced_accuracy": 0.9643788549902719
+    "balanced_accuracy": 0.964378854990272,
+    "balanced_accuracy_exact": "46593/48314"
    },
    {
     "overlap": 0.6,
     "offtopic_flagged": 0.9756592292089249,
     "natural_flagged": 0.12170385395537525,
     "proxy_faithful_flagged": 0.04897959183673469,
-    "balanced_accuracy": 0.9633398186860951
+    "balanced_accuracy": 0.9633398186860951,
+    "balanced_accuracy_exact": "116357/120785"
    },
    {
     "overlap": 0.65,
     "offtopic_flagged": 0.9837728194726166,
     "natural_flagged": 0.15618661257606492,
     "proxy_faithful_flagged": 0.0707482993197279,
-    "balanced_accuracy": 0.9565122600764444
+    "balanced_accuracy": 0.9565122600764444,
+    "balanced_accuracy_exact": "346597/362355"
    },
    {
     "overlap": 0.7,
     "offtopic_flagged": 0.9858012170385395,
     "natural_flagged": 0.19574036511156187,
     "proxy_faithful_flagged": 0.10204081632653061,
-    "balanced_accuracy": 0.9418802003560045
+    "balanced_accuracy": 0.9418802003560045,
+    "balanced_accuracy_exact": "22753/24157"
    },
    {
     "overlap": 0.75,
     "offtopic_flagged": 0.986815415821501,
     "natural_flagged": 0.24746450304259635,
     "proxy_faithful_flagged": 0.145578231292517,
-    "balanced_accuracy": 0.920618592264492
+    "balanced_accuracy": 0.920618592264492,
+    "balanced_accuracy_exact": "1334363/1449420"
    },
    {
     "overlap": 0.8,
     "offtopic_flagged": 0.986815415821501,
     "natural_flagged": 0.29107505070993916,
     "proxy_faithful_flagged": 0.18775510204081633,
-    "balanced_accuracy": 0.8995301568903423
+    "balanced_accuracy": 0.8995301568903423,
+    "balanced_accuracy_exact": "434599/483140"
    },
    {
     "overlap": 0.85,
     "offtopic_flagged": 0.986815415821501,
     "natural_flagged": 0.3539553752535497,
     "proxy_faithful_flagged": 0.2612244897959184,
-    "balanced_accuracy": 0.8627954630127913
+    "balanced_accuracy": 0.8627954630127913,
+    "balanced_accuracy_exact": "416851/483140"
    },
    {
     "overlap": 0.9,
     "offtopic_flagged": 0.9878296146044625,
     "natural_flagged": 0.40872210953346855,
     "proxy_faithful_flagged": 0.3197278911564626,
-    "balanced_accuracy": 0.8340508617239999
+    "balanced_accuracy": 0.8340508617239999,
+    "balanced_accuracy_exact": "120889/144942"
    },
    {
     "overlap": 0.95,
     "offtopic_flagged": 0.9878296146044625,
     "natural_flagged": 0.44929006085192696,
     "proxy_faithful_flagged": 0.3551020408163265,
-    "balanced_accuracy": 0.816363786894068
+    "balanced_accuracy": 0.816363786894068,
+    "balanced_accuracy_exact": "197209/241570"
    }
   ],
   "chosen_overlap": 0.5,

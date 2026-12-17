@@ -35,6 +35,7 @@ import re
 import statistics
 import sys
 from collections import defaultdict
+from fractions import Fraction
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -70,6 +71,16 @@ def flagged_share(min_overlaps: list[float], tau: float) -> float | None:
     return sum(m < tau for m in min_overlaps) / len(min_overlaps)
 
 
+def exact_balanced_accuracy(off: list[float], proxy_ok: list[float], tau: float) -> Fraction | None:
+    """Balanced accuracy as an exact fraction, so equal scores compare equal and D-038's tie
+    rule (the lowest threshold) cannot be decided by floating-point noise."""
+    if not off or not proxy_ok:
+        return None
+    tpr = Fraction(sum(m < tau for m in off), len(off))
+    tnr = Fraction(sum(m >= tau for m in proxy_ok), len(proxy_ok))
+    return (tpr + tnr) / 2
+
+
 def table(natural: list[float], proxy_ok: list[float], off: list[float]) -> list[dict]:
     """D-038's grid: ``tpr`` = off-topic answers flagged, ``tnr`` = proxy-faithful answers
     not flagged (the proxy: the gold answer is in the shown passages)."""
@@ -77,14 +88,15 @@ def table(natural: list[float], proxy_ok: list[float], off: list[float]) -> list
     for tau in GRID:
         tpr = flagged_share(off, tau)
         proxy_flagged = flagged_share(proxy_ok, tau)
-        tnr = None if proxy_flagged is None else 1 - proxy_flagged
+        exact = exact_balanced_accuracy(off, proxy_ok, tau)
         rows.append(
             {
                 "overlap": tau,
                 "offtopic_flagged": tpr,
                 "natural_flagged": flagged_share(natural, tau),
                 "proxy_faithful_flagged": proxy_flagged,
-                "balanced_accuracy": None if tpr is None or tnr is None else (tpr + tnr) / 2,
+                "balanced_accuracy": None if exact is None else float(exact),
+                "balanced_accuracy_exact": None if exact is None else str(exact),
             }
         )
     return rows
@@ -107,7 +119,8 @@ def choose(rows: list[dict]) -> float | None:
     scored = [r for r in rows if r["balanced_accuracy"] is not None]
     if not scored:
         return None
-    return max(scored, key=lambda r: (r["balanced_accuracy"], -r["overlap"]))["overlap"]
+    best = max(scored, key=lambda r: (Fraction(r["balanced_accuracy_exact"]), -r["overlap"]))
+    return best["overlap"]
 
 
 def load_run(run_dir: Path) -> tuple[str, str, list[Record], dict[str, dict]]:
@@ -137,6 +150,12 @@ def measure(runs: list[Path], examples_out: Path | None) -> dict:
         except ValueError as err:
             print("skip:", run_dir.name, "-", err, file=sys.stderr)
             continue
+        for other, g, _, _ in by_lang[lang]:
+            if g == generator:
+                raise ValueError(
+                    f"two completed val runs for {generator} in {lang}: {other.name} and "
+                    f"{run_dir.name}; keep one, so the summary and the pooled totals agree"
+                )
         by_lang[lang].append((run_dir, generator, records, conditions))
 
     dataset = load_pinned_dataset()
@@ -177,14 +196,14 @@ def measure(runs: list[Path], examples_out: Path | None) -> dict:
                     if off_scored:
                         off.append(min(o for _, o in off_scored))
                 if examples_out is not None and lowest < 0.5:
-                    weak = [(round(o, 2), text) for text, o in scored]
+                    weak = [(round(o, 2), text) for text, o in scored if o < 0.5]
                     examples.append(
                         {
                             "run": run_dir.name,
                             "id": rec.id,
                             "answer_in_evidence": aie,
                             "lowest": round(lowest, 3),
-                            "claims": [w for w in weak if w[0] < 0.5],
+                            "claims": weak,
                             "answer": rec.answer,
                         }
                     )

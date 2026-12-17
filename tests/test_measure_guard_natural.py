@@ -4,9 +4,11 @@ import importlib.util
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
+from indichallu.data.schema import Split
 from indichallu.detection.overlap import IdfTable
 from indichallu.eval.offtopic import GRID
 
@@ -76,6 +78,13 @@ def test_table_and_choose_follow_d038_rule():
     assert guard.choose(guard.table([], [], [])) is None
 
 
+def test_exactly_tied_scores_pick_the_lowest_threshold():
+    # every threshold scores exactly 2/3; floats computed the long way differ in the last bit
+    rows = guard.table([], [0.9, 1.0, 1.0], [0.025, 0.9, 1.0])
+    assert {r["balanced_accuracy_exact"] for r in rows} == {"2/3"}
+    assert guard.choose(rows) == 0.05
+
+
 def test_by_category_counts_and_shares():
     acc = {
         "aie_true": [1.0, 0.4],
@@ -108,6 +117,36 @@ def test_load_run_reads_a_completed_val_run(tmp_path):
     lang, generator, records, conditions = guard.load_run(run)
     assert (lang, generator, len(records)) == ("hi", "qwen3-4b", 1)
     assert conditions["hi-q1"]["answer_in_evidence"] is True
+
+
+def test_two_runs_of_the_same_generator_and_language_are_refused(tmp_path):
+    _write_run(tmp_path, "t56-qwen3-4b-hi-val", "completed", "val")
+    second = tmp_path / "20261217-010000-t56-qwen3-4b-hi-val-ffff0000"
+    second.mkdir()
+    for f in (tmp_path / "20261217-000000-t56-qwen3-4b-hi-val-abcd1234").iterdir():
+        (second / f.name).write_bytes(f.read_bytes())
+    with pytest.raises(ValueError, match="two completed val runs"):
+        guard.measure(sorted(tmp_path.iterdir()), None)
+
+
+def test_examples_keep_claims_below_the_raw_threshold(tmp_path, monkeypatch):
+    # a claim at 0.499 is listed, with its score rounded only for display
+    monkeypatch.setattr(
+        guard, "claim_overlaps", lambda rec, idf: [("एक दावा", 0.499), ("दूसरा", 0.9)]
+    )
+    run = _write_run(tmp_path, "t56-qwen3-4b-hi-val", "completed", "val")
+    monkeypatch.setattr(guard, "load_pinned_dataset", lambda: None)
+    monkeypatch.setattr(guard, "verified_local_path", lambda *a: None)
+
+    ds = SimpleNamespace(passages=[SimpleNamespace(passage_id="p1", text=PASSAGE)])
+    monkeypatch.setattr(guard, "load_indicqa", lambda *a: ds)
+    monkeypatch.setattr(
+        guard, "split_dataset", lambda ds: SimpleNamespace(of_passage=lambda pid: Split.TRAIN)
+    )
+    out = tmp_path / "ex.jsonl"
+    guard.measure([run], out)
+    (example,) = [json.loads(line) for line in out.read_text(encoding="utf-8").splitlines()]
+    assert example["claims"] == [[0.5, "एक दावा"]]
 
 
 @pytest.mark.parametrize(
