@@ -85,6 +85,13 @@ JOSHI_NAMES = {"pa": "eastern punjabi"}  # every other language: its English nam
 RESOURCE_LEVELS = {"hi": 4, "bn": 3, "ta": 3, "mr": 2, "pa": 2, "te": 1, "kn": 1, "ml": 1, "gu": 1}
 
 
+@pytest.mark.parametrize("code", DECK_LANGUAGES)
+def test_resource_level_is_valid_for_every_language(code):
+    level = LANGS[code].resource_level
+    assert type(level) is int
+    assert 0 <= level <= 5
+
+
 def test_resource_levels_are_the_cited_joshi_classes():
     assert {code: lang.resource_level for code, lang in LANGS.items()} == RESOURCE_LEVELS
     header = (ROOT / "configs" / "languages.yaml").read_text("utf-8")
@@ -106,10 +113,24 @@ def test_resource_levels_match_the_authors_file():
         assert int(table[JOSHI_NAMES.get(code, lang.name.lower())]) == lang.resource_level, code
 
 
-def test_resource_level_is_a_joshi_class(tmp_path):
-    for bad in ("6", "-1"):
-        with pytest.raises(ValidationError):
-            load_languages(_write(tmp_path, "languages:\n  hi:" + GOOD_ENTRY.replace("null", bad)))
+@pytest.mark.parametrize("bad", ["6", "-1", "null", '"3"', "3.0", "true", "false"])
+def test_resource_level_is_a_joshi_class(tmp_path, bad):
+    entry = GOOD_ENTRY.replace("resource_level: 4", f"resource_level: {bad}")
+    with pytest.raises(ValidationError, match="resource_level"):
+        load_languages(_write(tmp_path, "languages:\n  hi:" + entry))
+
+
+def test_resource_level_is_required(tmp_path):
+    entry = GOOD_ENTRY.replace("    resource_level: 4\n", "")
+    with pytest.raises(ValidationError, match="resource_level"):
+        load_languages(_write(tmp_path, "languages:\n  hi:" + entry))
+
+
+@pytest.mark.parametrize("level", range(6))
+def test_resource_level_accepts_all_valid_classes(tmp_path, level):
+    entry = GOOD_ENTRY.replace("resource_level: 4", f"resource_level: {level}")
+    langs = load_languages(_write(tmp_path, "languages:\n  hi:" + entry))
+    assert langs["hi"].resource_level == level
 
 
 # --- the loader rejects malformed configs ---------------------------------------------
@@ -132,7 +153,7 @@ GOOD_ENTRY = """
     family: indo-aryan
     indictrans2_code: hin_Deva
     indicqa_file: data/indicqa.hi.json
-    resource_level: null
+    resource_level: 4
     enabled: true
 """
 
