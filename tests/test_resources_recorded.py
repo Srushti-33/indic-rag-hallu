@@ -186,7 +186,8 @@ def test_check_catches_unrecorded_models_and_revisions(tmp_path, yaml_text, expe
     configs = tmp_path / "configs"
     configs.mkdir()
     (configs / "x.yaml").write_text(yaml_text, encoding="utf-8")
-    problems = missing_from_resources(collect_model_refs(configs), resources_text)
+    refs = collect_model_refs(configs)
+    problems = missing_from_resources(refs, resources_text)
     assert len(problems) == len(expected)
     for problem, fragment in zip(problems, expected, strict=True):
         assert fragment in problem
