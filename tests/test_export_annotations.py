@@ -1,0 +1,139 @@
+import importlib.util
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+
+from indichallu.annotate import core
+from indichallu.data.schema import Record, read_jsonl, write_jsonl
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location(
+    "export_annotations", ROOT / "scripts" / "export_annotations.py"
+)
+export_annotations = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(export_annotations)
+
+H3 = "छोटे किसानों को हर साल 8,000 रुपये तीन किस्तों में मिलते हैं।"
+NOW = datetime(2026, 12, 15, tzinfo=UTC)
+
+
+def record(rid="hi-000001"):
+    return Record.model_validate(
+        {
+            "id": rid,
+            "lang": "hi",
+            "split": "test",
+            "source": "natural",
+            "question": "किसान सहायता योजना में किसानों को कितनी राशि मिलती है?",
+            "retrieved": [
+                {
+                    "passage_id": "p1",
+                    "text": "किसान सहायता योजना की शुरुआत 2019 में हुई थी।",
+                    "score": 0.9,
+                    "rank": 1,
+                    "is_gold": True,
+                }
+            ],
+            "generator": {
+                "model": "m",
+                "revision": "r",
+                "decoding": {"temperature": 0.0, "max_new_tokens": 8},
+            },
+            "answer": H3,
+        }
+    )
+
+
+def setup_paths(tmp_path, monkeypatch):
+    monkeypatch.setattr(export_annotations, "ROOT", tmp_path)
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    items_path = tmp_path / "items.jsonl"
+    saves_path = tmp_path / "saves.jsonl"
+    out_path = data_dir / "export.jsonl"
+    write_jsonl([record()], items_path)
+    return items_path, saves_path, out_path
+
+
+def test_labelled_save_is_exported(tmp_path, monkeypatch):
+    items_path, saves_path, out_path = setup_paths(tmp_path, monkeypatch)
+
+    it = core.blind_item(record())
+    spans = core.new_span(it, [], *core.find_text(H3, "8,000"), "NUMERICAL", "conflict")
+    core.Store(saves_path).save(
+        core.make_annotation(it, "a1", "hallucinated", spans, guidelines="0.1", now=NOW)
+    )
+
+    export_annotations.main(
+        ["--items", str(items_path), "--saves", str(saves_path), "--out", str(out_path)]
+    )
+
+    (exported,) = list(read_jsonl(out_path))
+    assert exported.labels.response.value == "hallucinated"
+    assert exported.claims == []
+
+
+def test_flagged_save_without_labels_is_skipped_and_counted(tmp_path, monkeypatch, capsys):
+    items_path, saves_path, out_path = setup_paths(tmp_path, monkeypatch)
+
+    it = core.blind_item(record())
+    core.Store(saves_path).save(
+        core.make_annotation(it, "a1", None, [], True, "unclear", "0.1", NOW)
+    )
+
+    export_annotations.main(
+        ["--items", str(items_path), "--saves", str(saves_path), "--out", str(out_path)]
+    )
+
+    assert list(read_jsonl(out_path)) == []
+
+    output = capsys.readouterr().out
+    assert "Wrote 0 labelled records" in output
+    assert "omitted 1 flagged items without labels" in output
+
+
+def test_unknown_item_id_stops_export(tmp_path, monkeypatch, capsys):
+    items_path, saves_path, out_path = setup_paths(tmp_path, monkeypatch)
+
+    unknown = core.blind_item(record("hi-999999"))
+    core.Store(saves_path).save(
+        core.make_annotation(unknown, "a1", "faithful", [], guidelines="0.1", now=NOW)
+    )
+
+    with pytest.raises(SystemExit) as exc:
+        export_annotations.main(
+            [
+                "--items",
+                str(items_path),
+                "--saves",
+                str(saves_path),
+                "--out",
+                str(out_path),
+            ]
+        )
+
+    assert exc.value.code == 2
+    assert "not found in the items file" in capsys.readouterr().err
+    assert not out_path.exists()
+
+
+def test_output_outside_data_is_refused(tmp_path, monkeypatch, capsys):
+    items_path, saves_path, _ = setup_paths(tmp_path, monkeypatch)
+    outside_path = tmp_path / "private-export.jsonl"
+
+    with pytest.raises(SystemExit) as exc:
+        export_annotations.main(
+            [
+                "--items",
+                str(items_path),
+                "--saves",
+                str(saves_path),
+                "--out",
+                str(outside_path),
+            ]
+        )
+
+    assert exc.value.code == 2
+    assert "annotations are private" in capsys.readouterr().err
+    assert not outside_path.exists()
