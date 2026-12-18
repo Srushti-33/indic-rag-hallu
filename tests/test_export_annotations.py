@@ -212,25 +212,60 @@ def test_output_in_data_but_outside_the_ignored_folder_is_refused(tmp_path, monk
     assert not out_path.exists()
 
 
-def test_output_may_not_overwrite_the_saves_or_the_items(tmp_path, monkeypatch, capsys):
+def test_an_existing_file_is_never_overwritten(tmp_path, monkeypatch, capsys):
     items_path, saves_path, _ = setup_paths(tmp_path, monkeypatch)
     it = core.blind_item(record())
     core.Store(saves_path).save(
         core.make_annotation(it, "a1", "faithful", [], guidelines="0.1", now=NOW)
     )
-    # both inputs inside data/annotations/, so only the overwrite check can refuse them
+    # all inside data/annotations/, so only the overwrite check can refuse them
     inside_saves = tmp_path / "data" / "annotations" / "saves.jsonl"
     inside_items = tmp_path / "data" / "annotations" / "items.jsonl"
     saves_path.replace(inside_saves)
     write_jsonl([record()], inside_items)
-    saves_before = inside_saves.read_bytes()
-    items_before = inside_items.read_bytes()
+    other_saves = tmp_path / "data" / "annotations" / "saves-a2.jsonl"
+    other_saves.write_bytes(inside_saves.read_bytes())
+    targets = (inside_saves, inside_items, other_saves)
+    before = [t.read_bytes() for t in targets]
 
-    for target in (inside_saves, inside_items):
+    for target in targets:
         with pytest.raises(SystemExit) as exc:
             run(inside_items, inside_saves, target)
         assert exc.value.code == 2
-        assert "same file" in capsys.readouterr().err
+        assert "already exists" in capsys.readouterr().err
 
-    assert inside_saves.read_bytes() == saves_before
-    assert inside_items.read_bytes() == items_before
+    assert [t.read_bytes() for t in targets] == before
+
+
+def test_the_backup_of_an_interrupted_save_is_not_overwritten(tmp_path, monkeypatch, capsys):
+    items_path, _, _ = setup_paths(tmp_path, monkeypatch)
+    saves_path = tmp_path / "data" / "annotations" / "saves.jsonl"
+    saves_path.write_bytes(b'{"item_id": "hi-0')  # cut mid-save: Store moves it to .torn
+    torn = saves_path.with_name("saves.jsonl.torn")
+
+    with pytest.raises(SystemExit) as exc:
+        run(items_path, saves_path, torn)
+
+    assert exc.value.code == 2
+    assert "already exists" in capsys.readouterr().err
+    assert torn.read_bytes() == b'{"item_id": "hi-0\n'
+
+
+def test_a_missing_saves_file_is_refused(tmp_path, monkeypatch, capsys):
+    items_path, saves_path, out_path = setup_paths(tmp_path, monkeypatch)
+
+    with pytest.raises(SystemExit) as exc:
+        run(items_path, saves_path, out_path)
+
+    assert exc.value.code == 2
+    assert "saves file not found" in capsys.readouterr().err
+    assert not out_path.exists()
+
+
+def test_an_empty_saves_file_gives_an_empty_export(tmp_path, monkeypatch):
+    items_path, saves_path, out_path = setup_paths(tmp_path, monkeypatch)
+    saves_path.touch()
+
+    run(items_path, saves_path, out_path)
+
+    assert list(read_jsonl(out_path)) == []

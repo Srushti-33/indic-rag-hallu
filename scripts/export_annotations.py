@@ -30,15 +30,20 @@ def main(argv=None):
             "release and only that folder is gitignored"
         )
 
-    # Never overwrite an input: the saves are the annotators' append-only history.
-    if out_path in {Path(args.items).resolve(), Path(args.saves).resolve()}:
-        parser.error("output must not be the same file as --items or --saves")
+    # Store treats a missing file as "no saves yet"; here it is a wrong path.
+    if not Path(args.saves).is_file():
+        parser.error(f"saves file not found: {args.saves}")
 
     try:
         _, records = core.load_items(args.items)
         annotations = core.Store(args.saves).latest
     except (OSError, ValueError) as err:
         parser.error(str(err))
+
+    # data/annotations/ also holds the items, every annotator's append-only saves and their
+    # .torn backups, so never replace a file. Checked after Store, which may create a .torn.
+    if out_path.exists():
+        parser.error(f"output already exists: {out_path}; delete it or choose another name")
 
     unknown_ids = sorted(set(annotations) - set(records))
     if unknown_ids:
