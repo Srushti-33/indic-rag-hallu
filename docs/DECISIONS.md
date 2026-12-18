@@ -1037,3 +1037,18 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
 - **Smoke run.** `--smoke N` runs every requested system on about N pilot records, at least 10, and stops. It takes the records with the **longest evidence**, because a long prompt is what ran T56 out of memory, with one question per gold passage so that the folds and the off-topic pairing still work. It writes only its run folder, named `m1-val-smoke` and labelled "not a result", and never touches `results/m1`. The notebook runs it before the full command, which then starts only if it passed.
 - **Measured for planning.** B3 and B4 record seconds per record and the longest prompt, and their peak memory for **each** GPU, in GiB. Before, only GPU 0 was read, which misses half of a model spread over two T4s. T62's sample size is set from the judge's speed. In a smoke run the speed is an upper estimate, since its prompts are the longest.
 - **Checked on CPU** with the real Hindi val data, `multilingual-e5-small`, the NLI model and the guard. B2 to B5 were not part of that check; B3 and B4 on the T4 are what the smoke run is for.
+
+## D-065 · Val results over several languages: pooled from the stored records, only from one setup (2026-12-18, T64, before any second language was run)
+
+- **Why.** `run_val_eval.py` evaluates one language per run and writes `results/m1/val_<lang>.json`. Nothing combined them, and the README read only the Hindi file. The deck promises every metric per language **and** pooled, with the macro average and the worst language.
+- **Decision.** `scripts/pool_val.py` combines every `val_<lang>.json` into `results/m1/val_pooled.json`, and `make_tables.py` shows it as "All languages (val)" in the README. The block stays empty until two languages have results. No model runs and nothing is tuned.
+  - **Pooled** metrics are computed from the decided records of all languages together (`results/runs/<run_id>/<system>.val.*.jsonl`). AUROC and span scores cannot be rebuilt from the per-language averages.
+  - **Thresholds stay per language**: each record keeps the decision made with the thresholds of its own language's cross-validation (D-032). No threshold is tuned on the pooled data.
+  - **Only one setup is pooled**: protocol, folds, embedder, NLI model, typed checks and dataset revision must be the same in every language, and no run may have uncommitted changes. The NLI device may differ. The commits may differ too, because the languages need several GPU sessions; the README lists them.
+  - **The records are checked**: each language's metrics are recomputed from its records and must equal its summary, so a wrong run folder stops the script.
+- **A system that ran in some languages only** is kept, with its number of languages. Its macro average covers fewer languages, and the README then says that the row cannot be compared with the others.
+- **Limits.**
+  - The run folders are not in git, so pooling needs each run's zip unpacked on the machine. The folder of the current Hindi result (run `20261213-082113-m1-val-25a0d69a`) is not on the laptop; T64 runs Hindi again with `bge-m3` anyway.
+  - Pooled AUROC mixes scores of languages whose scales may differ, so read it with the macro value next to it.
+  - Commits are listed, not compared: whoever runs the sessions checks that nothing that affects scores changed between them.
+- **Checked** on three stored Hindi runs (4, 5 and 18 Dec): the recomputed metrics of all their systems, B2 and the off-topic set included, equal the stored ones.
