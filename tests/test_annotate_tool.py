@@ -58,7 +58,7 @@ def at(answer, text, occurrence=1):
 
 
 def test_guidelines_version_is_read_from_the_status_line():
-    assert core.guidelines_version() == "0.1"
+    assert core.guidelines_version() == "0.2"
 
 
 def test_browser_offsets_round_trip_on_devanagari():

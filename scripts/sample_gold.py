@@ -86,8 +86,9 @@ def load_config(path: Path = CONFIG) -> dict:
     return cfg
 
 
-def load_run(run_dir: Path, lang: str) -> tuple[list[Answer], dict]:
-    """One generator's test answers, and the run facts the key records."""
+def load_run(run_dir: Path, lang: str, split: str = "test") -> tuple[list[Answer], dict]:
+    """One generator's answers, and the run facts the key records. The gold set is test
+    answers; the guideline pilot (``sample_pilot.py``) is val answers."""
     run_dir = Path(run_dir)
     meta = json.loads((run_dir / "meta.json").read_text(encoding="utf-8"))
     cfg = yaml.safe_load((run_dir / "config.yaml").read_text(encoding="utf-8"))
@@ -95,8 +96,8 @@ def load_run(run_dir: Path, lang: str) -> tuple[list[Answer], dict]:
         raise ValueError(f"{run_dir}: run status {meta['status']!r}, not completed")
     if meta["git"]["dirty"]:  # the gold set comes from committed code only (--require-clean)
         raise ValueError(f"{run_dir}: run from a working tree with uncommitted changes")
-    if cfg["split"] != "test":
-        raise ValueError(f"{run_dir}: a {cfg['split']} run; the gold set is test answers")
+    if cfg["split"] != split:
+        raise ValueError(f"{run_dir}: a {cfg['split']} run; this sample is {split} answers")
     if cfg.get("condition", "natural") != "natural":
         raise ValueError(f"{run_dir}: condition {cfg['condition']!r}; the gold set is natural")
     if cfg["lang"] != lang:
