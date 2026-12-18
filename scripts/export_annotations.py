@@ -43,7 +43,11 @@ def main(argv=None):
 
     flagged_without_labels = sum(ann.flagged and ann.labels is None for ann in annotations.values())
 
-    labelled = core.labelled_records(records, annotations)
+    try:
+        labelled = core.labelled_records(records, annotations)
+    except ValueError as err:
+        parser.error(str(err))
+
     written = write_jsonl(labelled, out_path)
 
     print(

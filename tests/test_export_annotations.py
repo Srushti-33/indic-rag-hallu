@@ -93,6 +93,30 @@ def test_flagged_save_without_labels_is_skipped_and_counted(tmp_path, monkeypatc
     assert "omitted 1 flagged items without labels" in output
 
 
+def test_flagged_save_with_labels_is_exported_not_counted(tmp_path, monkeypatch, capsys):
+    items_path, saves_path, out_path = setup_paths(tmp_path, monkeypatch)
+
+    it = core.blind_item(record())
+    spans = core.new_span(it, [], *core.find_text(H3, "8,000"), "NUMERICAL", "conflict")
+
+    core.Store(saves_path).save(
+        core.make_annotation(it, "a1", "hallucinated", spans, True, "unclear", "0.1", NOW)
+    )
+
+    export_annotations.main(
+        ["--items", str(items_path), "--saves", str(saves_path), "--out", str(out_path)]
+    )
+
+    exported = list(read_jsonl(out_path))
+
+    assert len(exported) == 1
+    assert exported[0].labels.response.value == "hallucinated"
+
+    output = capsys.readouterr().out
+    assert "Wrote 1 labelled records" in output
+    assert "omitted 0 flagged items without labels" in output
+
+
 def test_unknown_item_id_stops_export(tmp_path, monkeypatch, capsys):
     items_path, saves_path, out_path = setup_paths(tmp_path, monkeypatch)
 
@@ -137,3 +161,33 @@ def test_output_outside_data_is_refused(tmp_path, monkeypatch, capsys):
     assert exc.value.code == 2
     assert "annotations are private" in capsys.readouterr().err
     assert not outside_path.exists()
+
+
+def test_changed_answer_stops_export(tmp_path, monkeypatch, capsys):
+    items_path, saves_path, out_path = setup_paths(tmp_path, monkeypatch)
+
+    original = record()
+    it = core.blind_item(original)
+
+    core.Store(saves_path).save(
+        core.make_annotation(it, "a1", "faithful", [], guidelines="0.1", now=NOW)
+    )
+
+    changed = original.model_copy(update={"answer": "यह किसानों के लिए एक अलग उत्तर है।"})
+    write_jsonl([changed], items_path)
+
+    with pytest.raises(SystemExit) as exc:
+        export_annotations.main(
+            [
+                "--items",
+                str(items_path),
+                "--saves",
+                str(saves_path),
+                "--out",
+                str(out_path),
+            ]
+        )
+
+    assert exc.value.code == 2
+    assert "hi-000001: the answer changed since it was annotated" in (capsys.readouterr().err)
+    assert not out_path.exists()
