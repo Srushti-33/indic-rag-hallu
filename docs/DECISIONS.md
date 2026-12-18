@@ -1013,3 +1013,17 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
   - The six 256-token Malayalam runs are set aside (`results/runs/_superseded_256/`, not deleted) and are not used for any number. Kannada session-2 runs stay.
 - **Also for gu, pa, ta, te.** Their budget is decided when their prompts are reviewed and their runs are added: a short pilot of the answer length per token for each script, then the same mechanism.
 - **Limits.** 512 may still cut a few Malayalam answers (the `cut_at_max_new_tokens` count in each summary tells). Kannada's cut answers (up to 19 of 150) are kept at 256 for now; the count is reported with its results.
+
+## D-063 · Refusal patterns widened on T56's val answers (2026-12-18, T45/T56)
+
+- **Why.** The patterns in `configs/refusals.yaml` were written for each template's fixed refusal sentence and marked provisional "until T56's generations are checked". The guard measurement (D-061) found hedges they do not match: 10 of the 19 hi and mr flagged faithful-proxy answers that were read were hedges. Models write their own refusals: "…इसका कोई जिक्र नहीं है", "अतः उत्तर नहीं दिया जा सकता", "त्यामुळे उत्तर नाही", "প্রদত্ত অনুচ্ছেদগুলিতে X নেই". An unmatched hedge is scored as claims, so it is counted as an unsupported answer.
+- **What was done.** For hi, mr, bn and kn (the languages with T56 val answers), I listed the val sentences with a negation and a reference to the answer or the passages that the patterns did not match, wrote patterns for them, and **every sentence the new patterns match** on the val answers was read. None was a factual claim. The matched sentences that tests need are in `tests/detection/test_refusal_natural.py`, with the near-misses that must stay claims.
+- **Design.**
+  - Only "in the passages" counts (the locative: अनुच्छेदों में, उताऱ्यांमध्ये, অনুচ্ছেদগুলিতে, ಪ್ಯಾರಾಗಳಲ್ಲಿ), never "according to the passages", as in D-029 and #63. The conclusion sentences ("अतः…", "त्यामुळे…") are anchored at the start of the sentence.
+  - A sentence with a contrast word after other text ("…, लेकिन … नहीं है", "…, परंतु …") is **not** matched. It has a factual half, and treating it as a refusal would drop that claim before scoring, which can hide a hallucination.
+  - A bare absence statement that does not name the passages ("तापमान का उल्लेख नहीं किया गया है") is also left as a claim. A first draft matched it, and it also matched the repo's own test sentence about "अनुच्छेद 370", so that pattern was dropped.
+- **Not done.**
+  - ml, gu, pa, ta, te: ml has only 256-token val answers set aside (D-062, rerun pending), the others have no generations. Their patterns stay as they are until their runs are checked.
+  - The added mr, bn and kn patterns have not been read by a native speaker; they rest on 1 to 20 real sentences each. Each must be checked as "this sentence says the passages do not contain the answer". The Hindi ones need the maintainer's read too.
+  - No rate of wrongly matched real answers is claimed. That needs the gold set (T70), where refusal sentences are labelled.
+- **Effect on earlier numbers.** `results/m1/guard_natural.json` (D-061) was measured with the old patterns. More answers are now refusals and are not scored, so its counts will change slightly. It is not regenerated here; T64 reruns the val results with the patterns and the guard together.
