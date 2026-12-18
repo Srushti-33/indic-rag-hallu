@@ -1,6 +1,11 @@
 """Group bootstrap confidence intervals for evaluation metrics."""
 
+from pathlib import Path
+
 import numpy as np
+import yaml
+
+CONFIG_PATH = Path(__file__).resolve().parents[3] / "configs" / "eval" / "intervals.yaml"
 
 
 def group_bootstrap(
@@ -20,10 +25,14 @@ def group_bootstrap(
     if len(records) != len(groups):
         raise ValueError("Records and groups differ in length")
 
-    # 2. Calculate the original metric
+    # 2. Load configuration
+    config = yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8"))
+    max_dropped_fraction = config["max_dropped_fraction"]
+
+    # 3. Calculate the original metric
     value = metric_fn(list(records))
 
-    # 3. Group records by their identifiers
+    # 4. Group records by their identifiers
     grouped_records = {}
 
     for record, group in zip(records, groups, strict=True):
@@ -34,12 +43,12 @@ def group_bootstrap(
 
     group_ids = list(grouped_records)
 
-    # 4. Initialise bootstrap variables
+    # 5. Initialise bootstrap variables
     rng = np.random.default_rng(seed)
     bootstrap_scores = []
     dropped = 0
 
-    # 5. Perform bootstrap sampling
+    # 6. Perform bootstrap sampling
     for _ in range(n_boot):
         sampled_indices = rng.integers(0, len(group_ids), size=len(group_ids))
 
@@ -56,10 +65,10 @@ def group_bootstrap(
         else:
             bootstrap_scores.append(score)
 
-    # 6. Calculate the percentile confidence interval
+    # 7. Calculate the percentile confidence interval
     ci = None
 
-    if bootstrap_scores and dropped <= 0.01 * n_boot:
+    if bootstrap_scores and dropped <= max_dropped_fraction * n_boot:
         alpha = 1 - level
 
         lower = (alpha / 2) * 100
@@ -67,7 +76,7 @@ def group_bootstrap(
 
         ci = np.percentile(bootstrap_scores, [lower, upper]).tolist()
 
-    # 7. Return the results
+    # 8. Return the results
     return {
         "value": value,
         "ci": ci,

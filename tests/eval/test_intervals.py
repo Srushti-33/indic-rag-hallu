@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 
+from indichallu.eval import intervals
 from indichallu.eval.intervals import group_bootstrap
 
 
@@ -51,6 +52,12 @@ def test_groups_sampled_together():
         assert len(sample) == 4
         assert sample.count("A1") == sample.count("A2")
         assert sample.count("B1") == sample.count("B2")
+
+    assert any(
+        (sample.count("A1") == 2 and sample.count("B1") == 0)
+        or (sample.count("B1") == 2 and sample.count("A1") == 0)
+        for sample in observed_samples[1:]
+    )
 
 
 def test_too_many_dropped_samples():
@@ -118,3 +125,29 @@ def test_dropped_threshold(n_dropped, expected_ci):
 
     assert result["dropped"] == n_dropped
     assert result["ci"] == expected_ci
+
+
+def test_dropped_threshold_from_config(tmp_path, monkeypatch):
+    config_path = tmp_path / "intervals.yaml"
+    config_path.write_text(
+        "max_dropped_fraction: 0.02\n",
+        encoding="utf-8",
+    )
+
+    monkeypatch.setattr(intervals, "CONFIG_PATH", config_path)
+
+    calls = 0
+
+    def metric_fn(rs):
+        nonlocal calls
+        calls += 1
+
+        if 2 <= calls <= 3:
+            return None
+
+        return 1.0
+
+    result = group_bootstrap([1, 1], ["A", "B"], metric_fn, n_boot=100)
+
+    assert result["dropped"] == 2
+    assert result["ci"] == [1.0, 1.0]
