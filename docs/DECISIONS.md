@@ -1064,3 +1064,15 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
 - **The comparison is a script.** `scripts/compare_annotations.py` writes every item the two label differently, flagged or wrote a note on (a note may ask about an unclear rule although the labels agree), with both labelings, the passages and space for the cause, and the D-052 agreement. T70's adjudication can start from the same sheet.
 - **Versions.** v0.2 is the checked draft the pilot uses, v1.0 the revision after it, as in PLAN T66 (§10 of the guidelines had called the revision v0.2).
 - **Limit.** 20 items per language cannot show rare problems. Rules for cases that first appear in the main annotation are decided through flagged items (guidelines §8).
+
+## D-067 · Marathi refusal patterns: the native speaker's missed forms, and one hole closed (2026-12-19, T45)
+
+- **Context.** In #129 a native speaker agreed with every Marathi sentence of D-063 and gave eight more natural refusals. The patterns missed five of them: "…माहितीवरून या प्रश्नाचे उत्तर सांगता येत नाही", "…यासंबंधी पुरेशी माहिती दिलेली नाही", "…उत्तर दिलेल्या उताऱ्यांमध्ये सापडत नाही", "…उताऱ्यांवरून निश्चित उत्तर देता येत नाही", "…मजकुरात या प्रश्नाचे उत्तर उपलब्ध नाही".
+- **Decision.** Three patterns for these forms. A pattern that is too loose hides a hallucination, so they are strict:
+  - The two "answer" patterns cover the whole sentence and list every word that may occur, so a fact does not fit in between.
+  - The "information" pattern allows a topic of a few words ("X बद्दल"), but no comma, no contrast word and no person in the dative: "शेतकऱ्यांना … माहिती दिलेली नाही" can mean that the farmers were not told, which is a fact.
+  - "या प्रश्नाचे निश्चित उत्तर नाही" names no passages and may be about the question itself, so it stays a claim.
+- **A hole in D-063 closed.** "उताऱ्यांमध्ये … दिलेले नाही" ("is not given") matched with any words in between, so "दिलेल्या उताऱ्यांमध्ये गांधींना नोबेल पारितोषिक दिलेले नाही" was taken as a refusal. It now needs a listed item before it (उत्तर, नाव, वर्ष, कारण, ठिकाण, …स्थान, हे).
+- **Checked** by comparing the old and new patterns on real Marathi text: the T56 val answers of the three generators (515 sentences, 120 matches before and after, the same ones), the IndicQA passages (4,673 sentences) and the translated RAGTruth train and val answers (5,966 sentences), with no match before or after in the last two. Test answers were not read.
+- **What this means.** The val answers contain none of the five forms, so no val number changes. The patterns are for other generators and for answers not seen yet. The near-misses were written by the maintainer's side and a native speaker should read them in the PR.
+- **Left as it was.** The oldest Marathi pattern (D-029) still has no contrast or dative check, as D-063 says.
