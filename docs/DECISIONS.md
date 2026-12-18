@@ -1064,3 +1064,21 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
 - **The comparison is a script.** `scripts/compare_annotations.py` writes every item the two label differently, flagged or wrote a note on (a note may ask about an unclear rule although the labels agree), with both labelings, the passages and space for the cause, and the D-052 agreement. T70's adjudication can start from the same sheet.
 - **Versions.** v0.2 is the checked draft the pilot uses, v1.0 the revision after it, as in PLAN T66 (§10 of the guidelines had called the revision v0.2).
 - **Limit.** 20 items per language cannot show rare problems. Rules for cases that first appear in the main annotation are decided through flagged items (guidelines §8).
+
+## D-067 · Marathi refusal patterns: the native speaker's missed forms, and three holes closed (2026-12-19, T45)
+
+- **Context.** In #129 a native speaker agreed with every Marathi sentence of D-063 and gave eight more natural refusals. The patterns missed five of them: "…माहितीवरून या प्रश्नाचे उत्तर सांगता येत नाही", "…यासंबंधी पुरेशी माहिती दिलेली नाही", "…उत्तर दिलेल्या उताऱ्यांमध्ये सापडत नाही", "…उताऱ्यांवरून निश्चित उत्तर देता येत नाही", "…मजकुरात या प्रश्नाचे उत्तर उपलब्ध नाही".
+- **Decision.** New patterns for these forms. A pattern that is too loose hides a hallucination, so they list what may occur instead of what may not (a first version with forbidden words let "सरकारने … माहिती दिलेली नाही", the government gave no information, through; review of #141):
+  - The two "answer" patterns cover the whole sentence and list every word.
+  - The "information" pattern allows a topic ("ताजमहालाच्या उंचीबद्दल"): one word with बद्दल, विषयी, बाबत or संबंधी, and only genitives (…च्या) before it. Nobody who gave or got the information fits in.
+  - "या प्रश्नाचे निश्चित उत्तर नाही" names no passages and may be about the question itself, so it stays a claim.
+- **Holes in D-063 closed.** Its pattern "उताऱ्यांमध्ये … नाही" allowed any words before some of its endings, so these facts were taken as refusals:
+  - "…गांधींना नोबेल पारितोषिक दिलेले नाही" (was not given the prize). "दिलेले नाही" now has its own pattern: a listed item (उत्तर, नाव, वर्ष, कारण, ठिकाण, …स्थान) with only genitives before it.
+  - "…राजाने प्रधानाला सांगितले नाही" (the king did not tell the minister). "सांगितले नाही" now has to follow the passages directly, with at most काहीही in between.
+  - "…राजाला कोणताही मुलगा नाही" (the king has no son). "कोणताही X नाही" now needs a listed X (उत्तर, माहिती, उल्लेख, संदर्भ, तपशील, नाव, साल, वर्ष, तारीख).
+- **Checked** by comparing the old and new patterns on real Marathi text: the T56 val answers of the three generators (515 sentences, 120 matches before and after, the same ones), the IndicQA passages (4,673 sentences) and the translated RAGTruth train and val answers (5,966 sentences), with no match before or after in the last two. Test answers were not read.
+- **What this means.** The val answers contain none of the five forms, so no val number changes. The patterns are for other generators and for answers not seen yet. The near-misses were not written by a native speaker, so one should read them in the PR.
+- **Known limits.**
+  - Some real refusals are missed on purpose, such as "…हे युद्ध कधी झाले हे दिलेले नाही". They are scored as claims.
+  - Two older patterns, the first one (D-029) and "उताऱ्यांमध्ये … नाही" (D-063), still allow any words before उत्तर, माहिती, उल्लेख or स्पष्ट. So a sentence about a person ("…शेतकऱ्यांना माहिती नाही", the farmers do not know) or one that joins a fact to a refusal ("उताऱ्यांमध्ये ताजमहाल आग्र्यात आहे आणि त्याच्या उंचीबद्दल उल्लेख नाही") is still dropped as a refusal. D-063 blocks only contrast words such as पण.
+  - Blocking a comma or "आणि" there is not a fix: the real val refusal "…केंद्रीय कायदा आणि न्याय मंत्री कोण होते, हे स्पष्टपणे म्हणजे नाही" has both. These two patterns carry 111 of the 120 val matches, so they are changed only with the gold labels (T70), which show how often this happens.
