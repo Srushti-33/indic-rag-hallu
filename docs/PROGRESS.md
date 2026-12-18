@@ -7,6 +7,13 @@ Dated log of what was done, what broke, and what's next. Newest first.
 ## 2026-12-18
 
 **Done**
+- **Issue #132 — Group bootstrap confidence intervals.** Added
+  `group_bootstrap` in `src/indichallu/eval/intervals.py` with seeded
+  group-level resampling, percentile confidence intervals, invalid-draw
+  tracking and input validation. Added nine CPU-only tests, including the
+  exact 1% dropped-sample boundary. Full Docker test suite: 3,649 passed,
+  2 skipped and 5 deselected. Ruff linting and formatting checks passed.
+  Existing `paired_gap` and research results remain unchanged.
 - **Val results over several languages (D-065, T64, reporting part).** `scripts/pool_val.py` combines the per-language val runs into pooled, macro and worst-language results, after checking that they share one setup and that the stored records give the stored numbers. `make_tables.py` shows them in the README once two languages have results; until then nothing changes. Next: the GPU runs for the languages, then the outcome panel.
 - **Six small issues opened for teammates** (#129-#134): Marathi refusal sentences, `refs.bib`, the guard figure, bootstrap intervals, verdict marks in the demo, PR and issue templates.
 - **B3/B4 made ready for their first GPU run (D-064, T58/T59).** `run_val_eval.py` kept the embedder loaded for the whole run, the cause of the T56 out-of-memory error (D-060); it is now released after retrieval, and the NLI model before the judge. `--smoke N` tries every system on the longest-evidence records first and writes nothing to `results/m1`. Speed per record and peak memory per GPU are recorded. Next: after the Malayalam rerun, the smoke run and then the full Hindi val run on Kaggle.
