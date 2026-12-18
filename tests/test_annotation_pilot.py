@@ -292,3 +292,27 @@ def test_the_script_writes_once_and_stays_private(tmp_path, monkeypatch, capsys)
     assert report["agreement"]["pooled"]["items_both"] == 3
     with pytest.raises(SystemExit):  # the filled-in sheet is never replaced
         ca.main(args)
+
+
+def test_the_sheet_goes_next_to_the_real_file_not_a_link_to_it(tmp_path, monkeypatch):
+    private, outside = tmp_path / "private", tmp_path / "outside"
+    private.mkdir()
+    outside.mkdir()
+    path, _, a, b = four_items(private)
+    saves = [write_saves(private, "a1", a), write_saves(private, "a2", b)]
+    link = outside / path.name
+    link.symlink_to(path)
+    monkeypatch.setattr(ca, "PRIVATE", private)
+    assert ca.main(["--items", str(link), "--saves", *saves]) == 0
+    assert [p.name for p in outside.iterdir()] == [path.name]
+    assert (private / "pilot-hi.compare.md").exists()
+
+
+def test_the_pilot_script_writes_to_the_private_folder_only(tmp_path, monkeypatch):
+    runs = [str(d) for d in make_runs(tmp_path / "runs", n=60)]
+    monkeypatch.setattr(sp, "OUT_DIR", tmp_path / "annotations")
+    assert sp.main(["--lang", "hi", "--runs", *runs]) == 0
+    names = {p.name for p in (tmp_path / "annotations").iterdir()}
+    assert names == {"pilot-hi.jsonl", "pilot-hi-key.json"}
+    with pytest.raises(SystemExit):
+        sp.main(["--lang", "hi", "--runs", *runs, "--out", str(tmp_path)])

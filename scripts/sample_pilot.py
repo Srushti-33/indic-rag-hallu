@@ -133,15 +133,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--lang", required=True)
     p.add_argument("--runs", nargs="+", type=Path, required=True, help="T56 val run folders")
     p.add_argument("--config", type=Path, default=CONFIG)
-    p.add_argument("--out", type=Path, default=OUT_DIR)
     args = p.parse_args(argv)
     cfg = load_config(args.config)
     if args.lang not in cfg["langs"]:
         p.error(f"--lang {args.lang}: the pilot covers {cfg['langs']} ({args.config})")
     files = build(args.lang, args.runs, cfg)
-    wrote = write(files, args.out)
+    wrote = write(files, OUT_DIR)  # always the private folder: the key names the sources
     key = json.loads(files[f"pilot-{args.lang}-key.json"])
-    print(f"{'wrote' if wrote else 'unchanged'}: {args.out}/pilot-{args.lang}*")
+    print(f"{'wrote' if wrote else 'unchanged'}: {OUT_DIR}/pilot-{args.lang}*")
     print("kinds:", json.dumps(key["kinds"]), "generators:", json.dumps(key["generators"]))
     return 0
 

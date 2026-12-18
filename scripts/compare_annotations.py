@@ -43,7 +43,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--items", type=Path, required=True, help="the items both annotators labelled")
     p.add_argument("--saves", type=Path, nargs=2, required=True, metavar=("A", "B"))
     args = p.parse_args(argv)
-    if not args.items.resolve().is_relative_to(PRIVATE.resolve()):
+    # resolved first: the sheet goes next to the real file, never next to a link to it
+    args.items = args.items.resolve()
+    if not args.items.is_relative_to(PRIVATE.resolve()):
         p.error(f"the items must be in {PRIVATE}: the sheet is written next to them, private")
     sheet = args.items.with_suffix(".compare.md")
     report = args.items.with_suffix(".compare.json")

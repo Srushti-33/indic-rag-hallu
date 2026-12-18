@@ -189,7 +189,7 @@ The same passage, with a question that assumes a fact the passage does not state
 
 1. Each annotator reads this file and gets `pilot-<lang>.jsonl` privately from the maintainer, who keeps `pilot-<lang>-key.json` until step 4. The key says where each answer comes from: the maintainer never sends it with the items, and annotators do not draw the pilot themselves.
 2. Each labels all 20 items **alone** with the tool (§11), one started with `--annotator a1` and the other with `--annotator a2`, without talking about them. If a rule is unclear, label by your best reading and write the question in the note.
-3. Both send their save file (`pilot-<lang>.a1.jsonl`, `pilot-<lang>.a2.jsonl`) to the maintainer privately, not to each other. One command lists every item they differ on, flagged or wrote a note on:
+3. Both send their save file (`pilot-<lang>.a1.jsonl`, `pilot-<lang>.a2.jsonl`) to the maintainer privately, not to each other. When both have saved all 20 items, one command lists every item they differ on, flagged or wrote a note on:
 
    ```
    python scripts/compare_annotations.py --items data/annotations/pilot-hi.jsonl --saves data/annotations/pilot-hi.a1.jsonl data/annotations/pilot-hi.a2.jsonl
