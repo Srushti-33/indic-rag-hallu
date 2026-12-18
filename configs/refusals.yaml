@@ -10,16 +10,38 @@ hi:
   - '(दिए गए|दिये गये|इन|उपरोक्त|उपर्युक्त|प्रदत्त) अनुच्छेद\S*.*(उत्तर|जानकारी|उल्लेख|विवरण|चर्चा)\S*.*नहीं'
   # "Therefore (this question's) answer is not ..."
   - '^इसलिए\s.*उत्तर\s+(नहीं|देना संभव नहीं)'
+  # D-063: "... अनुच्छेदों में ... का कोई जिक्र नहीं है"; not a constitution's articles
+  - '^(?!.*\S\s+(लेकिन|परंतु|परन्तु|किंतु|किन्तु|बल्कि|मगर|जबकि|हालांकि|हालाँकि)\s)(?!.*संविधान\S*\s+(\S+\s+){0,3}अनुच्छेद).*अनुच्छेद\S*\s+(में|से)\s.*((जिक्र|ज़िक्र|उल्लेख|जानकारी|विवरण)\S*\s+(\S+\s+)?|(उत्तर|नाम)\s+((मौजूद|उपलब्ध|स्पष्ट)\s+)?)नहीं\s+(है|हैं|मिल|दिया ग|दी ग|किया ग|मौजूद|उपलब्ध)'
+  # D-063: "... अनुच्छेदों में ... नहीं दिया गया / नहीं बताया गया"; "X को ... नहीं दिया गया" is a fact
+  - '^(?!.*\S\s+(लेकिन|परंतु|परन्तु|किंतु|किन्तु|बल्कि|मगर|जबकि|हालांकि|हालाँकि)\s)(?!.*संविधान\S*\s+(\S+\s+){0,3}अनुच्छेद)(?!.*\sको\s).*अनुच्छेद\S*\s+(में|से)\s.*नहीं\s+(दिया|दी|दिए|बताया|बताई|बताए)\s+(गया|गई|गयी|गए|गये)'
+  # D-063: "... अनुच्छेदों में नहीं है / नहीं मौजूद है", with nothing in between
+  - '^(?!.*\S\s+(लेकिन|परंतु|परन्तु|किंतु|किन्तु|बल्कि|मगर|जबकि|हालांकि|हालाँकि)\s)(?!.*संविधान\S*\s+(\S+\s+){0,3}अनुच्छेद).*अनुच्छेद\S*\s+(में|से)\s+(नहीं\s+(है|हैं|मौजूद|उपलब्ध)|(मौजूद|उपलब्ध)\s+नहीं)'
+  # D-063: "अतः / इसलिए, [इस प्रश्न का] उत्तर नहीं ...". उत्तर also means "north" (उत्तर प्रदेश),
+  # so only listed words may follow it
+  - '^(?!.*\S\s+(लेकिन|परंतु|परन्तु|किंतु|किन्तु|बल्कि|मगर|जबकि|हालांकि|हालाँकि)\s)(अतः|अत:|इसलिए|इसीलिए),?\s+((इस\s+)?(प्रश्न|सवाल)\s+का\s+)?उत्तर\s+((देना\s+)?(संभव|निर्धारित|उपलब्ध|मौजूद|स्पष्ट)\s+)?नहीं\s+(है|दिया जा|दिया गया|देने योग्य|किया जा|मिल)'
 # The languages below (T52, D-041) start with one pattern each: a reference to the
 # passages shown, then "answer"/"information" followed directly (at most one word between)
 # by a negation. A negative factual answer that only cites the passages ("according to the
 # passages' information, X is not Y") does not match (CodeRabbit on #63). Each matches its
 # template's fixed refusal sentence (tested). They are provisional until T56's generations
 # are checked for the refusals models actually write.
+# D-063 widened hi, mr, bn and kn after reading T56's val answers (hi, bn, mr, kn): the
+# added patterns are marked below. In those, a sentence with a contrast word after other text
+# ("..., लेकिन ... नहीं है") is not matched: it has a factual half, which must stay a claim.
+# Only "in the passages" (locative) counts, never "according to the passages" (CodeRabbit on #63).
+# The added mr, bn and kn patterns wait for a native speaker's review (D-063).
 mr:
   - '(दिलेल्या|दिलेले|या|वरील) उताऱ्\S*.*(उत्तर|माहिती|उल्लेख)\S*(\s+\S+)?\s+(नाही|नाहीत)'
+  # D-063 (native review pending): "[त्यामुळे] [प्रश्नाचे] उत्तर नाही / देता येत नाही". उत्तर also
+  # means "north" (उत्तर भारत), so only listed words may follow it
+  - '^(?!.*\S\s+(परंतु|परन्तु|पण|मात्र|तथापि)\s)((त्यामुळे|म्हणून|म्हणूनच|अतः),?\s+)?((या\s+)?प्रश्नाचे\s+)?उत्तर\s+((देता\s+(येत|आले)|मिळत|सापडत|उपलब्ध|स्पष्ट)\s+)?(नाही|नाहीत)\s*[।.]?$'
+  # D-063: "उताऱ्यांमध्ये ... स्पष्ट / सांगितले / कोणताही X नाही". नाही is also "is not", so a plain
+  # negative about the world does not match
+  - '^(?!.*\S\s+(परंतु|परन्तु|पण|मात्र|तथापि)\s).*उता[ऱर]\S*मध्ये\s((.*\s)?(उत्तर|माहिती|उल्लेख|स्पष्ट|स्पष्टपणे(\s+म्हणजे)?|सांगितले|सांगितलेले|दिलेले|नमूद|कोणत\S*ही\s+\S+)\s+)?(नाही|नाहीत)\s*[।.]?$'
 bn:
   - '(প্রদত্ত|দেওয়া|এই|উপরের) অনুচ্ছেদ\S*.*(উত্তর|তথ্য|উল্লেখ)\S*(\s+\S+)?\s+(নেই|নাই)'
+  # D-063 (native review pending): "প্রদত্ত অনুচ্ছেদগুলিতে X নেই" (the missing item is the last word)
+  - '^(?!.*\S\s+(কিন্তু|তবে|যদিও|বরং)\s).*অনুচ্ছেদ\S*(তে|ে)\s.*(নেই|নাই)\s*[।.]?$'
 gu:
   - '(આપેલા|આપેલ|આ|ઉપરના) ફકરા\S*.*(જવાબ|માહિતી|ઉલ્લેખ)\S*(\s+\S+)?\s+નથી'
 pa:
@@ -31,6 +53,9 @@ te:
 kn:
   # ಉತ್ತರವಿಲ್ಲ joins "answer" and "is not" in one word
   - '(ನೀಡಿರುವ|ಈ|ಮೇಲಿನ) ಪ್ಯಾರಾ\S*.*(ಉತ್ತರ|ಮಾಹಿತಿ|ಉಲ್ಲೇಖ)(\S*ವಿಲ್ಲ|\S*(\s+\S+)?\s+ಇಲ್ಲ)'
+  # D-063 (native review pending): "ಪ್ಯಾರಾಗಳಲ್ಲಿ ... ಇಲ್ಲ / ಇಲ್ಲದಿದೆ", and "... ಮಾಹಿತಿ ಇಲ್ಲ"
+  - '^(?!.*\S\s+(ಆದರೆ|ಆದಾಗ್ಯೂ)\s).*ಪ್ಯಾರಾ\S*ಲ್ಲಿ\s.*(ಇಲ್ಲ|ಇಲ್ಲದಿದೆ)\s*[.।]?$'
+  - '^(?!.*\S\s+(ಆದರೆ|ಆದಾಗ್ಯೂ)\s).*(ಮಾಹಿತಿ|ಉತ್ತರ)\s+ಇಲ್ಲ\s*[.।]?$'
 ml:
   # ഉത്തരമില്ല joins "answer" and "is not" in one word
   - '(നൽകിയിരിക്കുന്ന|നൽകിയ|ഈ|മുകളിലെ) ഖണ്ഡിക\S*.*(ഉത്തര|വിവര|പരാമർശ)(\S*മില്ല|\S*(\s+\S+)?\s+ഇല്ല)'
