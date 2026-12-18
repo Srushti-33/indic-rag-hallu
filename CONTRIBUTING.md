@@ -24,6 +24,8 @@ comment with a fix or a short reply. Maintainers may also ask Claude for a revie
 commenting `@claude review` (on a PR from a fork, in the conversation tab). The
 maintainer reviews and merges the PR.
 
+Use the pull request and issue templates provided in `.github/` when opening a PR or an issue.
+
 The research requirements apply to code and documentation alike:
 
 - Generate research numbers from files in `results/`, using scripts such as
