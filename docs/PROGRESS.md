@@ -15,7 +15,7 @@ Dated log of what was done, what broke, and what's next. Newest first.
   unmatched examples will be documented in the PR for maintainer review.
   Updated the Marathi native-review comments without changing any
   refusal patterns.
-- **Marathi refusal patterns follow the native review (D-067, T45).** The five natural refusals from #129 that the patterns missed now match, through three strict patterns. One hole from D-063 is closed: "गांधींना नोबेल पारितोषिक दिलेले नाही" counted as a refusal. No match changed on the Marathi val answers, the IndicQA passages or RAGTruth train/val.
+- **Marathi refusal patterns follow the native review (D-067, T45).** The five natural refusals from #129 that the patterns missed now match, through strict patterns that list the allowed words. Three holes from D-063 are closed, where a fact such as "गांधींना नोबेल पारितोषिक दिलेले नाही" counted as a refusal. No match changed on the Marathi val answers, the IndicQA passages or RAGTruth train/val.
 - **Issue #134 (GitHub contribution templates).** Added a pull request
   template with the required sections and contribution checklist,
   and small-task and bug-report issue templates with YAML front matter.
