@@ -108,12 +108,25 @@ def make_run(tmp_path, lang, rows, systems=("ours",), zero_shot=(), offtopic=Fal
         summary["offtopic"] = {
             "systems": {"ours": {"cross_validated": by_language(records, flagged)}}
         }
+    config = {"seed": 13, "context_passages": 3, "detection": "m1", "folds": 5, "k": 10}
+    (folder / "config.yaml").write_text(json.dumps(config), encoding="utf-8")  # JSON is YAML
+    models = {"nli": {"id": "nli"}, **{n.split("_")[0]: {"id": n} for n in zero_shot}}
+    meta = {"run_id": run_id, "status": "completed", "models": models}
+    (folder / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
     write_summary(tmp_path, lang, summary)
     return summary
 
 
 def write_summary(tmp_path, lang, summary):
-    (tmp_path / f"val_{lang}.json").write_text(json.dumps(summary), encoding="utf-8")
+    """As run_val_eval does: the same document in the run folder and in results/m1."""
+    for path in (tmp_path / f"val_{lang}.json", tmp_path / "runs" / f"run-{lang}" / "summary.json"):
+        path.write_text(json.dumps(summary), encoding="utf-8")
+
+
+def edit_json(path, change):
+    data = json.loads(path.read_text(encoding="utf-8"))
+    change(data)
+    path.write_text(json.dumps(data), encoding="utf-8")
 
 
 def pool(tmp_path):
@@ -165,6 +178,84 @@ def test_a_different_setup_stops_the_script(tmp_path, field, value):
     write_summary(tmp_path, "bn", {**summary, field: value})
     with pytest.raises(ValueError, match=f"{field} differs between hi and bn"):
         pool(tmp_path)
+
+
+@pytest.mark.parametrize(("field", "value"), [("context_passages", 5), ("seed", 14), ("folds", 3)])
+def test_a_different_run_config_stops_the_script(tmp_path, field, value):
+    for lang, rows in DATA.items():
+        make_run(tmp_path, lang, rows)
+    config = tmp_path / "runs" / "run-bn" / "config.yaml"
+    edit_json(config, lambda c: c.update(k=20))  # retrieval depth: not pooled, may differ
+    assert pool(tmp_path)["setup"]["context_passages"] == 3
+    edit_json(config, lambda c: c.update({field: value}))
+    with pytest.raises(ValueError, match=f"{field} differs between hi and bn"):
+        pool(tmp_path)
+
+
+def test_a_baseline_with_another_threshold_or_model_is_not_pooled(tmp_path):
+    summaries = {
+        lang: make_run(tmp_path, lang, rows, zero_shot=("b2_lettucedetect",))
+        for lang, rows in DATA.items()
+    }
+    out = pool(tmp_path)["detection_val"]["b2_lettucedetect"]
+    assert out["settings"]["threshold"] == 0.5
+    assert out["settings"]["models"] == {"b2": {"id": "b2_lettucedetect"}}
+
+    edit_json(
+        tmp_path / "runs" / "run-bn" / "meta.json",
+        lambda m: m["models"]["b2"].update(revision="other"),
+    )
+    with pytest.raises(ValueError, match="b2_lettucedetect models differs"):
+        pool(tmp_path)
+
+    changed = summaries["bn"]
+    changed["detection_val"]["b2_lettucedetect"]["zero_shot"]["threshold"] = 0.7
+    write_summary(tmp_path, "bn", changed)
+    edit_json(
+        tmp_path / "runs" / "run-bn" / "meta.json",
+        lambda m: m["models"]["b2"].pop("revision"),
+    )
+    with pytest.raises(ValueError, match="b2_lettucedetect threshold differs"):
+        pool(tmp_path)
+
+
+def test_only_m1_runs_are_pooled(tmp_path):
+    for lang, rows in DATA.items():
+        write_summary(
+            tmp_path, lang, {**make_run(tmp_path, lang, rows), "protocol": {"name": "m0"}}
+        )
+    with pytest.raises(ValueError, match="only typed-pilot runs under protocol m1"):
+        pool(tmp_path)
+
+
+def test_the_run_folder_must_be_the_run_of_the_summary(tmp_path):
+    for lang, rows in DATA.items():
+        make_run(tmp_path, lang, rows)
+    edit_json(tmp_path / "val_bn.json", lambda s: s.update(git_commit="1234567"))
+    with pytest.raises(ValueError, match="val_bn.json is not the summary of the run"):
+        pool(tmp_path)
+
+
+def test_the_readme_block_must_follow_the_current_runs(tmp_path):
+    for lang, rows in DATA.items():
+        make_run(tmp_path, lang, rows)
+    out = pool(tmp_path)
+    assert mt.pooled_is_current(out, tmp_path)
+    (tmp_path / "val_hi_entity.json").write_text("{}", encoding="utf-8")  # not a language
+    assert mt.pooled_is_current(out, tmp_path)
+    edit_json(tmp_path / "val_bn.json", lambda s: s.update(run_id="run-bn-2"))  # rerun
+    assert not mt.pooled_is_current(out, tmp_path)
+
+
+def test_a_removed_pooled_file_empties_the_block(tmp_path, monkeypatch):
+    readme = tmp_path / "README.md"
+    committed = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme.write_text(
+        mt.replace_block(committed, "old\n", mt.M1_POOLED_BEGIN, mt.M1_POOLED_END), "utf-8"
+    )
+    monkeypatch.setattr(mt, "README", readme)
+    monkeypatch.setattr(mt, "M1_POOLED", tmp_path / "val_pooled.json")
+    assert mt.main(["--check"]) == 1
 
 
 def test_the_nli_device_may_differ_but_uncommitted_code_may_not(tmp_path):

@@ -579,6 +579,15 @@ def render_languages(pooled: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def pooled_is_current(pooled: dict, folder: Path) -> bool:
+    """The pooled results cover exactly the per-language summaries that are there now."""
+    runs = {
+        path.stem.removeprefix("val_"): json.loads(path.read_text(encoding="utf-8"))["run_id"]
+        for path in folder.glob("val_??.json")
+    }
+    return runs == {lang: r["run_id"] for lang, r in pooled["runs"].items()}
+
+
 def replace_block(doc: str, block: str, begin: str = BEGIN, end: str = END) -> str:
     if doc.count(begin) != 1 or doc.count(end) != 1:
         raise ValueError(f"the document must contain exactly one {begin} and one {end}")
@@ -605,7 +614,12 @@ def main(argv: list[str] | None = None) -> int:
         targets.append((README, render_m1_entity(ent), M1_ENTITY_BEGIN, M1_ENTITY_END))
     if M1_POOLED.exists():  # two or more languages (T64)
         pooled = json.loads(M1_POOLED.read_text(encoding="utf-8"))
+        if not pooled_is_current(pooled, M1_POOLED.parent):
+            print("val_pooled.json is not from the current val_<lang>.json files: run pool_val.py")
+            return 1
         targets.append((README, render_languages(pooled), M1_POOLED_BEGIN, M1_POOLED_END))
+    elif M1_POOLED_BEGIN in README.read_text(encoding="utf-8"):  # removed: withdraw its block
+        targets.append((README, "", M1_POOLED_BEGIN, M1_POOLED_END))
     if RETRIEVAL_VAL.exists():
         ret = json.loads(RETRIEVAL_VAL.read_text(encoding="utf-8"))
         targets.append((README, render_retrieval(ret), RETRIEVAL_BEGIN, RETRIEVAL_END))
