@@ -4,6 +4,18 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 ---
 
+## 2026-12-19
+
+**Done**
+
+- #129: Completed the native-speaker review of all 16 existing Marathi
+  refusal examples. Agreed with all existing classifications. Reviewed
+  eight additional AI-assisted Marathi refusal examples, of which three
+  matched the current detector and were added to NATIVE_HEDGES. The five
+  unmatched examples will be documented in the PR for maintainer review.
+  Updated the Marathi native-review comments without changing any
+  refusal patterns.
+
 ## 2026-12-18
 
 **Done**
