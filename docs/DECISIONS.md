@@ -1053,3 +1053,14 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
   - Pooled AUROC mixes scores of languages whose scales may differ, so read it with the macro value next to it.
   - Commits are listed, not compared. Configs and models are, but a change in the code that affects scores is not noticed: whoever runs the sessions checks that.
 - **Checked** on three stored Hindi runs (4, 5 and 18 Dec): the recomputed metrics of all their systems, B2 and the off-topic set included, equal the stored ones.
+
+## D-066 · Guideline pilot: 20 val answers per language with a fixed mix (2026-12-18, T66, before any item was drawn)
+
+- **Context.** D-049 asks for a pilot of 20 answers by two annotators before the guidelines are final, and D-058 says they must be val answers. Its preconditions are met: native speakers checked the Hindi and Marathi examples, and the error types were compared with Multi-Hall-SA. How the 20 are chosen was still open.
+- **20 answers in each gold language** (hi, mr), both annotators on the same items. Each language has its own pair of annotators (D-058) and its own wording problems, so one shared pilot would leave one language untested.
+- **A fixed mix, not a natural one** (`configs/annotation/pilot.yaml`): 3 refusals, 8 answers given although the passages shown had no gold answer, 9 answers with the gold passage shown. On the hi and mr val runs, 19 to 58 of 150 answers per run are full refusals and only 15 to 49 are answers without a gold answer in the passages, so a natural mix would spend much of the pilot on refusals, which the rules make easy. The kinds come from the refusal patterns and the retrieval flags, never from a detector's output or a judge's label.
+- **So the pilot measures nothing.** Its agreement and its share of hallucinated answers are not estimates and are not reported.
+- **No question twice; the three generators take turns** (7, 7 and 6 items). The order is a sha256 ranking (seed 66). The files are blind, private and never overwritten, with the code of the gold sampler.
+- **The comparison is a script.** `scripts/compare_annotations.py` writes every item the two label differently, flagged or wrote a note on (a note may ask about an unclear rule although the labels agree), with both labelings, the passages and space for the cause, and the D-052 agreement. T70's adjudication can start from the same sheet.
+- **Versions.** v0.2 is the checked draft the pilot uses, v1.0 the revision after it, as in PLAN T66 (§10 of the guidelines had called the revision v0.2).
+- **Limit.** 20 items per language cannot show rare problems. Rules for cases that first appear in the main annotation are decided through flagged items (guidelines §8).

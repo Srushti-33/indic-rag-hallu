@@ -179,3 +179,39 @@ def test_every_measure_is_reported_per_language_and_pooled():
     assert r["pooled"]["response"]["observed"] == 0.5
     assert (mr["items_both"], mr["items_only_a"], hi["items_only_a"]) == (1, 1, 0)
     assert hi["spans"]["exact_f1"] == 1.0 and mr["spans"]["exact_f1"] == 0.0
+
+
+def test_pair_records_rejects_different_samples():
+    a = rec("hi-000001", H3, "faithful")
+    a = a.model_copy(update={"sample_id": "a" * 64})
+    b = a.model_copy(update={"sample_id": "b" * 64})
+
+    with pytest.raises(ValueError, match="different samples"):
+        pair_records([a], [b])
+
+
+def test_pair_records_rejects_missing_sample_id():
+    a = rec("hi-000001", H3, "faithful")
+    b = a.model_copy(update={"sample_id": "a" * 64})
+
+    with pytest.raises(ValueError, match="different samples"):
+        pair_records([a], [b])
+
+
+def test_pair_records_rejects_different_passages():
+    a = rec("hi-000001", H3, "faithful")
+    a = a.model_copy(update={"sample_id": "a" * 64})
+
+    changed = a.retrieved[0].model_copy(update={"text": "Different passage"})
+    b = a.model_copy(update={"retrieved": [changed]})
+
+    with pytest.raises(ValueError, match="different passages"):
+        pair_records([a], [b])
+
+
+def test_pair_records_accepts_matching_samples():
+    a = rec("hi-000001", H3, "faithful")
+    a = a.model_copy(update={"sample_id": "a" * 64})
+    b = a.model_copy(deep=True)
+
+    assert pair_records([a], [b]) == [(a, b)]

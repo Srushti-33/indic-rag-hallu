@@ -1,6 +1,6 @@
 # Annotation guidelines: IndicRAG-Hallu gold set
 
-**Status: draft v0.1 (2026-12-15, PLAN T66, DECISIONS D-049).** Not piloted yet. Before the pilot, a native speaker checks the examples: the Hindi ones, and the Marathi ones, which are drafts (§9). After the pilot (20 answers, two annotators) this file is revised once, and the changes are logged in §10.
+**Status: draft v0.2 (2026-12-18, PLAN T66, DECISIONS D-049, D-066).** Ready for the pilot: native speakers have checked the Hindi and Marathi examples (§9), and the error types are compared with Multi-Hall-SA (§5). After the pilot (§10) this file is revised once, as v1.0.
 
 These guidelines are for the people who label the gold test set: natural answers from our generators, in Hindi and Marathi first (PLAN T68–T70). The annotation tool (`annotate/app.py`, T67) shows each item and records the labels with character offsets into the answer.
 
@@ -183,8 +183,22 @@ The same passage, with a question that assumes a fact the passage does not state
 | v0.1 | 2026-12-15 | First draft | PLAN T66 |
 | v0.1 | 2026-12-17 | Reviewed Marathi passage, question and M1–M6; clarified M3 eligibility wording and verified labels and spans | native Marathi check |
 | v0.1 | 2026-12-17 | Reviewed Hindi passages, questions and H1–H17, S17; no changes needed to wording, labels or spans | native Hindi check |
+| v0.2 | 2026-12-18 | Error types compared with Multi-Hall-SA (§5); pilot steps written down (§10). No labelling rule changed | checks before the pilot are done |
 
-The pilot (PLAN T66): two annotators label the same 20 natural answers alone with the tool. They compare labels, list every disagreement with its cause, and revise these guidelines once (v0.2) before the main annotation starts on 1 Feb. Agreement on the pilot is for revising the guidelines only. The reported agreement is computed on the main set's double-annotated 20% (T70).
+**The pilot (PLAN T66, D-066)** finds rules that two people read differently. In each language, two annotators label the same 20 natural answers (the same two people can do both languages). The main annotation starts on 1 Feb, so the pilot and the revision must be done by 31 Jan.
+
+1. Each annotator reads this file and gets `pilot-<lang>.jsonl` privately from the maintainer, who keeps `pilot-<lang>-key.json` until step 4. The key says where each answer comes from: the maintainer never sends it with the items, and annotators do not draw the pilot themselves.
+2. Each labels all 20 items **alone** with the tool (§11), one started with `--annotator a1` and the other with `--annotator a2`, without talking about them. If a rule is unclear, label by your best reading and write the question in the note.
+3. Both send their save file (`pilot-<lang>.a1.jsonl`, `pilot-<lang>.a2.jsonl`) to the maintainer privately, not to each other. When both have saved all 20 items, one command lists every item they differ on, flagged or wrote a note on:
+
+   ```
+   python scripts/compare_annotations.py --items data/annotations/pilot-hi.jsonl --saves data/annotations/pilot-hi.a1.jsonl data/annotations/pilot-hi.a2.jsonl
+   ```
+
+4. The two go through `pilot-<lang>.compare.md` together. For each item they write the cause (rule unclear, rule missing, slip, evidence read differently), the label they agree on, and the rule to change, if any.
+5. The maintainer revises these guidelines once, as v1.0, and logs each change in the table above.
+
+Agreement on the pilot is for revising the guidelines only and is never reported. The reported agreement is computed on the main set's double-annotated 20% (T70). The pilot's items are not used for anything else.
 
 ## 11. Using the tool
 
