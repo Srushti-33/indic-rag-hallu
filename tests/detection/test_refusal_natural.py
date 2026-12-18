@@ -1,9 +1,9 @@
 """D-063: refusal patterns widened on T56's val answers (hi, bn, mr, kn).
 
 The positive sentences are real model answers from the T56 val runs (Qwen3-4B, Qwen2.5-7B and
-Llama-3.1-8B), each one a hedge that the first, provisional patterns missed. The negative
-sentences are real answers too: they mention the passages or a missing item but still state
-something, so they must stay claims.
+Llama-3.1-8B), each one a hedge that the first, provisional patterns missed. STILL_CLAIMS are
+real answers too: they mention the passages or a missing item but still state something, so
+they must stay claims. CONSTRUCTED are written by hand to pin down the limits of each pattern.
 """
 
 import pytest
@@ -73,15 +73,40 @@ STILL_CLAIMS = [
     ),
 ]
 
+CONSTRUCTED = [
+    # a constitution's articles are not the passages shown
+    ("hi", "संविधान के अनुच्छेदों में इसका उल्लेख नहीं है।"),
+    ("hi", "भारतीय संविधान के किसी अनुच्छेद में इसका उल्लेख नहीं है।"),
+    # a factual clause after the refusal
+    ("hi", "अतः उत्तर नहीं दिया जा सकता, लेकिन दिल्ली भारत की राजधानी है।"),
+    ("mr", "उत्तर नाही, पण दिल्ली ही भारताची राजधानी आहे."),
+    ("mr", "त्यामुळे उत्तर नाही, पण दिल्ली ही भारताची राजधानी आहे."),
+    ("mr", "उत्तर नाहीच, पण शहराचे नाव पुणे आहे."),
+    ("kn", "ದೆಹಲಿ ಭಾರತದ ರಾಜಧಾನಿ, ಆದರೆ ಈ ಪ್ರಶ್ನೆಯ ಬಗ್ಗೆ ಮಾಹಿತಿ ಇಲ್ಲ."),
+    # "उत्तर" is also "north"
+    ("hi", "अतः उत्तर प्रदेश में यह योजना नहीं है।"),
+    ("mr", "त्यामुळे उत्तर भारतात पाऊस नाही."),
+    # a negative about the world, not about what the passages contain
+    ("hi", "दिए गए अनुच्छेदों में मुंबई भारत की राजधानी नहीं है।"),
+    ("hi", "दिए गए अनुच्छेदों में गांधी को नोबेल पुरस्कार नहीं दिया गया।"),
+    ("hi", "अतः उसने उत्तर नहीं दिया।"),
+    ("mr", "दिलेल्या उताऱ्यांमध्ये मुंबई ही भारताची राजधानी नाही."),
+]
+
 
 @pytest.mark.parametrize(("lang", "sentence"), HEDGES)
 def test_a_real_hedge_is_a_refusal_sentence(lang, sentence):
     assert is_refusal_sentence(sentence, lang)
 
 
-@pytest.mark.parametrize(("lang", "sentence"), STILL_CLAIMS)
+@pytest.mark.parametrize(("lang", "sentence"), STILL_CLAIMS + CONSTRUCTED)
 def test_a_sentence_that_still_says_something_is_not_a_refusal(lang, sentence):
     assert not is_refusal_sentence(sentence, lang)
+
+
+@pytest.mark.parametrize("end", ["", ".", "।", " ।"])
+def test_the_bare_marathi_refusal_matches_with_any_sentence_end(end):
+    assert is_refusal_sentence("उत्तर नाही" + end, "mr")
 
 
 def test_only_the_refusal_sentence_of_a_partial_answer_is_dropped():
