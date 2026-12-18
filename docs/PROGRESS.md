@@ -4,6 +4,15 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 ---
 
+## 2026-12-19
+
+**Done**
+- **Issue #134 (GitHub contribution templates).** Added a pull request
+  template with the required sections and contribution checklist,
+  and small-task and bug-report issue templates with YAML front matter.
+  Updated `CONTRIBUTING.md` to mention the templates. No Python code,
+  dependencies or research results changed.
+
 ## 2026-12-18
 
 **Done**
