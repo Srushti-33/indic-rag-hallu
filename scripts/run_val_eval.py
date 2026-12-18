@@ -37,6 +37,7 @@ import gc
 import hashlib
 import json
 import sys
+import time
 from collections.abc import Sequence
 from dataclasses import asdict
 from typing import NamedTuple
@@ -77,7 +78,7 @@ from indichallu.generation.prompts import build_prompt
 from indichallu.languages import load_languages
 from indichallu.retrieval.embed import REPO_ROOT, Embedder, load_embedder_config
 from indichallu.retrieval.retrieve import Retriever
-from indichallu.runs import start_run
+from indichallu.runs import gpu_peaks_gib, reset_gpu_peaks, start_run
 from indichallu.text.wordalign import HFWordEmbedder
 from indichallu.translation import SubprocessTranslator
 
@@ -267,6 +268,40 @@ def offtopic_report(
     return report, cv
 
 
+MIN_SMOKE = 10  # fewer records can leave a CV fold or the off-topic pairing empty
+
+
+def smoke_set(records: Sequence[Record], n: int) -> list[Record]:
+    """About ``n`` pilot records for a trial run (``--smoke``): the ones with the longest
+    evidence, since a long prompt is what runs a GPU out of memory (D-060). One question per
+    gold passage, with all its records (faithful and injected), so the folds and the
+    off-topic pairing still have different passages. In pilot order."""
+    groups: dict[tuple[str, str], list[Record]] = {}
+    for r in records:
+        groups.setdefault((gold_passage(r), r.question), []).append(r)
+    length = {k: sum(len(p.text) for p in rs[0].retrieved) for k, rs in groups.items()}
+    chosen: set[str] = set()
+    passages: set[str] = set()
+    for key in sorted(groups, key=lambda k: (-length[k], k)):
+        if len(chosen) >= n:
+            break
+        if key[0] not in passages:
+            passages.add(key[0])
+            chosen |= {r.id for r in groups[key]}
+    return [r for r in records if r.id in chosen]
+
+
+def speed(seconds: Sequence[float], prompt_tokens: Sequence[int | None] = ()) -> dict:
+    """Seconds per record of a baseline's model, for planning GPU time (T62, T71)."""
+    tokens = [t for t in prompt_tokens if t is not None]
+    return {
+        "records_timed": len(seconds),
+        "mean_seconds": round(sum(seconds) / len(seconds), 2) if seconds else None,
+        "max_seconds": round(max(seconds), 2) if seconds else None,
+        "max_prompt_tokens": max(tokens, default=None),
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     # Every in-scope language since T54 (D-046): month injection uses each language's CLDR
@@ -315,7 +350,17 @@ def main(argv: list[str] | None = None) -> int:
         help="also evaluate the evidence-overlap guard on the pilot and an off-topic set "
         "(T65, D-038)",
     )
+    p.add_argument(
+        "--smoke",
+        type=int,
+        default=None,
+        metavar="N",
+        help="trial run on about N pilot records with the longest evidence: shows that every "
+        "system runs and fits the GPU, and how fast; writes nothing to results/m1",
+    )
     args = p.parse_args(argv)
+    if args.smoke is not None and args.smoke < MIN_SMOKE:
+        p.error(f"--smoke needs at least {MIN_SMOKE} records")
     config = {"seed": args.seed, **{k: v for k, v in vars(args).items() if k != "seed"}}
 
     protocol = load_protocol(args.protocol)
@@ -330,7 +375,8 @@ def main(argv: list[str] | None = None) -> int:
         p.error(f"--detection {args.detection} has no typed verifiers; ours + C2 needs them")
     plain_cfg = {k: v for k, v in det_cfg.items() if k != "typed"}
 
-    with start_run(config, name="m1-val", require_clean=args.require_clean) as run:
+    run_name = "m1-val" if args.smoke is None else "m1-val-smoke"
+    with start_run(config, name=run_name, require_clean=args.require_clean) as run:
         run.meta["protocol"] = protocol.record()
         dataset = load_pinned_dataset()
         ds = load_indicqa(verified_local_path(dataset, args.lang), args.lang)
@@ -351,6 +397,7 @@ def main(argv: list[str] | None = None) -> int:
             k=args.k,
             gold_passage_ids=[q.gold_passage_id for q in questions],
         )
+        retriever.release()  # the GPU memory goes to the models below (D-060)
         flags = [tuple(hit.is_gold for hit in row) for row in hits]
         ks = report_cutoffs(args.k)
         corpus_size = len(ds.passages)  # k may exceed a small corpus (Codex on #39)
@@ -391,6 +438,8 @@ def main(argv: list[str] | None = None) -> int:
         else:
             pilot, pilot_stats = build_pilot(ds, split, top, splits=(Split.VAL,), seed=args.seed)
         assert all(r.split is Split.VAL for r in pilot)
+        if args.smoke is not None:
+            pilot = smoke_set(pilot, args.smoke)
         print("pilot set (val):", dict(pilot_stats), len(pilot), "records", flush=True)
 
         translator = None
@@ -589,15 +638,16 @@ def main(argv: list[str] | None = None) -> int:
             gc.collect()
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()
-                torch.cuda.reset_peak_memory_stats()
+            reset_gpu_peaks()
             forcer = TeacherForcer(make_backend(gen_cfg), k=b4_cfg.get("alternatives", 10))
             b4_stats = B4Stats()
             # ours' records: the same claims, and the same answers set aside as refusals
             # (the detector marks refusals on its own copies, not on the pilot; CodeRabbit)
             b4_records = answered(systems["ours"])
             grid = b4_cfg.get("threshold_grid", 19)
-            scored, token_log = {}, []
+            scored, token_log, b4_seconds = {}, [], []
             for i, r in enumerate(b4_records, start=1):
+                began = time.perf_counter()
                 claims = r.claims
                 prompt = build_prompt(r.lang, r.question, r.retrieved[: gen_cfg.context_passages])
                 toks = forcer.tokens(prompt, r.answer)
@@ -608,13 +658,10 @@ def main(argv: list[str] | None = None) -> int:
                     for c, v in zip(claims, values, strict=True)
                 ]
                 token_log.append({"id": r.id, "tokens": [asdict(x) for x in toks]})
+                b4_seconds.append(time.perf_counter() - began)
                 if i % 25 == 0 or i == len(b4_records):
                     print(f"b4: {i}/{len(b4_records)} scored", flush=True)
-            b4_memory = (
-                round(torch.cuda.max_memory_allocated() / 1e9, 2)
-                if torch.cuda.is_available()
-                else None
-            )
+            b4_memory = gpu_peaks_gib()
             del forcer  # free the GPU before a later baseline loads its model
             gc.collect()
             run.path("b4_scores.jsonl").write_text(
@@ -640,7 +687,8 @@ def main(argv: list[str] | None = None) -> int:
                 "skipped_token_share": (
                     round(b4_stats.skipped_tokens / b4_stats.tokens, 4) if b4_stats.tokens else None
                 ),
-                "gpu_max_memory_gb": b4_memory,
+                "gpu_max_memory_gib": b4_memory,  # one per GPU
+                "speed": speed(b4_seconds),  # forward pass and NLI
             }
             for score in B4_SCORES:
                 name = f"b4_{score}"
@@ -674,6 +722,9 @@ def main(argv: list[str] | None = None) -> int:
                     flush=True,
                 )
 
+        nli_info = nli_record(det_cfg, nli)  # D-026, D-042
+        del nli, c2, b1  # every NLI score is done: free the GPU for the judge (D-060)
+
         if args.b3:  # baseline B3: LLM as judge, zero-shot, its verdict decides (D-048)
             import torch
 
@@ -691,13 +742,15 @@ def main(argv: list[str] | None = None) -> int:
             gc.collect()
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()
-                torch.cuda.reset_peak_memory_stats()
+            reset_gpu_peaks()
             judge = Generator(gen_cfg)
             b3_stats = B3Stats()
-            replies = []
+            replies, b3_gens = [], []
 
             def judged(rid: str, prompt: str):
                 gen, cached = judge.generate(prompt)
+                if not cached:
+                    b3_gens.append(gen)
                 replies.append({"id": rid, "raw": gen.raw, "extra": gen.extra, "cached": cached})
                 return gen, cached
 
@@ -720,10 +773,10 @@ def main(argv: list[str] | None = None) -> int:
                 "generator": gen_cfg.record_info(),
                 "stop_ids": getattr(judge.backend, "stop_ids", None),
                 "sdpa_repeat_kv": getattr(judge.backend, "sdpa_repeat_kv", None),  # D-057
-                "gpu_max_memory_gb": (
-                    round(torch.cuda.max_memory_allocated() / 1e9, 2)
-                    if torch.cuda.is_available()
-                    else None
+                "gpu_max_memory_gib": gpu_peaks_gib(),  # one per GPU
+                "speed": speed(  # replies generated in this run, not cached ones
+                    [g.seconds for g in b3_gens if g.seconds is not None],
+                    [g.prompt_tokens for g in b3_gens],
                 ),
             }
             zs = results["b3_judge"]["zero_shot"]
@@ -739,8 +792,11 @@ def main(argv: list[str] | None = None) -> int:
                 flush=True,
             )
 
+        text_label = label(args.pilot, args.lang)
+        if args.smoke is not None:
+            text_label = f"SMOKE RUN on {len(pilot)} records, not a result; {text_label}"
         summary = {
-            "label": label(args.pilot, args.lang),
+            "label": text_label,
             "pilot": args.pilot,
             "run_id": run.id,
             "git_commit": run.meta["git"]["commit"],
@@ -751,7 +807,7 @@ def main(argv: list[str] | None = None) -> int:
                 "model_id": emb_cfg.model_id,
                 "revision": emb_cfg.revision,
             },
-            "nli": nli_record(det_cfg, nli),  # D-026, D-042
+            "nli": nli_info,
             "typed": det_cfg["typed"],
             "dataset": {"repo": dataset.repo, "revision": dataset.revision, "lang": args.lang},
             "retrieval_val": retrieval,
@@ -765,6 +821,13 @@ def main(argv: list[str] | None = None) -> int:
             summary["offtopic"] = off_results
         text = json.dumps(summary, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
         run.path("summary.json").write_text(text, "utf-8")
+        if args.smoke is not None:
+            for name, res in results.items():
+                info = res.get("scoring", res)
+                if "speed" in info:
+                    print(name, info["speed"], "peak GiB", info["gpu_max_memory_gib"], flush=True)
+            print("smoke run done: nothing written to results/m1", flush=True)
+            return 0
         SUMMARY_DIR.mkdir(parents=True, exist_ok=True)
         name = (
             f"val_{args.lang}.json"

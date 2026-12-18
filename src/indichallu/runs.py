@@ -227,6 +227,29 @@ def environment_info() -> dict[str, Any]:
     }
 
 
+def reset_gpu_peaks() -> None:
+    """Start a new peak-memory measurement on every visible GPU."""
+    import torch
+
+    if torch.cuda.is_available():
+        for i in range(torch.cuda.device_count()):
+            torch.cuda.reset_peak_memory_stats(i)
+
+
+def gpu_peaks_gib() -> list[float] | None:
+    """Peak allocated memory of each visible GPU since :func:`reset_gpu_peaks`, in GiB (the
+    unit of PyTorch's out-of-memory messages). One number per GPU: a model with
+    ``device: balanced`` is spread over all of them (D-060). None without a GPU."""
+    import torch
+
+    if not torch.cuda.is_available():
+        return None
+    return [
+        round(torch.cuda.max_memory_allocated(i) / 2**30, 2)
+        for i in range(torch.cuda.device_count())
+    ]
+
+
 # --- the run -------------------------------------------------------------------------
 
 

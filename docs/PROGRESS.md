@@ -7,6 +7,7 @@ Dated log of what was done, what broke, and what's next. Newest first.
 ## 2026-12-18
 
 **Done**
+- **B3/B4 made ready for their first GPU run (D-064, T58/T59).** `run_val_eval.py` kept the embedder loaded for the whole run, the cause of the T56 out-of-memory error (D-060); it is now released after retrieval, and the NLI model before the judge. `--smoke N` tries every system on the longest-evidence records first and writes nothing to `results/m1`. Speed per record and peak memory per GPU are recorded. Next: after the Malayalam rerun, the smoke run and then the full Hindi val run on Kaggle.
 - **Refusal patterns widened (D-063, T45/T56).** From T56's val answers (hi, mr, bn, kn) I added patterns for the hedges the provisional ones missed, read every newly matched sentence (none was a factual claim), and kept sentences with a factual half out. Tests use the real sentences. The added mr, bn and kn patterns wait for a native speaker; ml, gu, pa, ta, te have no val generations to check against yet. The D-061 guard counts will shift a little and are rerun in T64.
 - **T56 session 2 finished (ml, kn, commit cd539a4).** 12 runs completed, no empty answers, no out-of-memory error. Malayalam answers were cut at 256 tokens (Qwen2.5-7B: about half), so Malayalam is rerun with 512 (D-062): `max_new_tokens_by_lang` in the three generator configs, `GeneratorConfig.for_language`, tests, and the notebook now holds the six Malayalam runs (about 7 h, run after this merges). The six 256-token runs are set aside, not used.
 
