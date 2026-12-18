@@ -15,19 +15,24 @@ def main(argv=None):
     )
     parser.add_argument("--items", required=True, help="Path to the items JSONL file")
     parser.add_argument("--saves", required=True, help="Path to the annotator's saves")
-    parser.add_argument("--out", required=True, help="Output JSONL path inside data/")
+    parser.add_argument("--out", required=True, help="Output JSONL path inside data/annotations/")
 
     args = parser.parse_args(argv)
 
-    # Annotation exports must remain inside the private, gitignored data/ directory.
-    data_dir = (ROOT / "data").resolve()
+    # Annotation exports stay in data/annotations/, the part of data/ that .gitignore covers
+    # (data/ itself is not ignored as a whole): labelled annotations are private until release.
+    private_dir = (ROOT / "data" / "annotations").resolve()
     out_path = Path(args.out).resolve()
 
-    if not out_path.is_relative_to(data_dir) or out_path == data_dir:
+    if not out_path.is_relative_to(private_dir) or out_path == private_dir:
         parser.error(
-            f"output must be inside {data_dir}; annotations are private until release "
-            "and data/ is gitignored"
+            f"output must be a file inside {private_dir}; annotations are private until "
+            "release and only that folder is gitignored"
         )
+
+    # Never overwrite an input: the saves are the annotators' append-only history.
+    if out_path in {Path(args.items).resolve(), Path(args.saves).resolve()}:
+        parser.error("output must not be the same file as --items or --saves")
 
     try:
         _, records = core.load_items(args.items)

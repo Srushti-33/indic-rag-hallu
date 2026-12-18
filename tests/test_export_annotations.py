@@ -47,8 +47,8 @@ def record(rid="hi-000001"):
 
 def setup_paths(tmp_path, monkeypatch):
     monkeypatch.setattr(export_annotations, "ROOT", tmp_path)
-    data_dir = tmp_path / "data"
-    data_dir.mkdir()
+    data_dir = tmp_path / "data" / "annotations"
+    data_dir.mkdir(parents=True)
     items_path = tmp_path / "items.jsonl"
     saves_path = tmp_path / "saves.jsonl"
     out_path = data_dir / "export.jsonl"
@@ -191,3 +191,46 @@ def test_changed_answer_stops_export(tmp_path, monkeypatch, capsys):
     assert exc.value.code == 2
     assert "hi-000001: the answer changed since it was annotated" in (capsys.readouterr().err)
     assert not out_path.exists()
+
+
+def run(items_path, saves_path, out_path):
+    export_annotations.main(
+        ["--items", str(items_path), "--saves", str(saves_path), "--out", str(out_path)]
+    )
+
+
+def test_output_in_data_but_outside_the_ignored_folder_is_refused(tmp_path, monkeypatch, capsys):
+    # data/ is not gitignored as a whole, only data/annotations/ and a few other folders
+    items_path, saves_path, _ = setup_paths(tmp_path, monkeypatch)
+    out_path = tmp_path / "data" / "export.jsonl"
+
+    with pytest.raises(SystemExit) as exc:
+        run(items_path, saves_path, out_path)
+
+    assert exc.value.code == 2
+    assert "annotations are private" in capsys.readouterr().err
+    assert not out_path.exists()
+
+
+def test_output_may_not_overwrite_the_saves_or_the_items(tmp_path, monkeypatch, capsys):
+    items_path, saves_path, _ = setup_paths(tmp_path, monkeypatch)
+    it = core.blind_item(record())
+    core.Store(saves_path).save(
+        core.make_annotation(it, "a1", "faithful", [], guidelines="0.1", now=NOW)
+    )
+    # both inputs inside data/annotations/, so only the overwrite check can refuse them
+    inside_saves = tmp_path / "data" / "annotations" / "saves.jsonl"
+    inside_items = tmp_path / "data" / "annotations" / "items.jsonl"
+    saves_path.replace(inside_saves)
+    write_jsonl([record()], inside_items)
+    saves_before = inside_saves.read_bytes()
+    items_before = inside_items.read_bytes()
+
+    for target in (inside_saves, inside_items):
+        with pytest.raises(SystemExit) as exc:
+            run(inside_items, inside_saves, target)
+        assert exc.value.code == 2
+        assert "same file" in capsys.readouterr().err
+
+    assert inside_saves.read_bytes() == saves_before
+    assert inside_items.read_bytes() == items_before
