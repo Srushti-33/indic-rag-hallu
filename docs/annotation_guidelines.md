@@ -53,7 +53,7 @@ Mechanics:
 
 ## 5. Types
 
-The four error categories follow Multi-Hall-SA (Ralethe & Buys, Findings of EACL 2026). The definitions below are our own working definitions, built on the deck's slide 18. **Before the pilot, check them against the paper's own definitions** and note any difference here. Each type describes what the span gets wrong:
+The four error categories follow Multi-Hall-SA (Ralethe & Buys, Findings of EACL 2026). The definitions below are our own working definitions, built on the deck's slide 18. **The definitions were checked against Ralethe and Buys (2026), Sections 3.1 and 3.3.2, pages 6284–6285; the comparison and differences are recorded below (2026-12-18).** Each type describes what the span gets wrong:
 
 | Type | Covers | Examples |
 |---|---|---|
@@ -69,6 +69,17 @@ Decision rules:
 - **A year is `TEMPORAL`, a count is `NUMERICAL`**, decided by meaning: "1857 में" (the year) is TEMPORAL, "1857 लोग" is NUMERICAL. An age is NUMERICAL ("आयु 21 वर्ष"); a duration is TEMPORAL ("21 वर्ष तक").
 - **A whole-statement span (§4, rule 2) gets a type only if the statement exists to state one value of that type.** "आवेदक की आयु 21 वर्ष होनी चाहिए" adds an age limit: NUMERICAL. "उन्होंने 1857 के विद्रोह में भाग लिया" adds an event, and its year is incidental: *none*.
 - **If two types seem to fit**, take the first in this order: TEMPORAL, NUMERICAL, LOCATION, ENTITY. The typed verifiers use the same precedence: a number inside a date is a date field, and a name inside a date is part of the date. Add a note.
+
+### Compared with Multi-Hall-SA
+
+Ralethe and Buys (2026) describe the four categories in Sections 3.1 and 3.3.2 (pp. 6284–6285). Our definitions agree with the paper's categories, with the following scope differences:
+
+- **TEMPORAL:** Both cover changes to dates and time periods; our guidelines additionally specify fields, weekdays, times of day and durations (p. 6285). **Difference:** the paper changes dates "while preserving event relationships", so it does not type a wrong order of events; we do ("उसके बाद" when the order is wrong is TEMPORAL).
+- **ENTITY:** Both cover incorrect people and organisations (the body text says "organizations or persons", p. 6285; the Appendix B.2 prompt says "organizations/entities", which is wider, p. 6293). We treat institutions as organisations and also name schemes, works and named events.
+- **NUMERICAL:** Both cover incorrect quantities and statistics; our guidelines explicitly extend the examples to ages, ranks, ordinals and measurements (p. 6285).
+- **LOCATION:** Both cover incorrect geographical references; our guidelines explicitly include countries, states, cities, villages, geographical features and addresses (p. 6285).
+
+The paper does not explicitly specify how to classify a place embedded in an organisation's name or how to label errors outside these four categories. Our rules that such places are always LOCATION and that other errors remain untyped are project-specific decisions retained from D-049.
 
 ## 6. Relation: conflict or baseless
 
