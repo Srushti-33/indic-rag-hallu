@@ -4,7 +4,8 @@
         --saves data/annotations/pilot-hi.a1.jsonl data/annotations/pilot-hi.a2.jsonl
 
 Writes next to the items (``data/annotations/``, private): ``<items>.compare.md``, every item
-the two label differently or flagged, with space for the cause (guidelines §10), and
+the two label differently, flagged or wrote a note on, with space for the cause (guidelines
+§10), and
 ``<items>.compare.json``, the counts and the D-052 agreement. An existing file is never
 replaced, since the sheet is filled in by hand: move it away first.
 """
@@ -63,10 +64,10 @@ def main(argv: list[str] | None = None) -> int:
         }
     except (OSError, ValueError) as err:
         p.error(str(err))
-    report.write_text(
-        json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n"
-    )
-    sheet.write_text(text, encoding="utf-8", newline="\n")
+    report_text = json.dumps(result, ensure_ascii=False, indent=2) + "\n"
+    for path, content in ((sheet, text), (report, report_text)):
+        with path.open("x", encoding="utf-8", newline="\n") as f:  # "x": never replaces a file
+            f.write(content)
     print(f"wrote {sheet.name} and {report.name}: {json.dumps(counts, ensure_ascii=False)}")
     if len(result["guidelines"]) > 1:
         print(f"warning: labelled under different guidelines versions: {result['guidelines']}")

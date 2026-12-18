@@ -127,6 +127,26 @@ def test_the_pilot_has_the_fixed_mix_one_question_once_and_is_blind(tmp_path):
         assert not any(p.is_gold for p in r.retrieved)
 
 
+def test_no_detector_output_reaches_an_annotators_file():
+    claim = {"text": ANSWER, "start": 0, "end": len(ANSWER), "verdict": "UNSUPPORTED"}
+    full = Record.model_validate(
+        {
+            **rec(1).model_dump(mode="json"),
+            "claims": [claim],
+            "labels": {"response": "faithful", "spans": []},
+            "refusal": False,
+            "response_score": 0.9,
+        }
+    )
+    blind = sp.blind_copy(full)
+    assert (blind.claims, blind.labels, blind.refusal, blind.response_score) == (
+        [],
+        None,
+        None,
+        None,
+    )
+
+
 def test_test_answers_and_too_small_pools_are_refused(tmp_path):
     with pytest.raises(ValueError, match="this sample is val answers"):
         sp.build("hi", make_runs(tmp_path / "test", split="test"), CFG)
@@ -177,7 +197,7 @@ def test_a_different_response_label_is_a_difference():
 
 
 def annotate(items, choices, name):
-    """``choices``: per item (response, spans, flagged, note), or None for an unsaved item."""
+    """``choices``: per item (response, spans[, flagged, note]), or None for an unsaved item."""
     return {
         it.id: core.make_annotation(it, name, *choice, guidelines="0.2")
         for it, choice in zip(items, choices, strict=True)
@@ -218,10 +238,32 @@ def test_the_sheet_holds_what_to_discuss_and_nothing_else(tmp_path):
         "labelled_by_both": 3,
         "same_labels": 2,
         "to_discuss": 2,
-        "items_with": {"flagged": 1, "label": 1, "only one": 1},
+        "items_with": {"flagged": 1, "label": 1, "note": 1, "only one": 1},
         "not_saved_by_both": [ids[3]],
     }
     assert text.count("**Cause**") == 2
+
+
+def test_a_note_is_discussed_even_if_the_labels_agree(tmp_path):
+    """Guidelines §10 step 2: an unclear rule goes into the note (Claude review, #136)."""
+    path = tmp_path / "pilot-hi.jsonl"
+    write_jsonl([rec(0)], path)
+    items, records = core.load_items(path)
+    a = annotate(items, [("faithful", [])], "a1")
+    b = annotate(items, [("faithful", [], False, "is a paraphrase enough?")], "a2")
+    sides = tuple({r.id: r for r in core.labelled_records(records, s)} for s in (a, b))
+    text, counts = comparison_markdown(records, sides, (a, b), ("a1", "a2"))
+    assert "note: `is a paraphrase enough?`" in text
+    assert (counts["same_labels"], counts["to_discuss"]) == (1, 1)
+    assert counts["items_with"] == {"note": 1}
+
+
+def test_one_long_span_against_two_short_ones():
+    diff = differences(
+        labelled([span("2019 में राजस्थान", "TEMPORAL")]),
+        labelled([span("2019", "TEMPORAL"), span("राजस्थान", "LOCATION")]),
+    )
+    assert [k for k, _ in diff] == ["extent", "extent", "type"]
 
 
 def write_saves(tmp_path, name, saves):

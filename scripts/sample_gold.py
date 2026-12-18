@@ -225,6 +225,12 @@ def blind_copy(record: Record) -> Record:
             ),
             "retrieved": [p.model_copy(update={"is_gold": False}) for p in record.retrieved],
             "answerable": None,
+            # T56 records carry none of these; cleared so that no detector output can ever
+            # reach an annotator's file
+            "claims": [],
+            "labels": None,
+            "refusal": None,
+            "response_score": None,
         }
     )
     return Record.model_validate_json(record_to_json(blind))

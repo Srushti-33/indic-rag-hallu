@@ -3,7 +3,8 @@
 :func:`differences` names every difference between two labelled copies of one answer, in the
 terms of the guidelines: response label, a part only one of them marked, span extent, error
 type, relation. :func:`comparison_markdown` writes the sheet: one section per item they
-differ on or flagged, with both labelings, the passages, and empty lines for the cause and
+differ on, flagged or wrote a note on (a note can ask about an unclear rule although both
+labels agree), with both labelings, the passages, and empty lines for the cause and
 the rule to change (guidelines §10).
 """
 
@@ -88,20 +89,23 @@ def comparison_markdown(
             continue
         a, b = (side.get(item_id) for side in labelled)
         ann = tuple(s[item_id] for s in saves)
-        diff = differences(a, b) if a and b else [("flagged", "only one or neither gave a label")]
+        diff = differences(a, b) if a and b else [("no label", "only one or neither gave a label")]
         if a and b:
             counts["labelled_by_both"] += 1
             counts["same_labels"] += not diff
-        if not diff and not any(x.flagged for x in ann):
+        reasons = {k for k, _ in diff}
+        reasons |= {"flagged"} if any(x.flagged for x in ann) else set()
+        reasons |= {"note"} if any(x.note.strip() for x in ann) else set()
+        if not reasons:
             continue
         counts["to_discuss"] += 1
-        kinds.update({k for k, _ in diff} or {"flagged"})
+        kinds.update(reasons)
         sections += [f"## {item_id}", "", "**Question:**", "", *_literal_block(item.question), ""]
         sections += ["**Answer:**", "", *_literal_block(item.answer), ""]
         for letter, name, rec, an in zip("AB", names, (a, b), ann, strict=True):
             sections += _labels(f"{letter} ({name})", rec, an)
         sections += ["", "**Differences:**", ""]
-        sections += [f"- {k}: {text}" for k, text in diff] or ["- none (flagged)"]
+        sections += [f"- {k}: {text}" for k, text in diff] or ["- none (see the notes)"]
         sections += ["", f"**Cause** ({CAUSES}):", "", "**Agreed label and rule to change:**", ""]
         sections += ["<details><summary>Passages</summary>", ""]
         for n, p in enumerate(item.retrieved, start=1):
@@ -117,7 +121,7 @@ def comparison_markdown(
         "",
         f"- Items: {counts['items']}; labelled by both: {counts['labelled_by_both']}; "
         f"same labels and spans: {counts['same_labels']}; to discuss: {counts['to_discuss']}",
-        "- Items with a difference in: "
+        "- Why (an item can have several reasons): "
         + (", ".join(f"{k} {n}" for k, n in counts["items_with"].items()) or "none"),
     ]
     if unfinished:
