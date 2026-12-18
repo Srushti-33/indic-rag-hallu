@@ -29,14 +29,14 @@ hi:
 # added patterns are marked below. In those, a sentence with a contrast word after other text
 # ("..., लेकिन ... नहीं है") is not matched: it has a factual half, which must stay a claim.
 # Only "in the passages" (locative) counts, never "according to the passages" (CodeRabbit on #63).
-# The added mr, bn and kn patterns wait for a native speaker's review (D-063).
+# The added bn and kn patterns wait for a native speaker's review (D-063).
 mr:
   - '(दिलेल्या|दिलेले|या|वरील) उताऱ्\S*.*(उत्तर|माहिती|उल्लेख)\S*(\s+\S+)?\s+(नाही|नाहीत)'
-  # D-063 (native review pending): "[त्यामुळे] [प्रश्नाचे] उत्तर नाही / देता येत नाही". उत्तर also
+  # D-063 (native review complete): "[त्यामुळे] [प्रश्नाचे] उत्तर नाही / देता येत नाही". उत्तर also
   # means "north" (उत्तर भारत), so only listed words may follow it
   - '^(?!.*\S\s+(परंतु|परन्तु|पण|मात्र|तथापि)\s)((त्यामुळे|म्हणून|म्हणूनच|अतः),?\s+)?((या\s+)?प्रश्नाचे\s+)?उत्तर\s+((देता\s+(येत|आले)|मिळत|सापडत|उपलब्ध|स्पष्ट)\s+)?(नाही|नाहीत)\s*[।.]?$'
-  # D-063: "उताऱ्यांमध्ये ... स्पष्ट / सांगितले / कोणताही X नाही". नाही is also "is not", so a plain
-  # negative about the world does not match
+  # D-063 (native review complete): "उताऱ्यांमध्ये ... स्पष्ट / सांगितले / कोणताही X नाही".
+  # नाही is also "is not", so a plain negative about the world does not match
   - '^(?!.*\S\s+(परंतु|परन्तु|पण|मात्र|तथापि)\s).*उता[ऱर]\S*मध्ये\s((.*\s)?(उत्तर|माहिती|उल्लेख|स्पष्ट|स्पष्टपणे(\s+म्हणजे)?|सांगितले|सांगितलेले|दिलेले|नमूद|कोणत\S*ही\s+\S+)\s+)?(नाही|नाहीत)\s*[।.]?$'
 bn:
   - '(প্রদত্ত|দেওয়া|এই|উপরের) অনুচ্ছেদ\S*.*(উত্তর|তথ্য|উল্লেখ)\S*(\s+\S+)?\s+(নেই|নাই)'

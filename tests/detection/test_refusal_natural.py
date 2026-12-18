@@ -43,6 +43,12 @@ HEDGES = [
     ("kn", "ನೀಡಿರುವ ಪ್ಯಾರಾಗಳಲ್ಲಿ ಗೋಪಾಲ ಕೃಷ್ಣ ಗೋಖಲೆಯವರ ಮರಣ ಹೊಂದಿದ ವರ್ಷ ಇಲ್ಲ."),
     ("kn", "ಪ್ರಾಚೀನ ಚೋಳರು ಮತ್ತು ವಿಜಯಾಲಯ ಸಾಮ್ರಾಜ್ಯಗಳ ನಡುವಿನ ಕಾಲಗಳ ಬಗ್ಗೆ ಸಾಕಷ್ಟು ವಸ್ತುನಿಷ್ಠ ಮಾಹಿತಿ ಇಲ್ಲ."),
 ]
+# Marathi refusal examples suggested with AI assistance and verified by a native speaker.
+NATIVE_HEDGES = [
+    ("mr", "दिलेल्या उताऱ्यांमध्ये याबद्दल कोणतीही माहिती नाही."),
+    ("mr", "या प्रश्नाच्या उत्तराचा उताऱ्यांमध्ये उल्लेख नाही."),
+    ("mr", "याबद्दल उताऱ्यांमध्ये काहीही सांगितलेले नाही."),
+]
 
 # Sentences that talk about the passages or about something missing but still say something.
 STILL_CLAIMS = [
@@ -94,7 +100,7 @@ CONSTRUCTED = [
 ]
 
 
-@pytest.mark.parametrize(("lang", "sentence"), HEDGES)
+@pytest.mark.parametrize(("lang", "sentence"), HEDGES + NATIVE_HEDGES)
 def test_a_real_hedge_is_a_refusal_sentence(lang, sentence):
     assert is_refusal_sentence(sentence, lang)
 
