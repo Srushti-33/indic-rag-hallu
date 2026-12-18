@@ -95,8 +95,12 @@ def pair_records(a: Sequence[Record], b: Sequence[Record]) -> list[tuple[Record,
         rb = by_id.get(ra.id)
         if rb is None:
             continue
+        if ra.sample_id != rb.sample_id:
+            raise ValueError(f"{ra.id}: the two annotators labelled different samples")
         if ra.answer != rb.answer:
             raise ValueError(f"{ra.id}: the two annotators labelled different answer texts")
+        if tuple(p.text for p in ra.retrieved) != tuple(p.text for p in rb.retrieved):
+            raise ValueError(f"{ra.id}: the two annotators labelled different passages")
         pairs.append((ra, rb))
     return pairs
 

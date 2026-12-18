@@ -263,6 +263,8 @@ class Record(_Strict):
     # claims carry no NLI scores (B2, T57); None = derive it from the claims.
     response_score: Prob | None = None
     labels: Labels | None = None
+    # Identity of the gold annotation sample (T67/T70, issue #115).
+    sample_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
     @model_validator(mode="after")
     def _consistency(self) -> Record:
@@ -325,6 +327,8 @@ class RecordParseError(ValueError):
 def record_to_json(record: Record) -> str:
     """One compact JSON line. Indic text is written as-is (UTF-8), not \\u-escaped."""
     data: dict[str, Any] = record.model_dump(mode="json")
+    if record.sample_id is None:
+        data.pop("sample_id", None)
     return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
 
 
