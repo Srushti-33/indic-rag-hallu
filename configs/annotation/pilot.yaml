@@ -1,0 +1,9 @@
+# T66 guideline pilot (PLAN T66, DECISIONS D-066). Fixed 2026-12-18, before any pilot item was
+# drawn or read. Read by scripts/sample_pilot.py.
+seed: 66
+langs: [hi, mr]            # the gold set's languages (D-058)
+generators: [m0_hf, qwen25_7b, llama31_8b]  # T56's three (D-051); one val run each
+items:                     # 20 answers per language, every one labelled by both annotators
+  refusal: 3               # the whole answer is a refusal (configs/refusals.yaml)
+  answer_unavailable: 8    # it states something, but the passages shown have no gold answer
+  answer_available: 9      # it states something, and the gold passage was shown

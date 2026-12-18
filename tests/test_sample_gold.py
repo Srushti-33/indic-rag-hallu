@@ -170,7 +170,7 @@ def test_refuses_runs_that_are_not_one_languages_natural_test_answers(tmp_path):
     for n, (kwargs, msg) in enumerate(
         (
             ({"status": "failed"}, "not completed"),
-            ({"split": "val"}, "gold set is test answers"),
+            ({"split": "val"}, "this sample is test answers"),
             ({"condition": "gold_only"}, "gold set is natural"),
             ({"lang": "mr"}, "expected 'hi'"),
             ({"dirty": True}, "uncommitted changes"),
