@@ -292,3 +292,73 @@ def test_offtopic_report_is_per_language_and_pooled_in_sample_and_cv():
         assert report[mode]["per_language"]["hi"]["n"] == len(off)
     # the passages share their words, so the guard flags off-topic copies only through overlap
     assert report["cross_validated"]["pooled"]["n"] == len(cv) == len(off)
+
+
+def fake_main(monkeypatch, tmp_path, events, records):
+    """``main`` with stand-ins for the data and the models; ``events`` gets the order in
+    which the embedder is released and the NLI model is loaded."""
+    retriever = Mock()
+    retriever.retrieve.return_value = [records[0].retrieved]
+    retriever.release.side_effect = lambda: events.append("embedder released")
+    monkeypatch.setattr(rve.Retriever, "build", Mock(return_value=retriever))
+    question = SimpleNamespace(qa_id="a", question="A?", gold_passage_id="hi-p0", answerable=True)
+    data = SimpleNamespace(lang="hi", passages=records[0].retrieved, questions=[question])
+    monkeypatch.setattr(rve, "load_indicqa", lambda *_: data)
+    monkeypatch.setattr(rve, "verified_local_path", lambda *_: None)
+    monkeypatch.setattr(
+        rve, "split_dataset", lambda _: SimpleNamespace(of_passage=lambda _: Split.VAL)
+    )
+    monkeypatch.setattr(rve, "build_pilot", lambda *_args, **_kwargs: (records, {}))
+    monkeypatch.setattr(rve, "load_nli", lambda _: events.append("nli loaded") or EntailAll())
+    monkeypatch.setattr(rve, "start_run", partial(rve.start_run, results_root=tmp_path / "runs"))
+    monkeypatch.setattr(rve, "SUMMARY_DIR", tmp_path / "m1")
+    # the threshold search is slow and tested above; these tests are about main()'s order
+    scores = {"response": {"pooled": {"f1": 0, "auroc": 0}}, "spans": {"pooled": {"span_f1": 0}}}
+    done = {"in_sample": {"thresholds": {}, **scores}, "cross_validated": scores}
+    empty = {"in_sample": [], "cross_validated": []}
+    monkeypatch.setattr(rve, "evaluate", lambda *_a, **_k: {**done, "_decided": empty})
+
+
+def test_the_embedder_is_released_before_any_other_model_loads(monkeypatch, tmp_path):
+    events = []
+    fake_main(monkeypatch, tmp_path, events, pilot())
+    assert rve.main(["--k", "1"]) == 0
+    assert events == ["embedder released", "nli loaded"]  # D-060: it held 2 GB on the T4
+
+
+def test_a_smoke_run_never_touches_the_committed_results(monkeypatch, tmp_path):
+    fake_main(monkeypatch, tmp_path, [], pilot(30))
+    assert rve.main(["--k", "1", "--smoke", "10"]) == 0
+    assert not (tmp_path / "m1").exists()
+    (path,) = (tmp_path / "runs").glob("*-m1-val-smoke-*/summary.json")
+    summary = json.loads(path.read_text(encoding="utf-8"))
+    assert summary["pilot_records"] == 10
+    assert summary["label"].startswith("SMOKE RUN on 10 records, not a result")
+
+
+def test_a_smoke_run_needs_enough_records_for_the_folds():
+    with pytest.raises(SystemExit):
+        rve.main(["--smoke", "4"])
+
+
+def test_smoke_records_have_the_longest_evidence_one_question_per_passage():
+    def pair(i, length, question="q"):
+        r = rec(i, "x", "क" * length).model_copy(update={"question": question})
+        tag = f"{r.id}-{question}"
+        return [r.model_copy(update={"id": f"{tag}-{kind}"}) for kind in "fh"]
+
+    records = pair(1, 10) + pair(2, 50) + pair(2, 50, "other") + pair(3, 30) + pair(4, 40)
+    got = [r.id for r in rve.smoke_set(records, 4)]
+    # passage 2 once, not twice, then passage 4; both records of each question; pilot order
+    assert got == ["hi-q000002-other-f", "hi-q000002-other-h", "hi-q000004-q-f", "hi-q000004-q-h"]
+    assert rve.smoke_set(records, 99) == [r for r in records if "q000002-q" not in r.id]
+
+
+def test_speed_summarises_timed_records_only():
+    assert rve.speed([2.0, 4.0], [100, None]) == {
+        "records_timed": 2,
+        "mean_seconds": 3.0,
+        "max_seconds": 4.0,
+        "max_prompt_tokens": 100,
+    }
+    assert rve.speed([])["mean_seconds"] is None

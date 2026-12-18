@@ -62,7 +62,7 @@ from indichallu.detection.baselines.judge import (
 from indichallu.detection.detector import load_detection_config
 from indichallu.detection.refusal import refusal_sentences
 from indichallu.generation.generate import Generator, load_generator_config
-from indichallu.runs import Run, start_run
+from indichallu.runs import Run, gpu_peaks_gib, reset_gpu_peaks, start_run
 from indichallu.text.sentseg import sentences
 
 DROP_REASONS = ("empty_answer", "no_verdict", "unlocated")
@@ -239,20 +239,13 @@ def main(argv: list[str] | None = None) -> int:
         template = load_prompt(
             REPO_ROOT / "configs" / "detection" / f"{gen_cfg.prompt_template}.txt"
         )
-        import torch
-
         gc.collect()
-        if torch.cuda.is_available():
-            torch.cuda.reset_peak_memory_stats()
+        reset_gpu_peaks()
         generator = Generator(gen_cfg)
         summary = label_runs(args.runs, generator.generate, template, run)
         summary["stop_ids"] = getattr(generator.backend, "stop_ids", None)
         summary["sdpa_repeat_kv"] = getattr(generator.backend, "sdpa_repeat_kv", None)  # D-057
-        summary["gpu_max_memory_gb"] = (
-            round(torch.cuda.max_memory_allocated() / 2**30, 2)
-            if torch.cuda.is_available()
-            else None
-        )
+        summary["gpu_max_memory_gib"] = gpu_peaks_gib()  # one per GPU
         run.path("summary.json").write_text(json.dumps(summary, indent=2) + "\n", "utf-8")
         print("summary:", json.dumps(summary), flush=True)
     return 0

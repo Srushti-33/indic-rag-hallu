@@ -273,3 +273,21 @@ def test_real_repo_provenance_works_in_the_container():
     """Our own checkout must be readable by git inside Docker/CI (safe.directory)."""
     info = git_info()
     assert re.fullmatch(r"[0-9a-f]{40}", info["commit"])
+
+
+def test_gpu_peaks_cover_every_gpu(monkeypatch):
+    """A model spread over two T4s (D-060) must not be reported from GPU 0 alone."""
+    import torch
+
+    from indichallu.runs import gpu_peaks_gib, reset_gpu_peaks
+
+    peaks = {0: 3 * 2**30, 1: 5 * 2**30}
+    reset = []
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(torch.cuda, "device_count", lambda: 2)
+    monkeypatch.setattr(torch.cuda, "max_memory_allocated", peaks.__getitem__)
+    monkeypatch.setattr(torch.cuda, "reset_peak_memory_stats", reset.append)
+    reset_gpu_peaks()
+    assert reset == [0, 1] and gpu_peaks_gib() == [3.0, 5.0]
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    assert gpu_peaks_gib() is None
