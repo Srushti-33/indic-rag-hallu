@@ -74,8 +74,8 @@ Decision rules:
 
 Ralethe and Buys (2026) describe the four categories in Sections 3.1 and 3.3.2 (pp. 6284–6285). Our definitions agree with the paper's categories, with the following scope differences:
 
-- **TEMPORAL:** Both cover changes to dates and time-related information; our guidelines additionally specify fields, weekdays, times of day, durations and event order (p. 6285).
-- **ENTITY:** Both cover incorrect people and organisations; our guidelines also explicitly include institutions, named schemes, works and named events (p. 6285).
+- **TEMPORAL:** Both cover changes to dates and time periods; our guidelines additionally specify fields, weekdays, times of day and durations (p. 6285). **Difference:** the paper changes dates "while preserving event relationships", so it does not type a wrong order of events; we do ("उसके बाद" when the order is wrong is TEMPORAL).
+- **ENTITY:** Both cover incorrect people and organisations (the body text says "organizations or persons", p. 6285; the Appendix B.2 prompt says "organizations/entities", which is wider, p. 6293). We treat institutions as organisations and also name schemes, works and named events.
 - **NUMERICAL:** Both cover incorrect quantities and statistics; our guidelines explicitly extend the examples to ages, ranks, ordinals and measurements (p. 6285).
 - **LOCATION:** Both cover incorrect geographical references; our guidelines explicitly include countries, states, cities, villages, geographical features and addresses (p. 6285).
 
