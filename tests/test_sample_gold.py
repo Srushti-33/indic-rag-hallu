@@ -1,5 +1,6 @@
 """scripts/sample_gold.py: T56 test answers -> blind, stratified gold item files (D-058)."""
 
+import hashlib
 import importlib.util
 import json
 import sys
@@ -210,3 +211,41 @@ def test_committed_config_is_the_maintainers_choice(tmp_path):
         assert (ROOT / "configs" / "generation" / f"{g}.yaml").exists()
     decision = (ROOT / "docs" / "DECISIONS.md").read_text(encoding="utf-8")
     assert "## D-058" in decision and "300 answers per language" in decision
+
+
+def test_sample_id_matches_key_and_is_shared(runs):
+    files = gold.build("hi", runs, CFG)
+    expected = hashlib.sha256(files["gold-hi-key.json"].encode("utf-8")).hexdigest()
+
+    for name in (
+        "gold-hi.jsonl",
+        "gold-hi-set1.jsonl",
+        "gold-hi-set2.jsonl",
+    ):
+        records = [json.loads(line) for line in files[name].splitlines()]
+        assert records
+        assert all(r["sample_id"] == expected for r in records)
+
+
+def test_changed_passages_change_sample_id(runs):
+    before = gold.build("hi", runs, CFG)
+
+    path = runs[0] / "records.jsonl"
+    records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+    for rec in records:
+        rec["retrieved"][0]["text"] += " Changed passage."
+
+    write_jsonl(
+        [Record.model_validate(rec) for rec in records],
+        path,
+    )
+
+    after = gold.build("hi", runs, CFG)
+
+    old = json.loads(before["gold-hi.jsonl"].splitlines()[0])
+    new = json.loads(after["gold-hi.jsonl"].splitlines()[0])
+
+    assert old["id"] == new["id"]
+    assert old["answer"] == new["answer"]
+    assert old["sample_id"] != new["sample_id"]
