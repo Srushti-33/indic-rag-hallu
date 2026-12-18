@@ -35,6 +35,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from make_tables import summary_sha256  # noqa: E402
 from run_val_eval import LANGUAGES, metrics, untyped  # noqa: E402
 
 from indichallu.data.schema import Record, Split, read_jsonl  # noqa: E402
@@ -71,36 +72,39 @@ def block_of(system: dict) -> str:
 
 
 def load_run(lang: str, summary: dict, runs: Path) -> dict:
-    """The config and model list of a language's run. The folder must be that run: its own
-    ``summary.json`` is the same document as ``val_<lang>.json``."""
+    """The config, models and detection configs of a language's run. The folder must be that
+    run: its own ``summary.json`` is the same document as ``val_<lang>.json``."""
     folder = runs / summary["run_id"]
-    if not (folder / "summary.json").exists():
-        raise ValueError(f"missing {folder}: unpack the run's folder into results/runs/")
+    for name in ("summary.json", "meta.json", "config.yaml"):
+        if not (folder / name).exists():
+            raise ValueError(f"missing {folder / name}: unpack the run into results/runs/")
     if json.loads((folder / "summary.json").read_text(encoding="utf-8")) != summary:
         raise ValueError(f"val_{lang}.json is not the summary of the run in {folder}")
     meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
     if meta["run_id"] != summary["run_id"] or meta["status"] != "completed":
         raise ValueError(f"{folder} holds run {meta['run_id']} ({meta['status']})")
     config = yaml.safe_load((folder / "config.yaml").read_text(encoding="utf-8"))
-    return {"config": config, "models": meta["models"]}
+    if "detection_configs" not in meta:
+        raise ValueError(f"{folder} is older than D-065 (no detection_configs): run it again")
+    return {"config": config, "models": meta["models"], "detection": meta["detection_configs"]}
 
 
-def setup(summary: dict, config: dict) -> dict[str, Any]:
+def setup(summary: dict, run: dict) -> dict[str, Any]:
     """What must be the same in every language for their numbers to be pooled. Retrieval depth
-    ``k`` is left out: the systems see ``context_passages``, and retrieval is not pooled here."""
-    nli = {k: v for k, v in summary["nli"].items() if k in ("model_id", "revision")}
+    ``k`` is left out: the systems see ``context_passages``, and retrieval is not pooled here.
+    The baselines' models are compared per system (:func:`system_settings`)."""
+    config, shared = run["config"], ("embedder", "nli", "ner")
     return {
-        **{k: config[k] for k in ("seed", "context_passages", "detection", "folds")},
+        **{k: config[k] for k in ("seed", "context_passages", "folds")},
         "pilot": summary["pilot"],
         "protocol": summary["protocol"],
-        "embedder": summary["embedder"],
-        "nli": nli,
-        "typed": summary["typed"],
+        "models": {k: v for k, v in run["models"].items() if k in shared},
+        "detection": run["detection"]["detection"],
         "dataset": {k: v for k, v in summary["dataset"].items() if k != "lang"},
     }
 
 
-def system_settings(name: str, summary: dict, models: dict) -> dict[str, Any]:
+def system_settings(name: str, summary: dict, run: dict) -> dict[str, Any]:
     """The fixed settings of one system: its models, and for a baseline its zero-shot
     threshold, generator and scoring options. Thresholds tuned on val are not settings: each
     language has its own (D-032)."""
@@ -108,7 +112,8 @@ def system_settings(name: str, summary: dict, models: dict) -> dict[str, Any]:
     scoring = system.get("scoring", {})
     prefix = name.split("_")[0]  # b2_lettucedetect -> b2; run models are b2, b5_aligner, ...
     return {
-        "models": {k: v for k, v in models.items() if k.split("_")[0] == prefix},
+        "models": {k: v for k, v in run["models"].items() if k.split("_")[0] == prefix},
+        "config": run["detection"].get(prefix),
         "threshold": system.get("zero_shot", {}).get("threshold"),
         "generator": system.get("generator") or scoring.get("generator"),
         "scoring": {
@@ -130,13 +135,13 @@ def same(values: dict[str, dict], what: str = "") -> dict[str, Any]:
     return reference
 
 
-def check_same_setup(summaries: dict[str, dict], configs: dict[str, dict]) -> dict[str, Any]:
+def check_same_setup(summaries: dict[str, dict], loaded: dict[str, dict]) -> dict[str, Any]:
     """The common setup; raises if a language differs, ran on uncommitted code, or is not an
     M1 run (the report is the M1 one)."""
     dirty = [lang for lang, s in summaries.items() if s["dirty"]]
     if dirty:
         raise ValueError(f"runs with uncommitted changes cannot be pooled: {dirty}")
-    common = same({lang: setup(s, configs[lang]) for lang, s in summaries.items()})
+    common = same({lang: setup(s, loaded[lang]) for lang, s in summaries.items()})
     if common["protocol"]["name"] != "m1" or common["pilot"] != "typed":
         raise ValueError(
             f"only typed-pilot runs under protocol m1 are pooled, not {common['pilot']!r} "
@@ -175,10 +180,10 @@ def load_records(path: Path, lang: str) -> list[Record]:
     return records
 
 
-def pool_system(name: str, summaries: dict[str, dict], models: dict[str, dict], runs: Path) -> dict:
+def pool_system(name: str, summaries: dict[str, dict], loaded: dict[str, dict], runs: Path) -> dict:
     """One system over the languages that ran it, from its decided records."""
     settings = same(
-        {lang: system_settings(name, s, models[lang]) for lang, s in summaries.items()}, f"{name} "
+        {lang: system_settings(name, s, loaded[lang]) for lang, s in summaries.items()}, f"{name} "
     )
     pooled: list[Record] = []
     blocks = set()
@@ -238,8 +243,7 @@ def flag_everything(summaries: dict[str, dict]) -> dict:
 def pool(folder: Path, runs: Path) -> dict:
     summaries = load_summaries(folder)
     loaded = {lang: load_run(lang, s, runs) for lang, s in summaries.items()}
-    common = check_same_setup(summaries, {lang: r["config"] for lang, r in loaded.items()})
-    models = {lang: r["models"] for lang, r in loaded.items()}
+    common = check_same_setup(summaries, loaded)
     names = sorted({n for s in summaries.values() for n in s["detection_val"]})
     provisional = [lang for lang in summaries if not LANGUAGES[lang].enabled]
     label = "val — synthetic data (injected errors), M1 protocol (D-028, D-032)"
@@ -249,7 +253,11 @@ def pool(folder: Path, runs: Path) -> dict:
         "label": label,
         "languages": list(summaries),
         "runs": {
-            lang: {"run_id": s["run_id"], "git_commit": s["git_commit"]}
+            lang: {
+                "run_id": s["run_id"],
+                "git_commit": s["git_commit"],
+                "summary_sha256": summary_sha256(s),
+            }
             for lang, s in summaries.items()
         },
         "setup": common,
@@ -259,7 +267,7 @@ def pool(folder: Path, runs: Path) -> dict:
             name: pool_system(
                 name,
                 {lang: s for lang, s in summaries.items() if name in s["detection_val"]},
-                models,
+                loaded,
                 runs,
             )
             for name in names

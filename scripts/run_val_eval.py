@@ -378,6 +378,12 @@ def main(argv: list[str] | None = None) -> int:
     run_name = "m1-val" if args.smoke is None else "m1-val-smoke"
     with start_run(config, name=run_name, require_clean=args.require_clean) as run:
         run.meta["protocol"] = protocol.record()
+        # the configs' content, not only their names: scripts/pool_val.py compares it (D-065)
+        run.meta["detection_configs"] = {
+            key: load_detection_config(name)
+            for key in ("detection", "b2", "b3", "b4", "b5")
+            if (name := getattr(args, key))
+        }
         dataset = load_pinned_dataset()
         ds = load_indicqa(verified_local_path(dataset, args.lang), args.lang)
         split = split_dataset(ds)

@@ -21,6 +21,7 @@ committed summary; nothing is typed by hand. Missing values print as "—".
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -508,7 +509,8 @@ def render_languages(pooled: dict) -> str:
         f"{', '.join(f'`{c}`' for c in commits)}). **{pooled['label']}.**_",
         "",
         "Pooled = all records together; macro = mean over languages; worst = lowest language. "
-        "Every language uses the thresholds tuned on its own val answers.",
+        "Every language uses the thresholds tuned on its own val answers. Score scales can differ "
+        "between languages, so read the pooled AUROC together with its macro average.",
         "",
         f"| Detection (val; {cv_name} unless zero-shot) | Languages "
         "| Response F1 pooled | Macro | Worst | AUROC pooled | Macro | Worst "
@@ -579,13 +581,19 @@ def render_languages(pooled: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def summary_sha256(summary: dict) -> str:
+    """Hash of a summary's content, whatever its formatting."""
+    text = json.dumps(summary, ensure_ascii=False, sort_keys=True)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
 def pooled_is_current(pooled: dict, folder: Path) -> bool:
-    """The pooled results cover exactly the per-language summaries that are there now."""
-    runs = {
-        path.stem.removeprefix("val_"): json.loads(path.read_text(encoding="utf-8"))["run_id"]
+    """The pooled results come from exactly the per-language summaries that are there now."""
+    current = {
+        path.stem.removeprefix("val_"): summary_sha256(json.loads(path.read_text("utf-8")))
         for path in folder.glob("val_??.json")
     }
-    return runs == {lang: r["run_id"] for lang, r in pooled["runs"].items()}
+    return current == {lang: r["summary_sha256"] for lang, r in pooled["runs"].items()}
 
 
 def replace_block(doc: str, block: str, begin: str = BEGIN, end: str = END) -> str:

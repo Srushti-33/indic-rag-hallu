@@ -111,7 +111,14 @@ def make_run(tmp_path, lang, rows, systems=("ours",), zero_shot=(), offtopic=Fal
     config = {"seed": 13, "context_passages": 3, "detection": "m1", "folds": 5, "k": 10}
     (folder / "config.yaml").write_text(json.dumps(config), encoding="utf-8")  # JSON is YAML
     models = {"nli": {"id": "nli"}, **{n.split("_")[0]: {"id": n} for n in zero_shot}}
-    meta = {"run_id": run_id, "status": "completed", "models": models}
+    configs = {"detection": {"typed": {"scope": "all"}}}
+    configs |= {n.split("_")[0]: {"max_length": 4096} for n in zero_shot}
+    meta = {
+        "run_id": run_id,
+        "status": "completed",
+        "models": models,
+        "detection_configs": configs,
+    }
     (folder / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
     write_summary(tmp_path, lang, summary)
     return summary
@@ -166,10 +173,9 @@ def test_entity_and_other_files_are_not_languages(tmp_path):
 @pytest.mark.parametrize(
     ("field", "value"),
     [
-        ("embedder", {"name": "me5-small", "model_id": "e2", "revision": "r"}),
         ("protocol", {"name": "m0"}),
-        ("typed", {"scope": "window", "verifiers": ["numeric", "temporal"]}),
-        ("nli", {"model_id": "nli", "revision": "other", "device": "cuda"}),
+        ("pilot", "entity"),
+        ("dataset", {"repo": "d", "revision": "other", "lang": "bn"}),
     ],
 )
 def test_a_different_setup_stops_the_script(tmp_path, field, value):
@@ -189,6 +195,35 @@ def test_a_different_run_config_stops_the_script(tmp_path, field, value):
     assert pool(tmp_path)["setup"]["context_passages"] == 3
     edit_json(config, lambda c: c.update({field: value}))
     with pytest.raises(ValueError, match=f"{field} differs between hi and bn"):
+        pool(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("field", "change"),
+    [
+        ("models", lambda m: m["models"]["nli"].update(revision="other")),
+        ("models", lambda m: m["models"].update(ner={"id": "ner"})),
+        # same config name, other content: the commits may differ, the settings may not
+        ("detection", lambda m: m["detection_configs"]["detection"].update(typed=None)),
+    ],
+)
+def test_other_models_or_config_content_stop_the_script(tmp_path, field, change):
+    for lang, rows in DATA.items():
+        make_run(tmp_path, lang, rows)
+    edit_json(tmp_path / "runs" / "run-bn" / "meta.json", change)
+    with pytest.raises(ValueError, match=f"{field} differs between hi and bn"):
+        pool(tmp_path)
+
+
+def test_a_run_without_its_configs_is_refused(tmp_path):
+    for lang, rows in DATA.items():
+        make_run(tmp_path, lang, rows)
+    meta = tmp_path / "runs" / "run-bn" / "meta.json"
+    edit_json(meta, lambda m: m.pop("detection_configs"))
+    with pytest.raises(ValueError, match="older than D-065"):
+        pool(tmp_path)
+    meta.unlink()
+    with pytest.raises(ValueError, match="missing .*meta.json"):
         pool(tmp_path)
 
 
@@ -243,7 +278,7 @@ def test_the_readme_block_must_follow_the_current_runs(tmp_path):
     assert mt.pooled_is_current(out, tmp_path)
     (tmp_path / "val_hi_entity.json").write_text("{}", encoding="utf-8")  # not a language
     assert mt.pooled_is_current(out, tmp_path)
-    edit_json(tmp_path / "val_bn.json", lambda s: s.update(run_id="run-bn-2"))  # rerun
+    edit_json(tmp_path / "val_bn.json", lambda s: s.update(pilot_records=5))  # same run id
     assert not mt.pooled_is_current(out, tmp_path)
 
 
