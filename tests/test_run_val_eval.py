@@ -334,6 +334,9 @@ def test_a_smoke_run_never_touches_the_committed_results(monkeypatch, tmp_path):
     summary = json.loads(path.read_text(encoding="utf-8"))
     assert summary["pilot_records"] == 10
     assert summary["label"].startswith("SMOKE RUN on 10 records, not a result")
+    # the content of the config that ran, for scripts/pool_val.py (D-065)
+    meta = json.loads((path.parent / "meta.json").read_text(encoding="utf-8"))
+    assert meta["detection_configs"] == {"detection": rve.load_detection_config("m1")}
 
 
 def test_a_smoke_run_needs_enough_records_for_the_folds():

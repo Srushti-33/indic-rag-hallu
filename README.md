@@ -140,6 +140,9 @@ Typed-check scope (D-033), from the stored records of run `20261202-122851-m1-va
 - **Against B2:** the published LettuceDetect v2 detector, run zero-shot (D-035), is stronger at deciding whether an answer is hallucinated on this pilot, while ours marks the changed value more precisely (span columns). On injected single-value edits of copied sentences, a strong general detector already does well at the response level; natural generations and the human gold set (M2) will show whether that holds.
 - **Scope:** still synthetic Hindi data with injected errors (D-025); natural generations, more languages and human labels follow in Phases B–D.
 
+<!-- BEGIN AUTO: m1-languages -->
+<!-- END AUTO: m1-languages -->
+
 ### M1 entity pilot (val)
 
 <!-- BEGIN AUTO: m1-entity-results -->
