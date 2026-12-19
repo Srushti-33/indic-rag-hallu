@@ -8,7 +8,7 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 **Done**
 
-- Malayalam refusal patterns (D-071, T52): 3 patterns for `ml`, written from the val answers only. 15 of 539 distinct val sentences are now refusals (2 before); 0 sentences of the retrieved passages match. Unreviewed (D-037).
+- Malayalam refusal patterns (D-071, T52): 3 patterns for `ml`, written from the val answers only. 13 of 539 distinct val sentences are now refusals (2 before); 0 sentences of the retrieved passages match. Unreviewed (D-037).
 
 ---
 
