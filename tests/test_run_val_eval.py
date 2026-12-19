@@ -368,7 +368,7 @@ def test_b4_records_the_backend_setting_before_it_frees_the_generator(monkeypatc
     assert freed  # the forcer was deleted, and the summary was still written
     (path,) = (tmp_path / "runs").glob("*-m1-val-smoke-*/summary.json")
     summary = json.loads(path.read_text(encoding="utf-8"))
-    assert summary["systems"]["b4_entropy"]["scoring"]["sdpa_repeat_kv"] is True
+    assert summary["detection_val"]["b4_ccp"]["scoring"]["sdpa_repeat_kv"] is True
 
 
 def test_a_smoke_run_needs_enough_records_for_the_folds():
