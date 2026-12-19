@@ -8,6 +8,10 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 **Done**
 
+- #133: Added accessible verdict marks before highlighted claims in
+  the demo answer and reused the same marks in the legend. Added
+  screen-reader labels and tests covering all three verdicts.
+  Preserved existing colours, tooltips and answer text.
 - #129: Completed the native-speaker review of all 16 existing Marathi
   refusal examples. Agreed with all existing classifications. Reviewed
   eight additional AI-assisted Marathi refusal examples, of which three
