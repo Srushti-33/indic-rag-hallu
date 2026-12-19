@@ -1093,3 +1093,10 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
 - **Access.** Co-authors who write are added to the paper repo by the maintainer.
 - **Release.** The paper repo itself stays private, because its history holds every draft. The final source goes to the preprint and, if wanted, into a new public repository, after checking the venue's rules on anonymity and code links.
 - **Consequence.** Review of the draft happens there, not in PRs here.
+
+## D-069 · A piece of an answer with no letter or digit is not a claim (2026-12-19, T53)
+
+- **Found.** Reading how the rules of D-044 cut the real val answers (hi 312, mr 358, bn 305, kn 346 distinct answers), two Hindi answers ended in a sentence-final `।` followed by a closing quotation mark, and the quotation mark alone became a claim (`"`). It has no word, so no passage can entail it; it would be scored as UNSUPPORTED and make a correct answer count as hallucinated. No other language had such a claim.
+- **Decision.** `decompose` drops a piece that holds no letter, combining mark or number (Unicode categories L, M, N; Indic vowel signs and the virama are marks). A number alone is still a claim. An answer made only of punctuation has no claims, which the detector already reports as "nothing to check".
+- **Effect.** Counted with a throwaway script that compared the claims before and after on the stored T56 val answers: the claims of 2 of 312 Hindi val answers change (the stray quote is gone); no other claim in the four languages changes. Runs made before this fix and stored locally keep their claims; T64 reruns Hindi anyway.
+- **Not done.** The same read showed that the rules cut lists ("गेंहू, जौ, राई, मटर और ज्वार …", "मराठी, इंग्रजी व हिंदी …"). That needs a native speaker's judgement and is a separate decision (issue #147 for Marathi).

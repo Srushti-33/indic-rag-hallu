@@ -11,7 +11,9 @@ A rule-based splitter (DECISIONS D-024, per language D-044) with rules in
    "राम और श्याम" stays whole; ``sentence`` languages (D-037: bn, kn, ml) keep whole
    sentences;
 3. each piece is trimmed of whitespace, sentence-final punctuation and a leading
-   demonstrative (Hindi यह / वह / ये / वे) when enough of the claim remains.
+   demonstrative (Hindi यह / वह / ये / वे) when enough of the claim remains;
+4. a piece with no letter, combining mark or number (a lone quotation mark after a sentence end,
+   say) is dropped: it says nothing, and nothing in the evidence can support it.
 
 Every claim is a :class:`Segment` of the original answer, so its offsets go straight into
 the record (``claim.text == answer[start:end]``). Languages without rules (not in the
@@ -93,6 +95,12 @@ def _words(text: str, start: int, end: int) -> int:
     return sum(1 for t in tokens(text, start, end) if not all(c in TRAILING for c in t.text))
 
 
+def _has_content(text: str) -> bool:
+    """Whether ``text`` holds a letter, a combining mark (Indic vowel signs and the virama are
+    marks) or a number (any digit), in any script."""
+    return any(unicodedata.category(c)[0] in "LMN" for c in text)
+
+
 def _trim(text: str, start: int, end: int, rules: Rules) -> tuple[int, int]:
     while start < end and (text[start].isspace() or text[start] in TRAILING):
         start += 1
@@ -126,6 +134,6 @@ def decompose(answer: str, lang: str) -> list[Segment]:
                 pieces.append(right)
         for a, b in pieces:
             s, e = _trim(answer, a, b, rules)
-            if s < e:
+            if s < e and _has_content(answer[s:e]):
                 claims.append(Segment(s, e, answer[s:e]))
     return claims

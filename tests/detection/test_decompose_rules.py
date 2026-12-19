@@ -150,6 +150,43 @@ def test_sentence_languages_keep_whole_sentences(lang, answer, expected):
     assert claims(answer, lang) == expected
 
 
+@pytest.mark.parametrize(
+    ("lang", "answer", "expected"),
+    [
+        # a real Qwen answer (hi, val): the closing quote after the sentence end was a claim
+        (
+            "hi",
+            'बाबासाहब आम्बेडकर का मानना था कि "धर्म मनुष्य के लिए हैं। "',
+            ['बाबासाहब आम्बेडकर का मानना था कि "धर्म मनुष्य के लिए हैं'],
+        ),
+        ("hi", "यह योजना राज्य सरकार चलाती है। ”", ["योजना राज्य सरकार चलाती है"]),
+        ("mr", 'ही योजना राज्य सरकार चालवते. "', ["योजना राज्य सरकार चालवते"]),
+        # a number alone is a claim; only text with no letter, mark or digit is dropped
+        ("hi", "यह योजना राज्य सरकार चलाती है। 21", ["योजना राज्य सरकार चलाती है", "21"]),
+    ],
+)
+def test_a_piece_with_no_letter_or_digit_is_not_a_claim(lang, answer, expected):
+    assert [c.text for c in decompose(answer, lang)] == expected
+
+
+@pytest.mark.parametrize(
+    ("lang", "answer", "expected"),
+    [
+        ("hi", "21", ["21"]),  # a number alone is a claim
+        ("hi", "के", ["के"]),  # a letter with its vowel sign (a combining mark) is kept
+        ("hi", "क्", ["क्"]),  # a consonant with a virama: letter and mark
+        ("hi", "\u093e", ["\u093e"]),  # a vowel sign alone: a mark, not punctuation
+    ],
+)
+def test_pieces_made_of_letters_marks_or_numbers_are_kept(lang, answer, expected):
+    assert [c.text for c in decompose(answer, lang)] == expected
+
+
+@pytest.mark.parametrize("answer", ['"', "। ।", "... !", "“ ”", ""])
+def test_an_answer_with_no_letter_or_digit_has_no_claims(answer):
+    assert decompose(answer, "hi") == []
+
+
 def test_a_language_missing_from_the_config_gets_whole_sentences():
     assert rules_for("or") == Rules("sentence")  # Odia: not in scope, no rules
 
