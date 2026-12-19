@@ -187,6 +187,66 @@ def test_an_answer_with_no_letter_or_digit_has_no_claims(answer):
     assert decompose(answer, "hi") == []
 
 
+def test_the_hindi_list_guard_is_in_the_config():
+    hi = RULESET["hi"]
+    assert hi.list_guard == ("और", "तथा", "एवं")  # "and" words only, never लेकिन, परंतु, जबकि
+    assert hi.list_item_tokens == 2
+    # D-070: Marathi waits for its native review (issue #147)
+    assert RULESET["mr"].list_guard == ()
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        # real val answers (Qwen / Llama, hi): a list was cut in two before D-070
+        "बौद्ध धर्म प्रज्ञा, करुणा और समता के तीन सिद्धांतों को जोड़ता है।",
+        "खादी कपड़ा बनाने के लिए कच्चे मालों का उपयोग कास्प, रेशम और ऊन किया जाता है।",
+        "सिंधु घाटी के लोग प्रमुख रूप से गेंहू, जौ, राई, मटर और ज्वार आदि अनाज उपजाते थे।",
+        "प्रधानमंत्री नेहरू, कैबिनेट और कुछ अन्य कांग्रेसी नेताओं ने हिंदू कोड बिल का समर्थन किया था।",
+        # the other "and" words
+        "बौद्ध धर्म प्रज्ञा, करुणा तथा समता के तीन सिद्धांतों को जोड़ता है।",
+        "बौद्ध धर्म प्रज्ञा, करुणा एवं समता के तीन सिद्धांतों को जोड़ता है।",
+    ],
+)
+def test_a_list_before_and_is_not_cut_in_hindi(answer):
+    assert [c.text for c in decompose(answer, "hi")] == [answer.rstrip("।")]
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        # a clause before the comma-separated part: more than two words after the last comma
+        (
+            "राम ने आम खाया, फिर वह घर गया और उसने खाना खाया।",
+            ["राम ने आम खाया, फिर वह घर गया", "उसने खाना खाया"],
+        ),
+        # a comma right before "और": nothing after the last comma, so not a list
+        (
+            "उसने खाना बनाया, और बच्चे स्कूल गए।",
+            ["उसने खाना बनाया", "बच्चे स्कूल गए"],
+        ),
+        # no comma: the same sentence is cut as before
+        ("राम ने आम खाया और श्याम ने केला खाया।", ["राम ने आम खाया", "श्याम ने केला खाया"]),
+        # "but" words are never guarded
+        (
+            "यहाँ आम, केले मिलते हैं लेकिन वहाँ सेब मिलते हैं।",
+            ["यहाँ आम, केले मिलते हैं", "वहाँ सेब मिलते हैं"],
+        ),
+        ("यहाँ आम, केले जबकि वहाँ सेब मिलते हैं।", ["यहाँ आम, केले", "वहाँ सेब मिलते हैं"]),
+    ],
+)
+def test_the_list_guard_leaves_clauses_alone(answer, expected):
+    assert [c.text for c in decompose(answer, "hi")] == expected
+
+
+def test_marathi_lists_are_still_cut_until_the_native_review():
+    answer = "नागपूर शहर नाग नदी, पिवळी नदी आणि पोरा नदीने जोडले आहे."
+    assert [c.text for c in decompose(answer, "mr")] == [
+        "नागपूर शहर नाग नदी, पिवळी नदी",
+        "पोरा नदीने जोडले आहे",
+    ]
+
+
 def test_a_language_missing_from_the_config_gets_whole_sentences():
     assert rules_for("or") == Rules("sentence")  # Odia: not in scope, no rules
 
@@ -199,6 +259,12 @@ def test_a_language_missing_from_the_config_gets_whole_sentences():
         ({"mode": "sentence", "conjunctions": ("और",)}, "has no conjunctions"),
         ({"mode": "split", "conjunctions": ("और फिर",)}, "one NFC word"),
         ({"mode": "split", "conjunctions": ("और",), "review": "done"}, "review status"),
+        (
+            {"mode": "split", "conjunctions": ("और",), "list_guard": ("तथा",)},
+            "must be conjunctions",
+        ),
+        ({"mode": "sentence", "list_guard": ("और",)}, "only a 'split' language"),
+        ({"mode": "split", "conjunctions": ("और",), "list_item_tokens": 0}, "at least 1"),
     ],
 )
 def test_invalid_rules_are_rejected(kwargs, message):

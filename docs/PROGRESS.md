@@ -8,6 +8,7 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 **Done**
 
+- **List guard for the Hindi claim rules (D-070, T53).** `और`, `तथा` and `एवं` are no longer cut points when the clause before them ends in the last item of a comma-separated list; `decompose.yaml` has a `list_guard` block per language. On the stored Hindi val answers 5 of 312 change (all lists that were cut in two), Marathi, Bengali and Kannada none. Marathi waits for the native review (issue #147). Hindi runs are redone in T64.
 - **No claim without a letter or digit (D-069, T53).** A closing quotation mark after a sentence end was a claim of its own in 2 of 312 Hindi val answers, and would have been scored UNSUPPORTED. `decompose` now drops pieces with no letter, mark or digit. Reading the cuts of real answers also showed that the rules cut lists at "और", "आणि" and "व"; that waits for the native speakers (issue #147 for Marathi).
 - **The paper draft goes in a private repository (D-068, T77).** `YousufFFFF/indic-rag-hallu-paper` is created (private). This repo has no `paper/` folder and gitignores it; CLAUDE.md and the plan say so. Tables and figures will be exported by scripts from `results/` when there are results to export.
 - **Demo screenshots regenerated** with `scripts/screenshot_demo.sh`, so the four figures in `docs/figures/demo/` show the verdict marks of #142 (light theme, the four checked examples).
