@@ -206,6 +206,10 @@ def test_the_hindi_list_guard_is_in_the_config():
         # the other "and" words
         "बौद्ध धर्म प्रज्ञा, करुणा तथा समता के तीन सिद्धांतों को जोड़ता है।",
         "बौद्ध धर्म प्रज्ञा, करुणा एवं समता के तीन सिद्धांतों को जोड़ता है।",
+        # a bracketed or quoted item is one word, not three (CodeRabbit on #150)
+        "यहाँ गेहूँ, (जौ) और चावल की खेती होती है।",
+        "यहाँ गेहूँ, \u201cजौ\u201d और चावल की खेती होती है।",
+        "यहाँ (गेहूँ), जौ और चावल की खेती होती है।",
     ],
 )
 def test_a_list_before_and_is_not_cut_in_hindi(answer):

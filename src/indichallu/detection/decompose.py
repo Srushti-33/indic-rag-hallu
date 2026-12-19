@@ -127,6 +127,12 @@ def _words(text: str, start: int, end: int) -> int:
     return sum(1 for t in tokens(text, start, end) if not all(c in TRAILING for c in t.text))
 
 
+def _content_words(text: str, start: int, end: int) -> int:
+    """Tokens of ``text[start:end]`` that hold a letter, mark or number, so a bracket or quote
+    standing alone ("(जौ)" is three tokens) is not an item word (CodeRabbit on #150)."""
+    return sum(1 for t in tokens(text, start, end) if _has_content(t.text))
+
+
 def _has_content(text: str) -> bool:
     """Whether ``text`` holds a letter, a combining mark (Indic vowel signs and the virama are
     marks) or a number (any digit), in any script."""
@@ -181,8 +187,8 @@ def _ends_in_list(text: str, start: int, end: int, rules: Rules) -> bool:
     comma = _last_list_comma(text, start, end)
     if comma < 0:
         return False
-    last = _words(text, comma + 1, end)
-    return 1 <= last <= rules.list_item_tokens and _words(text, start, comma) >= 1
+    last = _content_words(text, comma + 1, end)
+    return 1 <= last <= rules.list_item_tokens and _content_words(text, start, comma) >= 1
 
 
 def decompose(answer: str, lang: str) -> list[Segment]:
