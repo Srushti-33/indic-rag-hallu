@@ -43,10 +43,8 @@ reviews:
         - Flag any number written into a table, figure, README or report that is not read
           from files under results/. No hand-typed results.
 
-    - path: "paper/**"
-      instructions: |
-        - Flag any number in the text, tables or figures that is not generated from files
-          under results/. No hand-typed results.
+    # The paper is in the private repo indic-rag-hallu-paper (D-068); the same rule applies
+    # there: no number in the text, tables or figures that is not generated from results/.
 
     - path: "**"
       instructions: |

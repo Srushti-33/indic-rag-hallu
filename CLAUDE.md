@@ -121,7 +121,7 @@ Nothing in this table may be dropped. Map each row in `docs/PLAN.md` to concrete
 
 - Public GitHub repo (Apache-2.0 or MIT) with a README that has: the architecture diagram from slide 16, a one-command quickstart, and an auto-generated results table.
 - HF dataset + HF model card + a **Gradio demo on HF Spaces**: enter a question in an Indic language → see the answer with SUPPORTED spans linked to their evidence passage and UNSUPPORTED/CONTRADICTED spans highlighted.
-- `paper/` — ACL-format LaTeX skeleton; every table and figure produced by a script.
+- The paper: ACL-format LaTeX in the **private** repo `YousufFFFF/indic-rag-hallu-paper` (D-068), not in this public repo, until release; every table and figure produced by a script from `results/`.
 - Numbers for the Stage II review deck, generated from `results/`.
 
 ## 5. Repository layout
@@ -143,7 +143,7 @@ indic-rag-hallu/
   data/               raw/ interim/ processed/   (gitignored; download scripts committed)
   results/runs/       one folder per run
   demo/               app.py (HF Spaces)
-  paper/
+  paper/              (gitignored: a local clone of the private paper repo, D-068)
   docs/               PLAN, PROGRESS, DECISIONS, RESOURCES, dataset_card, annotation_guidelines, related_work, stage1_deck
   tests/
 ```
