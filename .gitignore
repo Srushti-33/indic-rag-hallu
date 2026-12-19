@@ -38,6 +38,9 @@ data/processed/
 data/annotations/
 results/runs/
 
+# ---- Paper draft: lives in the private repo indic-rag-hallu-paper (D-068); a local clone may sit here ----
+paper/
+
 # ---- Hugging Face, model and framework caches ----
 .cache/
 hf_cache/

@@ -1082,3 +1082,13 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
   - Some real refusals are missed on purpose, such as "…हे युद्ध कधी झाले हे दिलेले नाही". They are scored as claims.
   - Two older patterns, the first one (D-029) and "उताऱ्यांमध्ये … नाही" (D-063), still allow any words before उत्तर, माहिती, उल्लेख or स्पष्ट. So a sentence about a person ("…शेतकऱ्यांना माहिती नाही", the farmers do not know) or one that joins a fact to a refusal ("उताऱ्यांमध्ये ताजमहाल आग्र्यात आहे आणि त्याच्या उंचीबद्दल उल्लेख नाही") is still dropped as a refusal. D-063 blocks only contrast words such as पण.
   - Blocking a comma or "आणि" there is not a fix: the real val refusal "…केंद्रीय कायदा आणि न्याय मंत्री कोण होते, हे स्पष्टपणे म्हणजे नाही" has both. These two patterns carry 111 of the 120 val matches, so they are changed only with the gold labels (T70), which show how often this happens.
+
+## D-068 · The paper draft lives in a private repository (2026-12-19, T77)
+
+- **Context.** CLAUDE.md §4.5 and §5 put the paper in `paper/` of this repo, which is public. The draft holds test-set findings and the gold-set description, which stay private until the preprint (D-058 and the privacy rule of 14 Dec). The plan has the writing start in February.
+- **Decision.** The draft is in a separate **private** repository, `YousufFFFF/indic-rag-hallu-paper`. This repo has no `paper/` folder; `paper/` is gitignored so that a local clone of the paper repo can sit there without being committed by accident.
+- **How numbers get in.** Every table and figure is still produced by a script from `results/`. The scripts stay in this repo and will write LaTeX tables and figures into a folder given on the command line, which is the paper repo's `generated/` folder. The paper repo commits those files together with the commit hash of this repo that made them. Nobody types a number into the draft. The script is written when there are results to export (T76, T77).
+- **What stays here.** `docs/related_work.md` and the verified references (issue #130, `docs/refs.bib`) are public already; the paper repo copies the BibTeX file.
+- **Access.** Co-authors who write are added to the paper repo by the maintainer. Release: the repo is made public, or its content moved, together with the preprint, after checking the venue's rules on anonymity and code links.
+- **Consequence.** Review of the draft happens there, not in PRs here.
+

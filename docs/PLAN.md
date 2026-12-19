@@ -199,7 +199,7 @@ Paths are relative to `src/indichallu/` unless they start with `configs/`, `scri
 | X10 | C6 native vs translate-test | ours vs X5 | M3 |
 | X11 | Synthetic data: typed injection, translated RAGTruth, natural under degraded retrieval | `data/synth/` | M0 (injection, hi) / M1 |
 | X12 | Annotation guidelines + tool | `docs/annotation_guidelines.md`, `annotate/app.py` | M2 |
-| X13 | Paper skeleton (ACL LaTeX) | `paper/` | M4 |
+| X13 | Paper skeleton (ACL LaTeX) | private repo `indic-rag-hallu-paper` (D-068) | M4 |
 
 ---
 
@@ -391,7 +391,7 @@ Proposed; becomes D-028 once Yousuf approves it:
 ### M4 — paper and release (writing from 1 Feb; release by 31 Mar)
 | # | Task | Owner | Dep | Target |
 |---|---|---|---|---|
-| T77 | `paper/`: ACL-format LaTeX; introduction, related work, method and data written in February; every table and figure produced by a script | Y + all | — | draft 25 Mar |
+| T77 | Paper in the **private** repo `YousufFFFF/indic-rag-hallu-paper` (D-068): ACL-format LaTeX; introduction, related work, method and data written in February; every table and figure produced by a script from `results/` of this repo | Y + all | — | draft 25 Mar |
 | T78 | HF dataset release (IndicRAG-Hallu: synthetic sets for nine languages + hi/mr gold set) with datasheet and licence | S | T70, T71 | 28 Mar |
 | T79 | HF model release for the C3 aligner: the fine-tuned weights, tokenizer and config pushed to the Hub at a tagged revision, with a model card (training data, licence CC BY-NC 4.0 because of IndicXNLI (D-053), val/test results from `results/`) | Y | T63, T71 | 28 Mar |
 | T80 | Gradio demo on HF Spaces, all enabled languages, with the evidence-overlap guard | K | T42, T65 | 28 Mar |
