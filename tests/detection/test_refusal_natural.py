@@ -56,6 +56,29 @@ NATIVE_HEDGES = [
     ("mr", "दिलेल्या मजकुरात या प्रश्नाचे उत्तर उपलब्ध नाही."),
 ]
 
+# D-071: Malayalam hedges read in the T56 val answers (Qwen2.5-7B, Llama-3.1-8B; no native review).
+ML_HEDGES = [
+    ("ml", "നൽകിയിരിക്കുന്ന ഖണ്ഡികകളിൽ ശ്രീനാരായണ ഗുരുവിന്റെയും അയ്യങ്കാളിയുടെയും കേന്ദ്രം പറയുന്നില്ല."),
+    (
+        "ml",
+        "നൽകിയിരിക്കുന്ന ഖണ്ഡികകളിൽ സി വി രാമൻ പോളിടെക്നിക് പ്രൊഫസറായി നിയമിക്കപ്പെട്ടതു എന്നത് ഉദ്ധാരണം കാണാനാകുന്നില്ല.",
+    ),
+    (
+        "ml",
+        "നൽകിയിരിക്കുന്ന ഖണ്ഡികകളിൽ ചേർത്തല, അമ്പലപ്പുഴ താലൂക്കുകൾ ലയിപ്പിച്ചു കൊല്ലം ജില്ല രൂപീകരിച്ചത് ഉദ്ധരിച്ചിട്ടില്ല.",  # noqa: E501
+    ),
+    (
+        "ml",
+        "കാരണം, നൽകിയിരിക്കുന്ന ഖണ്ഡികകളിൽ ബ്രിട്ടീഷ് ഈസ്റ്റ് ഇന്ത്യാ കമ്പനിയും തിരുവിതാംകൂറും തമ്മിലുള്ള യുദ്ധം എങ്ങനെ വിവരിച്ചിട്ടില്ല.",  # noqa: E501
+    ),
+    ("ml", "ഖണ്ഡികകളിൽ ഇതെന്നതിനെ കാണാത്ത വിവരങ്ങൾ ഉൾപ്പെടുത്തിയാലും ഈ ചോദ്യത്തിന് ഉത്തരം നൽകാൻ കഴിയില്ല."),
+    ("ml", "പ്രതാപിനോട് ക്ഷമ ചോദിച്ചതായ വാക്യം കാണാൻ കഴിയില്ല ഖണ്ഡികകളിൽ."),
+    ("ml", "രാണാ പ്രതാപ് സിംഗ് രജപുത്ര സൈന്യത്തെ നയിച്ചതെവിടെ നിന്നായിരുന്നു എന്ന വിവരം കാണാനില്ല കാണുന്ന ഖണ്ഡികകളിൽ."),
+    ("ml", "അതിനാൽ ഈ ചോദ്യത്തിന് ഉത്തരം നൽകാൻ കഴിയില്ല."),
+    ("ml", "അതിനാൽ ഈ ചോദ്യത്തിന് ഉത്തരം കണ്ടെത്താൻ കഴിയില്ല."),
+    ("ml", "അതിനാൽ ഉത്തരം നൽകാൻ കഴിയില്ല."),
+]
+
 # Sentences that talk about the passages or about something missing but still say something.
 STILL_CLAIMS = [
     # a factual half before "but ... not mentioned": dropping the sentence would hide the claim
@@ -125,10 +148,37 @@ CONSTRUCTED = [
     ("mr", "दिलेल्या उताऱ्यांमध्ये राजाला कोणताही मुलगा नाही."),
     ("mr", "या प्रश्नाचे निश्चित उत्तर नाही."),  # may be about the question, not the passages
     ("mr", "सरकारने माहिती दिलेली नाही."),
+    # D-071: Malayalam near-misses of the new patterns
+    ("ml", "ഖണ്ഡികകളിൽ രാജാവ് യുദ്ധം ചെയ്തു, പക്ഷേ വിജയം നേടിയില്ല, പറയുന്നില്ല."),
+    ("ml", "നൽകിയിരിക്കുന്ന ഖണ്ഡികകളിൽ അക്ബറുടെ ഭരണം കാണാം, വിവരം നൽകിയില്ല."),
+    ("ml", "ഖണ്ഡികകളിൽ രാജാവ് ഒരു ഉത്തരവും നൽകിയില്ല."),  # a fact: ഉത്തരവ് is an order
+    ("ml", "ഖണ്ഡികകളിൽ രാജാവ് ഉത്തരം നൽകിയില്ല."),  # who did not answer (review on #152)
+    ("ml", "ഖണ്ഡികകളിൽ രാജാവ് വിവരം നൽകിയില്ല."),
+    ("ml", "ഖണ്ഡികകളിൽ രാജാവ് യുദ്ധത്തിൽ പങ്കെടുക്കുന്നില്ല."),
+    ("ml", "അതിനാൽ ഉത്തര കേരളത്തിൽ മഴ നൽകാൻ കഴിയില്ല."),
+    ("ml", "അതിനാൽ ഉത്തരം നൽകാൻ കഴിയില്ല, പക്ഷേ ഡൽഹി തലസ്ഥാനമാണ്."),
+    ("ml", "അതിനാൽ ഉത്തരം ഡൽഹി ആണ്."),
+    ("ml", "ഡൽഹിയിൽ ഇത് കാണാൻ കഴിയില്ല."),  # no reference to the passages
+    ("ml", "രാജാവ് യുദ്ധം ചെയ്തു, വിവരം കാണാൻ കഴിയില്ല ഖണ്ഡികകളിൽ."),  # a clause before the comma
+    ("ml", "രാജാവ് യുദ്ധം ചെയ്തു, നൽകിയിരിക്കുന്ന ഖണ്ഡികകളിൽ വിവരം പറയുന്നില്ല."),  # clause first
 ]
 
 
-@pytest.mark.parametrize(("lang", "sentence"), HEDGES + NATIVE_HEDGES)
+# D-071: false refusals we know of. They are pinned so the limit is visible; if a fix makes one of
+# them a claim again, move it to CONSTRUCTED.
+KNOWN_FALSE_REFUSALS = [
+    ("ml", "ഖണ്ഡികകളിൽ രാജാവ് പറയുന്നില്ല."),  # a person as the subject
+    ("ml", "രാജാവ് ഖണ്ഡികകളിൽ വിവരം പറയുന്നില്ല."),  # one word before the passage word
+    ("ml", "ഖണ്ഡികകളിൽ രാജാവ് യുദ്ധം ചെയ്തു, വിവരം പറയുന്നില്ല."),  # a clause before the comma
+]
+
+
+@pytest.mark.parametrize(("lang", "sentence"), KNOWN_FALSE_REFUSALS)
+def test_a_known_false_refusal_is_still_one(lang, sentence):
+    assert is_refusal_sentence(sentence, lang)
+
+
+@pytest.mark.parametrize(("lang", "sentence"), HEDGES + NATIVE_HEDGES + ML_HEDGES)
 def test_a_real_hedge_is_a_refusal_sentence(lang, sentence):
     assert is_refusal_sentence(sentence, lang)
 
