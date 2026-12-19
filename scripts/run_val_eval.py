@@ -668,6 +668,7 @@ def main(argv: list[str] | None = None) -> int:
                 if i % 25 == 0 or i == len(b4_records):
                     print(f"b4: {i}/{len(b4_records)} scored", flush=True)
             b4_memory = gpu_peaks_gib()
+            b4_repeat_kv = getattr(forcer.backend, "sdpa_repeat_kv", None)  # D-057, before the free
             del forcer  # free the GPU before a later baseline loads its model
             gc.collect()
             run.path("b4_scores.jsonl").write_text(
@@ -684,7 +685,7 @@ def main(argv: list[str] | None = None) -> int:
                 "generator": gen_cfg.record_info(),
                 "compute_dtype": gen_cfg.compute_dtype,
                 "quantization": gen_cfg.quantization,
-                "sdpa_repeat_kv": getattr(forcer.backend, "sdpa_repeat_kv", None),  # D-057
+                "sdpa_repeat_kv": b4_repeat_kv,  # D-057
                 "alternatives": b4_cfg.get("alternatives", 10),
                 "threshold_grid": grid,
                 "nli": nli_record(det_cfg, nli),

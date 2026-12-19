@@ -339,6 +339,38 @@ def test_a_smoke_run_never_touches_the_committed_results(monkeypatch, tmp_path):
     assert meta["detection_configs"] == {"detection": rve.load_detection_config("m1")}
 
 
+def test_b4_records_the_backend_setting_before_it_frees_the_generator(monkeypatch, tmp_path):
+    """The B4 summary reads the backend's attention setting (D-057): it has to be read before
+    the generator is freed, or the run dies after scoring (review of #144)."""
+    fake_main(monkeypatch, tmp_path, [], pilot(30))
+    freed = []
+
+    class Forcer:
+        def __init__(self, backend, k=10):
+            self.backend = backend
+
+        def tokens(self, prompt, answer):
+            return []
+
+        def __del__(self):
+            freed.append(True)
+
+    monkeypatch.setattr(rve, "make_backend", lambda _cfg: SimpleNamespace(sdpa_repeat_kv=True))
+    monkeypatch.setattr(rve, "TeacherForcer", Forcer)
+    monkeypatch.setattr(rve, "claim_scores", lambda _ans, spans, *_a, **_k: [{} for _ in spans])
+    monkeypatch.setattr(rve, "b4_tune", lambda *_a, **_k: (0.5, []))
+    monkeypatch.setattr(rve, "b4_decide", lambda r, *_a, **_k: r)
+    monkeypatch.setattr(rve, "b4_cross_validated", lambda *_a, **_k: ([], []))
+    scores = {"response": {"pooled": {"f1": 0, "auroc": 0}}, "spans": {"pooled": {"span_f1": 0}}}
+    monkeypatch.setattr(rve, "metrics", lambda _decided: scores)
+    monkeypatch.setattr(rve, "untyped", lambda m: m)
+    assert rve.main(["--k", "1", "--smoke", "10", "--b4", "b4_uncertainty"]) == 0
+    assert freed  # the forcer was deleted, and the summary was still written
+    (path,) = (tmp_path / "runs").glob("*-m1-val-smoke-*/summary.json")
+    summary = json.loads(path.read_text(encoding="utf-8"))
+    assert summary["systems"]["b4_entropy"]["scoring"]["sdpa_repeat_kv"] is True
+
+
 def test_a_smoke_run_needs_enough_records_for_the_folds():
     with pytest.raises(SystemExit):
         rve.main(["--smoke", "4"])
