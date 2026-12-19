@@ -9,8 +9,10 @@ Dated log of what was done, what broke, and what's next. Newest first.
 **Done**
 
 - Malayalam refusal patterns (D-071, T52): 3 patterns for `ml`, written from the val answers only. 13 of 539 distinct val sentences are now refusals (2 before); 0 sentences of the retrieved passages match. Unreviewed (D-037).
-
----
+- #131: Added a reproducible evidence-overlap guard threshold figure generated
+from `results/m1/guard_natural.json`, with distinct line styles and markers,
+the chosen threshold, regression tests and a link under D-061 explaining
+the proxy-faithful limitation.
 
 ## 2026-12-19
 

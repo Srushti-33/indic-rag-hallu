@@ -1,4 +1,4 @@
-"""Issue #78: the Recall@3 figure is generated from the retrieval summary alone."""
+"""Test figure generation from the retrieval and guard summaries."""
 
 import importlib.util
 import json
@@ -9,6 +9,7 @@ spec = importlib.util.spec_from_file_location("make_figures", ROOT / "scripts" /
 make_figures = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(make_figures)
 make_figure = make_figures.make_figure
+make_guard_figure = make_figures.make_guard_figure
 
 
 def test_make_figure_creates_png_and_preserves_json_order(tmp_path):
@@ -69,3 +70,50 @@ def test_rerunning_gives_the_same_file(tmp_path):
     make_figure(make_figures.SUMMARY, a)
     make_figure(make_figures.SUMMARY, b)
     assert a.read_bytes() == b.read_bytes()
+
+
+def test_make_guard_figure_creates_png_and_preserves_values(tmp_path):
+    summary = {
+        "pooled": {
+            "chosen_overlap": 0.4,
+            "table": [
+                {
+                    "overlap": 0.2,
+                    "offtopic_flagged": 0.60,
+                    "proxy_faithful_flagged": 0.01,
+                },
+                {
+                    "overlap": 0.4,
+                    "offtopic_flagged": 0.85,
+                    "proxy_faithful_flagged": 0.03,
+                },
+                {
+                    "overlap": 0.6,
+                    "offtopic_flagged": 0.95,
+                    "proxy_faithful_flagged": 0.12,
+                },
+            ],
+        },
+    }
+
+    summary_path = tmp_path / "guard_natural.json"
+    output_path = tmp_path / "guard_threshold.png"
+
+    summary_path.write_text(
+        json.dumps(summary),
+        encoding="utf-8",
+    )
+
+    data = make_guard_figure(summary_path, output_path)
+
+    assert output_path.exists()
+    assert output_path.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+
+    assert data["overlap"] == [0.2, 0.4, 0.6]
+    assert data["offtopic_flagged"] == [0.60, 0.85, 0.95]
+    assert data["proxy_faithful_flagged"] == [0.01, 0.03, 0.12]
+    assert data["chosen_overlap"] == 0.4
+
+    second_output = tmp_path / "guard_threshold_again.png"
+    make_guard_figure(summary_path, second_output)
+    assert output_path.read_bytes() == second_output.read_bytes()
