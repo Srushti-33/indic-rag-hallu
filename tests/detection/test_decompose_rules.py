@@ -263,6 +263,12 @@ def test_a_known_miss_a_two_word_clause_after_the_comma_looks_like_a_list_item()
     assert [c.text for c in decompose(answer, "hi")] == [answer.rstrip("।")]
 
 
+def test_a_known_miss_an_earlier_comma_still_makes_a_number_clause_look_like_a_list_item():
+    """D-070: the rule skips the comma in 1,000, but the comma before it counts."""
+    answer = "आवेदन शुल्क, राशि 1,000 और आवेदक की आयु 21 वर्ष होनी चाहिए।"
+    assert [c.text for c in decompose(answer, "hi")] == [answer.rstrip("।")]
+
+
 def test_marathi_lists_are_still_cut_until_the_native_review():
     answer = "नागपूर शहर नाग नदी, पिवळी नदी आणि पोरा नदीने जोडले आहे."
     assert [c.text for c in decompose(answer, "mr")] == [
