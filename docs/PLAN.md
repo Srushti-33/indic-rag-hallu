@@ -34,7 +34,7 @@ Sources: [CLAUDE.md](../CLAUDE.md) (standing brief) and [stage1_deck.md](stage1_
 
 Every item in the Stage I deck, mapped to where it is built, how it is tested, and what metric or artefact shows it is done. "S#" = deck slide number. "CL#" = row in CLAUDE.md §3. Milestones: **M0** Hindi slice (by 10 Dec 2026) · **M1** Jan · **M2** Feb · **M3** 1–15 Mar · **M4** by 31 Mar 2027 (D-037, §3a).
 
-Paths are relative to `src/indichallu/` unless they start with `configs/`, `scripts/`, `tests/`, `docs/`, `demo/`, `analysis/`, `paper/` or `stretch/`.
+Paths are relative to `src/indichallu/` unless they start with `configs/`, `scripts/`, `tests/`, `docs/`, `demo/`, `analysis/` or `stretch/`.
 
 ### 1.1 Framing, motivation and failure modes (S1, S4–S8)
 
@@ -83,7 +83,7 @@ Paths are relative to `src/indichallu/` unless they start with `configs/`, `scri
 | D31 | S12 Multi-Hall-SA (Ralethe & Buys 2026) — ENTITY/NUMERICAL/TEMPORAL/LOCATION | `data/schema.py` `type` enum | `tests/test_schema.py` | Citation verified | M0 (enum) / M1 |
 | D32 | S13 research gap statement | `docs/related_work.md`, paper intro | — | Gap restated per CLAUDE.md §4.1 | M1 |
 | D33 | S13 bullet "Benchmarks exist for English and South African languages — not Indic" — **must be rewritten** (BHRAM-IL exists) | `docs/related_work.md` + Stage II deck | — | New wording approved by guide | M1 |
-| D34 | S24 references list: venue details pending verification | `paper/refs.bib` | — | Every entry verified (DOI/ACL Anthology/arXiv) | M1 |
+| D34 | S24 references list: venue details pending verification | `docs/refs.bib` (issue #130; the paper repo copies it, D-068) | — | Every entry verified (DOI/ACL Anthology/arXiv) | M1 |
 
 ### 1.4 Methodology stages (S15) and block diagram (S16)
 
