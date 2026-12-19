@@ -8,6 +8,7 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 **Done**
 
+- **Demo screenshots regenerated** with `scripts/screenshot_demo.sh`, so the four figures in `docs/figures/demo/` show the verdict marks of #142 (light theme, the four checked examples).
 - #133: Added accessible verdict marks before highlighted claims in
   the demo answer and reused the same marks in the legend. Added
   screen-reader labels and tests covering all three verdicts.
