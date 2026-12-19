@@ -159,7 +159,22 @@ CONSTRUCTED = [
     ("ml", "അതിനാൽ ഉത്തരം നൽകാൻ കഴിയില്ല, പക്ഷേ ഡൽഹി തലസ്ഥാനമാണ്."),
     ("ml", "അതിനാൽ ഉത്തരം ഡൽഹി ആണ്."),
     ("ml", "ഡൽഹിയിൽ ഇത് കാണാൻ കഴിയില്ല."),  # no reference to the passages
+    ("ml", "രാജാവ് യുദ്ധം ചെയ്തു, വിവരം കാണാൻ കഴിയില്ല ഖണ്ഡികകളിൽ."),  # a clause before the comma
+    ("ml", "രാജാവ് യുദ്ധം ചെയ്തു, നൽകിയിരിക്കുന്ന ഖണ്ഡികകളിൽ വിവരം പറയുന്നില്ല."),  # clause first
 ]
+
+
+# D-071: false refusals we know of. They are pinned so the limit is visible; if a fix makes one of
+# them a claim again, move it to CONSTRUCTED.
+KNOWN_FALSE_REFUSALS = [
+    ("ml", "ഖണ്ഡികകളിൽ രാജാവ് പറയുന്നില്ല."),  # a person as the subject
+    ("ml", "ഖണ്ഡികകളിൽ രാജാവ് യുദ്ധം ചെയ്തു, വിവരം പറയുന്നില്ല."),  # a clause before the comma
+]
+
+
+@pytest.mark.parametrize(("lang", "sentence"), KNOWN_FALSE_REFUSALS)
+def test_a_known_false_refusal_is_still_one(lang, sentence):
+    assert is_refusal_sentence(sentence, lang)
 
 
 @pytest.mark.parametrize(("lang", "sentence"), HEDGES + NATIVE_HEDGES + ML_HEDGES)
