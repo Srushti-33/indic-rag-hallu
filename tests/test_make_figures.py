@@ -117,3 +117,36 @@ def test_make_guard_figure_creates_png_and_preserves_values(tmp_path):
     second_output = tmp_path / "guard_threshold_again.png"
     make_guard_figure(summary_path, second_output)
     assert output_path.read_bytes() == second_output.read_bytes()
+
+
+def test_make_guard_figure_handles_unavailable_threshold(tmp_path):
+    summary = {
+        "pooled": {
+            "chosen_overlap": None,
+            "table": [
+                {
+                    "overlap": 0.2,
+                    "offtopic_flagged": 0.60,
+                    "proxy_faithful_flagged": None,
+                },
+                {
+                    "overlap": 0.4,
+                    "offtopic_flagged": 0.85,
+                    "proxy_faithful_flagged": None,
+                },
+            ],
+        },
+    }
+
+    summary_path = tmp_path / "guard_natural.json"
+    output_path = tmp_path / "guard_threshold.png"
+    summary_path.write_text(json.dumps(summary), encoding="utf-8")
+
+    data = make_guard_figure(summary_path, output_path)
+
+    assert output_path.exists()
+    assert output_path.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+    assert data["chosen_overlap"] is None
+    assert data["overlap"] == [0.2, 0.4]
+    assert data["offtopic_flagged"] == [0.60, 0.85]
+    assert data["proxy_faithful_flagged"] == [None, None]

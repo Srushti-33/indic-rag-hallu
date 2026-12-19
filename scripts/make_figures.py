@@ -144,12 +144,24 @@ def make_guard_figure(
         label="Proxy-faithful flagged (lower is better)",
     )
 
-    ax.axvline(
-        data["chosen_overlap"],
-        color="black",
-        linestyle="--",
-        label=f"Chosen threshold ({data['chosen_overlap']:g})",
-    )
+    chosen_overlap = data["chosen_overlap"]
+
+    if chosen_overlap is not None:
+        ax.axvline(
+            chosen_overlap,
+            color="black",
+            linestyle="--",
+            label=f"Chosen threshold ({chosen_overlap:g})",
+        )
+    else:
+        ax.text(
+            0.98,
+            0.98,
+            "Chosen threshold unavailable",
+            transform=ax.transAxes,
+            ha="right",
+            va="top",
+        )
 
     ax.set_xlabel("Overlap threshold")
     ax.set_ylabel("Fraction of answers flagged")
