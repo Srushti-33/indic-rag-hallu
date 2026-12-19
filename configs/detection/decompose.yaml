@@ -8,6 +8,11 @@
 # conjunctions            standalone words that join two clauses; only words that
 #                         rarely mean anything else. "or" words are left out: "A or B" is
 #                         one claim, not two.
+# list_guard              {words, max_item_tokens}: a listed conjunction is not a cut point when
+#                         the clause before it ends in the last item of a comma-separated list
+#                         ("A, B और C": the words after the last comma are at most max_item_tokens).
+#                         By convention only "and" words: "but" words never join list items
+#                         (checked in review, not by the loader). D-070.
 # leading_demonstratives  "this/that" words dropped from the start of a claim when enough
 #                         of it remains (as the Hindi यह in the deck's worked example)
 # review                  native-speaker review, as for the prompts (prompt_review.yaml):
@@ -20,6 +25,7 @@ hi:
   mode: split
   conjunctions: [और, तथा, एवं, लेकिन, परंतु, परन्तु, किंतु, किन्तु, जबकि]
   leading_demonstratives: [यह, वह, ये, वे]
+  list_guard: {words: [और, तथा, एवं], max_item_tokens: 2}  # D-070
   review: {status: approved, reviewer: maintainer, decision: D-024}
 mr:
   mode: split
@@ -27,6 +33,7 @@ mr:
   # "also/too"), तर (also "then/if"), मात्र (also "only").
   conjunctions: [आणि, व, तसेच, परंतु, परन्तु]
   leading_demonstratives: [हा, ही, हे, तो, ती, ते]
+  # no list guard until the native review of the cuts (issue #147): आणि and व cut lists today
   review: {status: pending, reviewer: team}
 gu:
   mode: split
