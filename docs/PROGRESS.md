@@ -4,6 +4,32 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 ---
 
+## 2026-12-19
+
+**Done**
+
+- **The paper draft goes in a private repository (D-068, T77).** `YousufFFFF/indic-rag-hallu-paper` is created (private). This repo has no `paper/` folder and gitignores it; CLAUDE.md and the plan say so. Tables and figures will be exported by scripts from `results/` when there are results to export.
+- **Demo screenshots regenerated** with `scripts/screenshot_demo.sh`, so the four figures in `docs/figures/demo/` show the verdict marks of #142 (light theme, the four checked examples).
+- **GPU runner holds the first B3/B4 session (D-064, T58/T59).** The Malayalam rerun (D-062) was started on Kaggle on 19 Dec, so its commands are out of `notebooks/gpu_runner.ipynb`. In their place: the IndicTrans2 environment, the smoke run (`--smoke 20`, every system on the longest prompts, nothing written to `results/m1`), then the full Hindi val run of ours, B1-B5 and the guard with `bge-m3`. The notebook stops at the first failing command, so the full run starts only if the smoke run passed. Before it: `google/gemma-3-12b-it` is gated "manual", so the account behind `HF_TOKEN` must have accepted its licence.
+- **B4 crash after scoring fixed (review of #144, before the first GPU run).** `run_val_eval.py` freed the B4 generator (`del forcer`) and then read `forcer.backend` for the summary, so every B4 run, the smoke run included, would have died with `UnboundLocalError` right after the GPU work. The setting is now read before the free; a test runs the B4 part with stand-ins and failed with exactly this error before the fix.
+- #133: Added accessible verdict marks before highlighted claims in
+  the demo answer and reused the same marks in the legend. Added
+  screen-reader labels and tests covering all three verdicts.
+  Preserved existing colours, tooltips and answer text.
+- #129: Completed the native-speaker review of all 16 existing Marathi
+  refusal examples. Agreed with all existing classifications. Reviewed
+  eight additional AI-assisted Marathi refusal examples, of which three
+  matched the current detector and were added to NATIVE_HEDGES. The five
+  unmatched examples will be documented in the PR for maintainer review.
+  Updated the Marathi native-review comments without changing any
+  refusal patterns.
+- **Marathi refusal patterns follow the native review (D-067, T45).** The five natural refusals from #129 that the patterns missed now match, through strict patterns that list the allowed words. Three holes from D-063 are closed, where a fact such as "गांधींना नोबेल पारितोषिक दिलेले नाही" counted as a refusal. No match changed on the Marathi val answers, the IndicQA passages or RAGTruth train/val.
+- **Issue #134 (GitHub contribution templates).** Added a pull request
+  template with the required sections and contribution checklist,
+  and small-task and bug-report issue templates with YAML front matter.
+  Updated `CONTRIBUTING.md` to mention the templates. No Python code,
+  dependencies or research results changed.
+
 ## 2026-12-18
 
 **Done**
@@ -17,6 +43,7 @@ Dated log of what was done, what broke, and what's next. Newest first.
   Full Docker test suite: 3,651 passed, 2 skipped and 5 deselected.
   Ruff linting and formatting checks passed. Existing `paired_gap` and
   research results remain unchanged.
+- **Annotation pilot ready (D-066, T66).** `scripts/sample_pilot.py` draws 20 blind val answers per gold language with a fixed mix; the hi and mr files are drawn (private). `scripts/compare_annotations.py` lists every disagreement of two annotators with space for its cause. Guidelines v0.2: the checks before the pilot are done. Next: two annotators per language label the 20 items, then the guidelines become v1.0 by 31 Jan.
 - **Val results over several languages (D-065, T64, reporting part).** `scripts/pool_val.py` combines the per-language val runs into pooled, macro and worst-language results, after checking that they share one setup and that the stored records give the stored numbers. `make_tables.py` shows them in the README once two languages have results; until then nothing changes. Next: the GPU runs for the languages, then the outcome panel.
 - **Six small issues opened for teammates** (#129-#134): Marathi refusal sentences, `refs.bib`, the guard figure, bootstrap intervals, verdict marks in the demo, PR and issue templates.
 - **B3/B4 made ready for their first GPU run (D-064, T58/T59).** `run_val_eval.py` kept the embedder loaded for the whole run, the cause of the T56 out-of-memory error (D-060); it is now released after retrieval, and the NLI model before the judge. `--smoke N` tries every system on the longest-evidence records first and writes nothing to `results/m1`. Speed per record and peak memory per GPU are recorded. Next: after the Malayalam rerun, the smoke run and then the full Hindi val run on Kaggle.

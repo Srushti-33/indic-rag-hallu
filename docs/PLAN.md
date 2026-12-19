@@ -34,7 +34,7 @@ Sources: [CLAUDE.md](../CLAUDE.md) (standing brief) and [stage1_deck.md](stage1_
 
 Every item in the Stage I deck, mapped to where it is built, how it is tested, and what metric or artefact shows it is done. "S#" = deck slide number. "CL#" = row in CLAUDE.md §3. Milestones: **M0** Hindi slice (by 10 Dec 2026) · **M1** Jan · **M2** Feb · **M3** 1–15 Mar · **M4** by 31 Mar 2027 (D-037, §3a).
 
-Paths are relative to `src/indichallu/` unless they start with `configs/`, `scripts/`, `tests/`, `docs/`, `demo/`, `analysis/`, `paper/` or `stretch/`.
+Paths are relative to `src/indichallu/` unless they start with `configs/`, `scripts/`, `tests/`, `docs/`, `demo/`, `analysis/` or `stretch/`.
 
 ### 1.1 Framing, motivation and failure modes (S1, S4–S8)
 
@@ -83,7 +83,7 @@ Paths are relative to `src/indichallu/` unless they start with `configs/`, `scri
 | D31 | S12 Multi-Hall-SA (Ralethe & Buys 2026) — ENTITY/NUMERICAL/TEMPORAL/LOCATION | `data/schema.py` `type` enum | `tests/test_schema.py` | Citation verified | M0 (enum) / M1 |
 | D32 | S13 research gap statement | `docs/related_work.md`, paper intro | — | Gap restated per CLAUDE.md §4.1 | M1 |
 | D33 | S13 bullet "Benchmarks exist for English and South African languages — not Indic" — **must be rewritten** (BHRAM-IL exists) | `docs/related_work.md` + Stage II deck | — | New wording approved by guide | M1 |
-| D34 | S24 references list: venue details pending verification | `paper/refs.bib` | — | Every entry verified (DOI/ACL Anthology/arXiv) | M1 |
+| D34 | S24 references list: venue details pending verification | `docs/refs.bib` (issue #130; the paper repo copies it, D-068) | — | Every entry verified (DOI/ACL Anthology/arXiv) | M1 |
 
 ### 1.4 Methodology stages (S15) and block diagram (S16)
 
@@ -199,7 +199,7 @@ Paths are relative to `src/indichallu/` unless they start with `configs/`, `scri
 | X10 | C6 native vs translate-test | ours vs X5 | M3 |
 | X11 | Synthetic data: typed injection, translated RAGTruth, natural under degraded retrieval | `data/synth/` | M0 (injection, hi) / M1 |
 | X12 | Annotation guidelines + tool | `docs/annotation_guidelines.md`, `annotate/app.py` | M2 |
-| X13 | Paper skeleton (ACL LaTeX) | `paper/` | M4 |
+| X13 | Paper skeleton (ACL LaTeX) | private repo `indic-rag-hallu-paper` (D-068) | M4 |
 
 ---
 
@@ -372,7 +372,7 @@ Proposed; becomes D-028 once Yousuf approves it:
 ### M2 — gold set (annotation 1 – 28 Feb; preparation in January)
 | # | Task | Owner | Dep | Target |
 |---|---|---|---|---|
-| T66 | `docs/annotation_guidelines.md`: span rules, the four error types, refusals, worked Hindi and Marathi examples; piloted on 20 answers by two annotators, revised once. **Draft v0.1 done 15 Dec (D-049)**. v0.2 by 15 Jan: a native speaker's check of the examples and the Multi-Hall-SA definitions. v1.0 by 31 Jan: the pilot with the T67 tool, then one revision. The Stage II deck updates slide 18's ENTITY wording | Y + M | — (pilot: T67) | 15 Jan (v0.2), 31 Jan (v1.0) |
+| T66 | `docs/annotation_guidelines.md`: span rules, the four error types, refusals, worked Hindi and Marathi examples; piloted on 20 answers by two annotators, revised once. **Draft v0.1 done 15 Dec (D-049)**. **v0.2 done 18 Dec:** native speakers' check of the examples and the Multi-Hall-SA definitions; pilot items drawn and comparison script written (D-066). v1.0 by 31 Jan: the pilot with the T67 tool, then one revision. The Stage II deck updates slide 18's ENTITY wording | Y + M | — (pilot: T67) | 15 Jan (v0.2), 31 Jan (v1.0) |
 | T67 | Annotation tool (`annotate/app.py`, Gradio): answer and its retrieved passages, select a span, pick a type, JSONL with original character offsets; tests for offset round-trips. **Built 15 Dec (D-050)**: whole-word spans, blind items, append-only saves that resume; a mouse-selection check in a real browser is left for before the pilot | K | T66 v0.1 | 22 Jan |
 | T68 | Gold sample: natural generations (T56) for **test** questions in hi and mr, stratified by generator and by whether the gold passage was retrieved; size per language fixed before sampling. **Fixed and coded 16 Dec (D-058), before any test answer existed:** 300 per language (100 per generator), gold shown or not in proportion, 20% (60) double-annotated, two annotators with 180 items each; `scripts/sample_gold.py` writes blind item files to `data/annotations/` (private). Next: run it when the hi and mr test answers arrive | S | T56 | 31 Jan |
 | T69 | Annotation: every item by one annotator, at least 20% by two, blind to detector output | all | T66 v1.0, T67, T68 | 21 Feb |
@@ -391,7 +391,7 @@ Proposed; becomes D-028 once Yousuf approves it:
 ### M4 — paper and release (writing from 1 Feb; release by 31 Mar)
 | # | Task | Owner | Dep | Target |
 |---|---|---|---|---|
-| T77 | `paper/`: ACL-format LaTeX; introduction, related work, method and data written in February; every table and figure produced by a script | Y + all | — | draft 25 Mar |
+| T77 | Paper in the **private** repo `YousufFFFF/indic-rag-hallu-paper` (D-068): ACL-format LaTeX; introduction, related work, method and data written in February; every table and figure produced by a script from `results/` of this repo | Y + all | — | draft 25 Mar |
 | T78 | HF dataset release (IndicRAG-Hallu: synthetic sets for nine languages + hi/mr gold set) with datasheet and licence | S | T70, T71 | 28 Mar |
 | T79 | HF model release for the C3 aligner: the fine-tuned weights, tokenizer and config pushed to the Hub at a tagged revision, with a model card (training data, licence CC BY-NC 4.0 because of IndicXNLI (D-053), val/test results from `results/`) | Y | T63, T71 | 28 Mar |
 | T80 | Gradio demo on HF Spaces, all enabled languages, with the evidence-overlap guard | K | T42, T65 | 28 Mar |

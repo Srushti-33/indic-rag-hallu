@@ -66,6 +66,12 @@ def answer_hash(answer: str) -> str:
     return hashlib.sha256(answer.encode("utf-8")).hexdigest()
 
 
+def passages_hash(passages: tuple[str, ...]) -> str:
+    """Hash the exact passage texts in rank order."""
+    payload = json.dumps(passages, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
 # --- blind items -----------------------------------------------------------------------
 
 
@@ -78,6 +84,7 @@ class Item:
     question: str
     passages: tuple[str, ...]  # rank order: passage [i] is passages[i - 1]
     answer: str
+    sample_id: str | None = None
 
 
 def blind_item(record: Record) -> Item:
@@ -88,6 +95,7 @@ def blind_item(record: Record) -> Item:
         question=record.question,
         passages=tuple(p.text for p in ordered),
         answer=record.answer,
+        sample_id=record.sample_id,
     )
 
 
@@ -225,6 +233,8 @@ class Annotation(BaseModel):
     # a pseudonym ("a1"), never a name: the file is shared for adjudication
     annotator: str = Field(pattern=ANNOTATOR_PATTERN)
     answer_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    sample_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    passages_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     labels: Labels | None = None
     flagged: bool = False
     note: str = ""
@@ -245,11 +255,15 @@ class Annotation(BaseModel):
 
 
 def check_against(ann: Annotation, item: Item) -> None:
-    """Raise if ``ann`` was not made on this exact answer, or a span is not whole words."""
+    """Validate the annotation's sample, answer, passages and spans."""
     if ann.item_id != item.id:
         raise ValueError(f"annotation is for {ann.item_id!r}, not {item.id!r}")
+    if ann.sample_id != item.sample_id:
+        raise ValueError(f"{item.id}: annotation sample ID mismatch")
     if ann.answer_sha256 != answer_hash(item.answer):
         raise ValueError(f"{item.id}: the answer changed since it was annotated")
+    if ann.passages_sha256 != passages_hash(item.passages):
+        raise ValueError(f"{item.id}: passages changed or annotation is missing a passage hash")
     for s in ann.labels.spans if ann.labels else []:
         if s.end > len(item.answer):
             raise ValueError(f"{item.id}: span [{s.start}, {s.end}) is past the answer")
@@ -283,6 +297,8 @@ def make_annotation(
             item_id=item.id,
             annotator=annotator,
             answer_sha256=answer_hash(item.answer),
+            sample_id=item.sample_id,
+            passages_sha256=passages_hash(item.passages),
             labels=labels,
             flagged=flagged,
             note=note.strip(),

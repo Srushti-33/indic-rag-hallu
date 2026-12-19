@@ -34,12 +34,26 @@ BORDERS = {
     Verdict.UNSUPPORTED: "#dc2626",
     Verdict.CONTRADICTED: "#ea580c",
 }
+MARKS = {
+    Verdict.SUPPORTED: "✓",
+    Verdict.UNSUPPORTED: "?",
+    Verdict.CONTRADICTED: "✗",
+}
 INK = "#111827"  # text on the light card and highlight colours, in any theme
 MUTED = "#4b5563"
 TYPED_INK = "#7f1d1d"
 CARD = (
     f"background:#ffffff;color:{INK};border:1px solid #e5e7eb;border-radius:10px;padding:12px 14px"
 )
+
+
+def _verdict_mark(verdict: Verdict) -> str:
+    """An accessible visual mark for a claim verdict."""
+    return (
+        f'<span role="img" aria-label="{escape(verdict.value)}" '
+        f'style="color:{INK};font-weight:700;margin-right:4px">'
+        f"{MARKS[verdict]}</span>"
+    )
 
 
 def _claim_title(c: Claim, rank: dict[str, int]) -> str:
@@ -82,7 +96,7 @@ def render_answer(record: Record) -> str:
         out.append(
             f'<mark style="background:{COLOURS[c.verdict]};color:{INK};padding:1px 3px;'
             f'border-bottom:3px solid {BORDERS[c.verdict]};border-radius:3px" title="{title}">'
-            f"{_claim_body(record, c)}</mark>"
+            f"{_verdict_mark(c.verdict)}{_claim_body(record, c)}</mark>"
         )
         pos = c.end
     out.append(escape(record.answer[pos:]))
@@ -316,7 +330,8 @@ def render_pipeline() -> str:
 def render_legend() -> str:
     marks = "".join(
         f'<span style="background:{COLOURS[v]};color:{INK};border-bottom:3px solid '
-        f'{BORDERS[v]};padding:1px 6px;margin-right:10px">{escape(v.value)}</span>'
+        f'{BORDERS[v]};padding:1px 6px;margin-right:10px">'
+        f"{_verdict_mark(v)}{escape(v.value)}</span>"
         for v in Verdict
     )
     typed = (

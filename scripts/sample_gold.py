@@ -28,11 +28,15 @@ Writes to ``data/annotations/`` (git-ignored; private until the release, D-058):
 
 Items get new ids (``<lang>-g001`` ...) in a shuffled order, so neither the id nor the
 position says which generator or question an item came from (guidelines §2, D-050).
+Every item carries a sample_id, the SHA-256 hash of the key file, which also
+contains a hash of the sampled records. The blind and unblinded copies share
+this identity. Annotation saves are checked against the sample identity,
+answer text and passage texts in retrieval order.
+
 Running it again on the same runs rewrites nothing; different output refuses to
-overwrite the files, since saved labels point at the item ids. A new sample is also
-refused while the annotation tool's label files for the old one (``gold-<lang>-set1.a1
-.jsonl`` ...) are still in the folder: the tool would match their saves to the new items
-by id and answer text alone.
+overwrite the files. A new sample is also refused while the annotation tool's
+label files for the old one (``gold-<lang>-set1.a1.jsonl`` ...) are still in the
+folder, to protect existing annotation work.
 """
 
 from __future__ import annotations
@@ -86,8 +90,9 @@ def load_config(path: Path = CONFIG) -> dict:
     return cfg
 
 
-def load_run(run_dir: Path, lang: str) -> tuple[list[Answer], dict]:
-    """One generator's test answers, and the run facts the key records."""
+def load_run(run_dir: Path, lang: str, split: str = "test") -> tuple[list[Answer], dict]:
+    """One generator's answers, and the run facts the key records. The gold set is test
+    answers; the guideline pilot (``sample_pilot.py``) is val answers."""
     run_dir = Path(run_dir)
     meta = json.loads((run_dir / "meta.json").read_text(encoding="utf-8"))
     cfg = yaml.safe_load((run_dir / "config.yaml").read_text(encoding="utf-8"))
@@ -95,8 +100,8 @@ def load_run(run_dir: Path, lang: str) -> tuple[list[Answer], dict]:
         raise ValueError(f"{run_dir}: run status {meta['status']!r}, not completed")
     if meta["git"]["dirty"]:  # the gold set comes from committed code only (--require-clean)
         raise ValueError(f"{run_dir}: run from a working tree with uncommitted changes")
-    if cfg["split"] != "test":
-        raise ValueError(f"{run_dir}: a {cfg['split']} run; the gold set is test answers")
+    if cfg["split"] != split:
+        raise ValueError(f"{run_dir}: a {cfg['split']} run; this sample is {split} answers")
     if cfg.get("condition", "natural") != "natural":
         raise ValueError(f"{run_dir}: condition {cfg['condition']!r}; the gold set is natural")
     if cfg["lang"] != lang:
@@ -224,6 +229,12 @@ def blind_copy(record: Record) -> Record:
             ),
             "retrieved": [p.model_copy(update={"is_gold": False}) for p in record.retrieved],
             "answerable": None,
+            # T56 records carry none of these; cleared so that no detector output can ever
+            # reach an annotator's file
+            "claims": [],
+            "labels": None,
+            "refusal": None,
+            "response_score": None,
         }
     )
     return Record.model_validate_json(record_to_json(blind))
@@ -275,11 +286,20 @@ def build(lang: str, run_dirs: list[Path], cfg: dict) -> dict[str, str]:
         "answerable_in_sample": _counts(rows, lambda r: str(r["answerable"])),
         "items": rows,
     }
+    key["items_sha256"] = hashlib.sha256(
+        jsonl([r["item_id"] for r in rows], blind=False).encode("utf-8")
+    ).hexdigest()
+    key_text = json.dumps(key, indent=2, ensure_ascii=False) + "\n"
+    sample_id = hashlib.sha256(key_text.encode("utf-8")).hexdigest()
+
+    items = {
+        item_id: rec.model_copy(update={"sample_id": sample_id}) for item_id, rec in items.items()
+    }
     return {
         f"gold-{lang}.jsonl": jsonl([r["item_id"] for r in rows], blind=False),
         f"gold-{lang}-set1.jsonl": jsonl([r["item_id"] for r in rows if 1 in r["sets"]], True),
         f"gold-{lang}-set2.jsonl": jsonl([r["item_id"] for r in rows if 2 in r["sets"]], True),
-        f"gold-{lang}-key.json": json.dumps(key, indent=2, ensure_ascii=False) + "\n",
+        f"gold-{lang}-key.json": key_text,
     }  # the key last: write() keeps this order, so a complete key means a complete batch
 
 

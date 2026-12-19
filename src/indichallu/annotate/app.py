@@ -87,9 +87,10 @@ class App:
         return self.items[idx]
 
     def saved(self, idx: int) -> core.Annotation | None:
-        """The item's last save, if it still fits the item's answer. A save made on a
-        different answer (same id, changed text) is never restored: its offsets would land
-        on the wrong words. It stays in the file; the item counts as unsaved."""
+        """Return the last save if its sample, answer and passages still match.
+
+        An incompatible save stays in the file, but the item counts as unsaved.
+        """
         ann = self.store.latest.get(self.items[idx].id)
         if ann is None:
             return None
@@ -103,7 +104,7 @@ class App:
         return self.items[idx].id in self.store.latest and self.saved(idx) is None
 
     def done(self) -> set[str]:
-        """Ids of the items whose last save fits their answer."""
+        """Ids of the items whose last save is still valid."""
         return {it.id for i, it in enumerate(self.items) if self.saved(i) is not None}
 
     def saved_state(self, idx: int) -> dict:
@@ -134,7 +135,7 @@ class App:
         done = self.done()
         mark = "saved" if it.id in done else "not saved yet"
         if self.stale(idx):
-            mark = "**the answer changed since your last save: label it again**"
+            mark = "**the sample, answer or passages changed since your last save: label it again**"
         return (
             f"**Item {idx + 1} of {len(self.items)}** · {mark} · "
             f"{len(done)} saved · annotator `{self.annotator}` · guidelines v{self.guidelines}"
@@ -196,10 +197,10 @@ class App:
 
 
 def startup_line(app: App) -> str:
-    """What the console says on start; saves made on a changed answer are not counted."""
+    """What the console says on start; incompatible saves are not counted."""
     stale = sum(app.stale(i) for i in range(len(app.items)))
     line = f"{len(app.items)} items, {len(app.done())} already saved -> {app.store.path}"
-    return line + (f"; {stale} to label again (answer changed)" if stale else "")
+    return line + (f"; {stale} to label again (incompatible save)" if stale else "")
 
 
 def build(app: App):

@@ -58,7 +58,7 @@ def at(answer, text, occurrence=1):
 
 
 def test_guidelines_version_is_read_from_the_status_line():
-    assert core.guidelines_version() == "0.1"
+    assert core.guidelines_version() == "0.2"
 
 
 def test_browser_offsets_round_trip_on_devanagari():
@@ -224,7 +224,7 @@ def test_items_are_blind_to_labels_and_detector_output(tmp_path):
     write_jsonl([rec], path)
     items, records = core.load_items(path)
     (it,) = items
-    assert set(vars(it)) == {"id", "lang", "question", "passages", "answer"}
+    assert set(vars(it)) == {"id", "lang", "question", "passages", "answer", "sample_id"}
     assert it.passages == (PASSAGE, "दूसरा अनुच्छेद।")  # rank order, [1] first
     assert records[rec.id].labels is not None  # kept for export only
     app = tool.App(items, core.Store(tmp_path / "out.jsonl"), "a1")
@@ -408,7 +408,7 @@ def test_a_save_made_on_a_different_answer_is_not_restored(tmp_path):
     changed = make_app(tmp_path, answers=(H3.replace("छोटे", "सभी"), H15, S17))
     assert changed.saved(0) is None and changed.stale(0)
     assert changed.saved_state(0)["spans"] == [] and changed.saved_state(0)["response"] is None
-    assert "answer changed" in changed.header(0) and changed.done() == set()
+    assert "label it again" in changed.header(0) and changed.done() == set()
     assert core.first_open(changed.items, changed.done()) == 0
     assert (tmp_path / "a1.jsonl").read_text(encoding="utf-8") == before  # history kept
     assert make_app(tmp_path).saved(0) is not None  # the unchanged answer still resumes
@@ -477,3 +477,80 @@ def test_typed_edits_are_still_undone_as_a_fallback(tmp_path):
     ]
     assert len(restores) == 1
     assert restores[0].fn(app.saved_state(0)) == H3
+
+
+def test_annotation_is_bound_to_sample():
+    rec = record().model_copy(update={"sample_id": "a" * 64})
+    it = core.blind_item(rec)
+    ann = core.make_annotation(it, "a1", "faithful", [], guidelines="0.1", now=NOW)
+
+    assert ann.sample_id == rec.sample_id
+    assert ann.passages_sha256 == core.passages_hash(it.passages)
+    core.check_against(ann, it)
+
+    changed = rec.model_copy(update={"sample_id": "b" * 64})
+
+    with pytest.raises(ValueError, match="sample ID mismatch"):
+        core.check_against(ann, core.blind_item(changed))
+
+
+def test_legacy_annotation_is_rejected_for_new_sample():
+    ann = core.make_annotation(item(), "a1", "faithful", [], guidelines="0.1", now=NOW)
+    legacy = ann.model_dump()
+    legacy.pop("sample_id")
+    legacy.pop("passages_sha256")
+    ann = core.Annotation.model_validate(legacy)
+
+    rec = record().model_copy(update={"sample_id": "a" * 64})
+
+    with pytest.raises(ValueError, match="sample ID mismatch"):
+        core.check_against(ann, core.blind_item(rec))
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ("sample", "sample ID mismatch"),
+        ("passages", "passages changed"),
+    ],
+)
+def test_incompatible_annotations_cannot_be_exported(change, message):
+    rec = record().model_copy(update={"sample_id": "a" * 64})
+    it = core.blind_item(rec)
+    ann = core.make_annotation(it, "a1", "faithful", [], guidelines="0.1", now=NOW)
+
+    if change == "sample":
+        changed = rec.model_copy(update={"sample_id": "b" * 64})
+    else:
+        passages = list(rec.retrieved)
+        passages[0] = passages[0].model_copy(update={"text": "Different passage"})
+        changed = rec.model_copy(update={"retrieved": passages})
+
+    with pytest.raises(ValueError, match=message):
+        core.labelled_records({changed.id: changed}, {it.id: ann})
+
+
+@pytest.mark.parametrize("change", ["sample", "passages"])
+def test_app_does_not_restore_incompatible_saves(tmp_path, change):
+    rec = record().model_copy(update={"sample_id": "a" * 64})
+    it = core.blind_item(rec)
+    path = tmp_path / "a1.jsonl"
+
+    app = tool.App([it], core.Store(path), "a1")
+    app.save(app.saved_state(0), "faithful", False, "")
+    before = path.read_bytes()
+
+    if change == "sample":
+        changed = rec.model_copy(update={"sample_id": "b" * 64})
+    else:
+        passages = list(rec.retrieved)
+        passages[0] = passages[0].model_copy(update={"text": "Different passage"})
+        changed = rec.model_copy(update={"retrieved": passages})
+
+    fresh = tool.App([core.blind_item(changed)], core.Store(path), "a1")
+
+    assert fresh.saved(0) is None
+    assert fresh.stale(0)
+    assert fresh.done() == set()
+    assert fresh.saved_state(0)["response"] is None
+    assert path.read_bytes() == before

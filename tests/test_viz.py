@@ -1,6 +1,10 @@
 """T38: demo rendering (pure HTML; no Gradio needed)."""
 
-from indichallu.data.schema import Record
+import re
+
+import pytest
+
+from indichallu.data.schema import Record, Verdict
 from indichallu.viz import (
     closest_sentence,
     render_answer,
@@ -64,6 +68,44 @@ def test_answer_highlights_every_claim_and_keeps_the_rest():
     assert "SUPPORTED · evidence [1] · entail 0.79" in html
     assert "UNSUPPORTED · NUMERICAL · evidence [2]" in html
     assert "यह " in html and "और" in html and "।" in html  # text outside claims kept
+
+
+@pytest.mark.parametrize(
+    ("verdict", "symbol"),
+    [
+        (Verdict.SUPPORTED, "✓"),
+        (Verdict.UNSUPPORTED, "?"),
+        (Verdict.CONTRADICTED, "✗"),
+    ],
+)
+def test_answer_shows_accessible_verdict_mark(verdict, symbol):
+    r = rec()
+    r.claims[0] = r.claims[0].model_copy(update={"verdict": verdict})
+
+    html = render_answer(r)
+    highlights = re.findall(r"<mark\b[^>]*>(.*?)</mark>", html)
+
+    assert len(highlights) == 2
+    assert re.fullmatch(
+        rf'<span role="img" aria-label="{verdict.value}" '
+        rf'style="[^"]*">{re.escape(symbol)}</span>{re.escape(C1)}',
+        highlights[0],
+    )
+
+
+def test_legend_shows_all_verdict_marks():
+    html = render_legend()
+
+    for verdict, symbol in (
+        ("SUPPORTED", "✓"),
+        ("UNSUPPORTED", "?"),
+        ("CONTRADICTED", "✗"),
+    ):
+        assert re.search(
+            rf'<span role="img" aria-label="{verdict}" '
+            rf'style="[^"]*">{re.escape(symbol)}</span>{verdict}',
+            html,
+        )
 
 
 def test_claims_table_and_passages_are_escaped():

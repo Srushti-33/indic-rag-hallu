@@ -1053,3 +1053,43 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
   - Pooled AUROC mixes scores of languages whose scales may differ, so read it with the macro value next to it.
   - Commits are listed, not compared. Configs and models are, but a change in the code that affects scores is not noticed: whoever runs the sessions checks that.
 - **Checked** on three stored Hindi runs (4, 5 and 18 Dec): the recomputed metrics of all their systems, B2 and the off-topic set included, equal the stored ones.
+
+## D-066 · Guideline pilot: 20 val answers per language with a fixed mix (2026-12-18, T66, before any item was drawn)
+
+- **Context.** D-049 asks for a pilot of 20 answers by two annotators before the guidelines are final, and D-058 says they must be val answers. Its preconditions are met: native speakers checked the Hindi and Marathi examples, and the error types were compared with Multi-Hall-SA. How the 20 are chosen was still open.
+- **20 answers in each gold language** (hi, mr), both annotators on the same items. Each language has its own pair of annotators (D-058) and its own wording problems, so one shared pilot would leave one language untested.
+- **A fixed mix, not a natural one** (`configs/annotation/pilot.yaml`): 3 refusals, 8 answers given although the passages shown had no gold answer, 9 answers with the gold passage shown. On the hi and mr val runs, 19 to 58 of 150 answers per run are full refusals and only 15 to 49 are answers without a gold answer in the passages, so a natural mix would spend much of the pilot on refusals, which the rules make easy. The kinds come from the refusal patterns and the retrieval flags, never from a detector's output or a judge's label.
+- **So the pilot measures nothing.** Its agreement and its share of hallucinated answers are not estimates and are not reported.
+- **No question twice; the three generators take turns** (7, 7 and 6 items). The order is a sha256 ranking (seed 66). The files are blind, private and never overwritten, with the code of the gold sampler.
+- **The comparison is a script.** `scripts/compare_annotations.py` writes every item the two label differently, flagged or wrote a note on (a note may ask about an unclear rule although the labels agree), with both labelings, the passages and space for the cause, and the D-052 agreement. T70's adjudication can start from the same sheet.
+- **Versions.** v0.2 is the checked draft the pilot uses, v1.0 the revision after it, as in PLAN T66 (§10 of the guidelines had called the revision v0.2).
+- **Limit.** 20 items per language cannot show rare problems. Rules for cases that first appear in the main annotation are decided through flagged items (guidelines §8).
+
+## D-067 · Marathi refusal patterns: the native speaker's missed forms, and three holes closed (2026-12-19, T45)
+
+- **Context.** In #129 a native speaker agreed with every Marathi sentence of D-063 and gave eight more natural refusals. The patterns missed five of them: "…माहितीवरून या प्रश्नाचे उत्तर सांगता येत नाही", "…यासंबंधी पुरेशी माहिती दिलेली नाही", "…उत्तर दिलेल्या उताऱ्यांमध्ये सापडत नाही", "…उताऱ्यांवरून निश्चित उत्तर देता येत नाही", "…मजकुरात या प्रश्नाचे उत्तर उपलब्ध नाही".
+- **Decision.** New patterns for these forms. A pattern that is too loose hides a hallucination, so they list what may occur instead of what may not (a first version with forbidden words let "सरकारने … माहिती दिलेली नाही", the government gave no information, through; review of #141):
+  - The two "answer" patterns cover the whole sentence and list every word.
+  - The "information" pattern allows a topic ("ताजमहालाच्या उंचीबद्दल"): one word with बद्दल, विषयी, बाबत or संबंधी, and only genitives (…च्या) before it. Nobody who gave or got the information fits in.
+  - "या प्रश्नाचे निश्चित उत्तर नाही" names no passages and may be about the question itself, so it stays a claim.
+- **Holes in D-063 closed.** Its pattern "उताऱ्यांमध्ये … नाही" allowed any words before some of its endings, so these facts were taken as refusals:
+  - "…गांधींना नोबेल पारितोषिक दिलेले नाही" (was not given the prize). "दिलेले नाही" now has its own pattern: a listed item (उत्तर, नाव, वर्ष, कारण, ठिकाण, …स्थान) with only genitives before it.
+  - "…राजाने प्रधानाला सांगितले नाही" (the king did not tell the minister). "सांगितले नाही" now has to follow the passages directly, with at most काहीही in between.
+  - "…राजाला कोणताही मुलगा नाही" (the king has no son). "कोणताही X नाही" now needs a listed X (उत्तर, माहिती, उल्लेख, संदर्भ, तपशील, नाव, साल, वर्ष, तारीख).
+- **Checked** by comparing the old and new patterns on real Marathi text: the T56 val answers of the three generators (515 sentences, 120 matches before and after, the same ones), the IndicQA passages (4,673 sentences) and the translated RAGTruth train and val answers (5,966 sentences), with no match before or after in the last two. Test answers were not read.
+- **What this means.** The val answers contain none of the five forms, so no val number changes. The patterns are for other generators and for answers not seen yet. The near-misses were not written by a native speaker, so one should read them in the PR.
+- **Known limits.**
+  - Some real refusals are missed on purpose, such as "…हे युद्ध कधी झाले हे दिलेले नाही". They are scored as claims.
+  - Two older patterns, the first one (D-029) and "उताऱ्यांमध्ये … नाही" (D-063), still allow any words before उत्तर, माहिती, उल्लेख or स्पष्ट. So a sentence about a person ("…शेतकऱ्यांना माहिती नाही", the farmers do not know) or one that joins a fact to a refusal ("उताऱ्यांमध्ये ताजमहाल आग्र्यात आहे आणि त्याच्या उंचीबद्दल उल्लेख नाही") is still dropped as a refusal. D-063 blocks only contrast words such as पण.
+  - Blocking a comma or "आणि" there is not a fix: the real val refusal "…केंद्रीय कायदा आणि न्याय मंत्री कोण होते, हे स्पष्टपणे म्हणजे नाही" has both. These two patterns carry 111 of the 120 val matches, so they are changed only with the gold labels (T70), which show how often this happens.
+
+## D-068 · The paper draft lives in a private repository (2026-12-19, T77)
+
+- **Context.** CLAUDE.md §4.5 and §5 put the paper in `paper/` of this repo, which is public. The draft holds test-set findings and the gold-set description, which stay private until the preprint. That privacy rule was agreed with the maintainer on 14 Dec and is written down here for the first time: the gold test set, annotator details, test-set results, the C3 checkpoints and the paper draft stay private until the preprint (test answers also in D-058, checkpoints in D-053). The plan has the writing start in February.
+- **Decision.** The draft is in a separate **private** repository, `YousufFFFF/indic-rag-hallu-paper`. This repo has no `paper/` folder; `paper/` is gitignored so that a local clone of the paper repo can sit there without being committed by accident.
+- **How numbers get in.** Every table and figure is still produced by a script from `results/`. The scripts stay in this repo and will write LaTeX tables and figures into a folder given on the command line, the paper repo's `generated/`, with a `generated/PROVENANCE.json` holding the commit hash of this repo and the inputs that made them, so the link is checkable. Nobody types a number into the draft. The script is written when there are results to export (T76, T77).
+- **Reproducibility limit.** `results/runs/` is gitignored (test answers stay private), so a reader of the paper repo cannot regenerate the numbers from the public repo alone. Regeneration needs the private run folders, or the released dataset after the release.
+- **What stays here.** `docs/related_work.md` is public. The verified references will be in `docs/refs.bib` (issue #130, not written yet); the paper repo copies that file once it exists.
+- **Access.** Co-authors who write are added to the paper repo by the maintainer.
+- **Release.** The paper repo itself stays private, because its history holds every draft. The final source goes to the preprint and, if wanted, into a new public repository, after checking the venue's rules on anonymity and code links.
+- **Consequence.** Review of the draft happens there, not in PRs here.
