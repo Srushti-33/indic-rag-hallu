@@ -12,7 +12,7 @@ A rule-based splitter (DECISIONS D-024, per language D-044) with rules in
    sentences;
 3. each piece is trimmed of whitespace, sentence-final punctuation and a leading
    demonstrative (Hindi यह / वह / ये / वे) when enough of the claim remains;
-4. a piece with no letter, mark or digit (a lone quotation mark after a sentence end,
+4. a piece with no letter, combining mark or number (a lone quotation mark after a sentence end,
    say) is dropped: it says nothing, and nothing in the evidence can support it.
 
 Every claim is a :class:`Segment` of the original answer, so its offsets go straight into
@@ -96,8 +96,8 @@ def _words(text: str, start: int, end: int) -> int:
 
 
 def _has_content(text: str) -> bool:
-    """Whether ``text`` holds a letter, a combining mark (Indic vowel signs are marks) or a
-    digit, in any script."""
+    """Whether ``text`` holds a letter, a combining mark (Indic vowel signs and the virama are
+    marks) or a number (any digit), in any script."""
     return any(unicodedata.category(c)[0] in "LMN" for c in text)
 
 

@@ -169,6 +169,19 @@ def test_a_piece_with_no_letter_or_digit_is_not_a_claim(lang, answer, expected):
     assert [c.text for c in decompose(answer, lang)] == expected
 
 
+@pytest.mark.parametrize(
+    ("lang", "answer", "expected"),
+    [
+        ("hi", "21", ["21"]),  # a number alone is a claim
+        ("hi", "के", ["के"]),  # a letter with its vowel sign (a combining mark) is kept
+        ("hi", "क्", ["क्"]),  # a consonant with a virama: letter and mark
+        ("hi", "\u093e", ["\u093e"]),  # a vowel sign alone: a mark, not punctuation
+    ],
+)
+def test_pieces_made_of_letters_marks_or_numbers_are_kept(lang, answer, expected):
+    assert [c.text for c in decompose(answer, lang)] == expected
+
+
 @pytest.mark.parametrize("answer", ['"', "। ।", "... !", "“ ”", ""])
 def test_an_answer_with_no_letter_or_digit_has_no_claims(answer):
     assert decompose(answer, "hi") == []
