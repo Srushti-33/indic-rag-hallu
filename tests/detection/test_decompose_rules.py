@@ -187,6 +187,100 @@ def test_an_answer_with_no_letter_or_digit_has_no_claims(answer):
     assert decompose(answer, "hi") == []
 
 
+def test_the_hindi_list_guard_is_in_the_config():
+    hi = RULESET["hi"]
+    assert hi.list_guard == ("और", "तथा", "एवं")  # "and" words only, never लेकिन, परंतु, जबकि
+    assert hi.list_item_tokens == 2
+    # D-070: Marathi waits for its native review (issue #147)
+    assert RULESET["mr"].list_guard == ()
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        # real val answers (Qwen / Llama, hi): a list was cut in two before D-070
+        "बौद्ध धर्म प्रज्ञा, करुणा और समता के तीन सिद्धांतों को जोड़ता है।",
+        "खादी कपड़ा बनाने के लिए कच्चे मालों का उपयोग कास्प, रेशम और ऊन किया जाता है।",
+        "सिंधु घाटी के लोग प्रमुख रूप से गेंहू, जौ, राई, मटर और ज्वार आदि अनाज उपजाते थे।",
+        "प्रधानमंत्री नेहरू, कैबिनेट और कुछ अन्य कांग्रेसी नेताओं ने हिंदू कोड बिल का समर्थन किया था।",
+        # the other "and" words
+        "बौद्ध धर्म प्रज्ञा, करुणा तथा समता के तीन सिद्धांतों को जोड़ता है।",
+        "बौद्ध धर्म प्रज्ञा, करुणा एवं समता के तीन सिद्धांतों को जोड़ता है।",
+        # a bracketed or quoted item is one word, not three (CodeRabbit on #150)
+        "यहाँ गेहूँ, (जौ) और चावल की खेती होती है।",
+        "यहाँ गेहूँ, \u201cजौ\u201d और चावल की खेती होती है।",
+        "यहाँ (गेहूँ), जौ और चावल की खेती होती है।",
+    ],
+)
+def test_a_list_before_and_is_not_cut_in_hindi(answer):
+    assert [c.text for c in decompose(answer, "hi")] == [answer.rstrip("।")]
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        # a clause before the comma-separated part: more than two words after the last comma
+        (
+            "राम ने आम खाया, फिर वह घर गया और उसने खाना खाया।",
+            ["राम ने आम खाया, फिर वह घर गया", "उसने खाना खाया"],
+        ),
+        # a comma right before "और": nothing after the last comma, so not a list
+        (
+            "उसने खाना बनाया, और बच्चे स्कूल गए।",
+            ["उसने खाना बनाया", "बच्चे स्कूल गए"],
+        ),
+        # no comma: the same sentence is cut as before
+        ("राम ने आम खाया और श्याम ने केला खाया।", ["राम ने आम खाया", "श्याम ने केला खाया"]),
+        # "but" words are never guarded
+        (
+            "यहाँ आम, केले मिलते हैं लेकिन वहाँ सेब मिलते हैं।",
+            ["यहाँ आम, केले मिलते हैं", "वहाँ सेब मिलते हैं"],
+        ),
+        ("यहाँ आम, केले जबकि वहाँ सेब मिलते हैं।", ["यहाँ आम, केले", "वहाँ सेब मिलते हैं"]),
+    ],
+)
+def test_the_list_guard_leaves_clauses_alone(answer, expected):
+    assert [c.text for c in decompose(answer, "hi")] == expected
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        # a thousands separator is not a list comma (review of #150), in Latin and Devanagari digits
+        (
+            "योजना की राशि 1,000 और आवेदक की आयु 21 वर्ष होनी चाहिए।",
+            ["योजना की राशि 1,000", "आवेदक की आयु 21 वर्ष होनी चाहिए"],
+        ),
+        (
+            "योजना की राशि १,००,००० और आवेदक की आयु २१ वर्ष होनी चाहिए।",
+            ["योजना की राशि १,००,०००", "आवेदक की आयु २१ वर्ष होनी चाहिए"],
+        ),
+    ],
+)
+def test_a_comma_inside_a_number_is_not_a_list(answer, expected):
+    assert [c.text for c in decompose(answer, "hi")] == expected
+
+
+def test_a_known_miss_a_two_word_clause_after_the_comma_looks_like_a_list_item():
+    """D-070: not wanted, but a rule that cannot see verbs cannot tell it from a list."""
+    answer = "योजना शुरू हुई, सरकार देगी और आवेदक की आयु 21 वर्ष होनी चाहिए।"
+    assert [c.text for c in decompose(answer, "hi")] == [answer.rstrip("।")]
+
+
+def test_a_known_miss_an_earlier_comma_still_makes_a_number_clause_look_like_a_list_item():
+    """D-070: the rule skips the comma in 1,000, but the comma before it counts."""
+    answer = "आवेदन शुल्क, राशि 1,000 और आवेदक की आयु 21 वर्ष होनी चाहिए।"
+    assert [c.text for c in decompose(answer, "hi")] == [answer.rstrip("।")]
+
+
+def test_marathi_lists_are_still_cut_until_the_native_review():
+    answer = "नागपूर शहर नाग नदी, पिवळी नदी आणि पोरा नदीने जोडले आहे."
+    assert [c.text for c in decompose(answer, "mr")] == [
+        "नागपूर शहर नाग नदी, पिवळी नदी",
+        "पोरा नदीने जोडले आहे",
+    ]
+
+
 def test_a_language_missing_from_the_config_gets_whole_sentences():
     assert rules_for("or") == Rules("sentence")  # Odia: not in scope, no rules
 
@@ -199,6 +293,12 @@ def test_a_language_missing_from_the_config_gets_whole_sentences():
         ({"mode": "sentence", "conjunctions": ("और",)}, "has no conjunctions"),
         ({"mode": "split", "conjunctions": ("और फिर",)}, "one NFC word"),
         ({"mode": "split", "conjunctions": ("और",), "review": "done"}, "review status"),
+        (
+            {"mode": "split", "conjunctions": ("और",), "list_guard": ("तथा",)},
+            "must be conjunctions",
+        ),
+        ({"mode": "sentence", "list_guard": ("और",)}, "only a 'split' language"),
+        ({"mode": "split", "conjunctions": ("और",), "list_item_tokens": 0}, "at least 1"),
     ],
 )
 def test_invalid_rules_are_rejected(kwargs, message):
@@ -208,3 +308,32 @@ def test_invalid_rules_are_rejected(kwargs, message):
 
 def test_the_config_file_is_the_one_in_the_repository():
     assert RULES == ROOT / "configs" / "detection" / "decompose.yaml"
+
+
+@pytest.mark.parametrize(
+    ("block", "message"),
+    [
+        ("list_guard:\n  words: [और]\n  max_item_tokens: true\n", "must be an integer"),
+        ("list_guard:\n  words: [और]\n  max_item_tokens: '2'\n", "must be an integer"),
+        ("list_guard:\n  words: [और, और]\n", "without repeats"),
+        ("list_guard:\n  words: और\n", "without repeats"),
+        ("list_guard:\n  word: [और]\n", "only 'words' and 'max_item_tokens'"),
+        ("list_guard: [और]\n", "only 'words' and 'max_item_tokens'"),
+    ],
+)
+def test_a_malformed_list_guard_block_is_rejected(tmp_path, block, message):
+    path = tmp_path / "rules.yaml"
+    path.write_text(
+        "hi:\n  mode: split\n  conjunctions: [और]\n  leading_demonstratives: []\n"
+        + "  "
+        + block.replace("\n", "\n  ").rstrip(" "),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match=message):
+        load_rules.__wrapped__(str(path))
+
+
+def test_an_empty_list_guard_block_is_the_same_as_none(tmp_path):
+    path = tmp_path / "rules.yaml"
+    path.write_text("hi:\n  mode: split\n  conjunctions: [और]\n  list_guard:\n", encoding="utf-8")
+    assert load_rules.__wrapped__(str(path))["hi"].list_guard == ()
