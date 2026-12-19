@@ -1,0 +1,413 @@
+% ============================================================
+% Section 1: The Stage I references
+% ============================================================
+
+@inproceedings{niu2024ragtruth,
+    title = "{RAGT}ruth: A Hallucination Corpus for Developing Trustworthy Retrieval-Augmented Language Models",
+    author = "Niu, Cheng  and
+      Wu, Yuanhao  and
+      Zhu, Juno  and
+      Xu, Siliang  and
+      Shum, KaShun  and
+      Zhong, Randy  and
+      Song, Juntong  and
+      Zhang, Tong",
+    editor = "Ku, Lun-Wei  and
+      Martins, Andre  and
+      Srikumar, Vivek",
+    booktitle = "Proceedings of the 62nd Annual Meeting of the {A}ssociation for {C}omputational {L}inguistics (Volume 1: Long Papers)",
+    month = aug,
+    year = "2024",
+    address = "Bangkok, Thailand",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/2024.acl-long.585/",
+    doi = "10.18653/v1/2024.acl-long.585",
+    pages = "10862--10878",
+    eprint = "2401.00396",
+    abstract = "Retrieval-augmented generation (RAG) has become a main technique for alleviating hallucinations in large language models (LLMs). Despite the integration of RAG, LLMs may still present unsupported or contradictory claims to the retrieved contents. In order to develop effective hallucination prevention strategies under RAG, it is important to create benchmark datasets that can measure the extent of hallucination. This paper presents RAGTruth, a corpus tailored for analyzing word-level hallucinations in various domains and tasks within the standard RAG frameworks for LLM applications. RAGTruth comprises nearly 18,000 naturally generated responses from diverse LLMs using RAG. These responses have undergone meticulous manual annotations at both the individual case and word levels, incorporating evaluations of hallucination intensity. We not only benchmark hallucination frequencies across different LLMs, but also critically assess the effectiveness of several existing hallucination detection methodologies. We show that using a high-quality dataset such as RAGTruth, it is possible to finetune a relatively small LLM and achieve a competitive hallucination detection performance when compared to the existing prompt-based approaches using state-of-the-art LLMs such as GPT-4. Furthermore, the finetuned model can effectively mitigate hallucination in LLM responses."
+}
+
+@inproceedings{chang2024detecting,
+    title = "Detecting Hallucination and Coverage Errors in Retrieval Augmented Generation for Controversial Topics",
+    author = "Chang, Tyler A.  and
+      Tomanek, Katrin  and
+      Hoffmann, Jessica  and
+      Thain, Nithum  and
+      MacMurray van Liemt, Erin  and
+      Meier-Hellstern, Kathleen  and
+      Dixon, Lucas",
+    editor = "Calzolari, Nicoletta  and
+      Kan, Min-Yen  and
+      Hoste, Veronique  and
+      Lenci, Alessandro  and
+      Sakti, Sakriani  and
+      Xue, Nianwen",
+    booktitle = "Proceedings of the 2024 Joint International Conference on Computational Linguistics, Language Resources and Evaluation ({LREC}-{COLING} 2024)",
+    month = may,
+    year = "2024",
+    address = "Torino, Italia",
+    publisher = "ELRA and ICCL",
+    url = "https://aclanthology.org/2024.lrec-main.423/",
+    pages = "4729--4743",
+    eprint = "2403.08904",
+    abstract = "We explore a strategy to handle controversial topics in LLM-based chatbots based on Wikipedia{'}s Neutral Point of View (NPOV) principle: acknowledge the absence of a single true answer and surface multiple perspectives. We frame this as retrieval augmented generation, where perspectives are retrieved from a knowledge base and the LLM is tasked with generating a fluent and faithful response from the given perspectives. As a starting point, we use a deterministic retrieval system and then focus on common LLM failure modes that arise during this approach to text generation, namely hallucination and coverage errors. We propose and evaluate three methods to detect such errors based on (1) word-overlap, (2) salience, and (3) LLM-based classifiers. Our results demonstrate that LLM-based classifiers, even when trained only on synthetic errors, achieve high error detection performance, with ROC AUC scores of 95.3{\%} for hallucination and 90.5{\%} for coverage error detection on unambiguous error cases. We show that when no training data is available, our other methods still yield good results on hallucination (84.0{\%}) and coverage error (85.2{\%}) detection."
+}
+
+@inproceedings{benkirane2024machine,
+    title = "Machine Translation Hallucination Detection for Low and High Resource Languages using Large Language Models",
+    author = "Benkirane, Kenza  and
+      Gongas, Laura  and
+      Pelles, Shahar  and
+      Fuchs, Naomi  and
+      Darmon, Joshua  and
+      Stenetorp, Pontus  and
+      Adelani, David Ifeoluwa  and
+      S{\'a}nchez, Eduardo",
+    editor = "Al-Onaizan, Yaser  and
+      Bansal, Mohit  and
+      Chen, Yun-Nung",
+    booktitle = "Findings of the {A}ssociation for {C}omputational {L}inguistics: {EMNLP} 2024",
+    month = nov,
+    year = "2024",
+    address = "Miami, Florida, USA",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/2024.findings-emnlp.564/",
+    doi = "10.18653/v1/2024.findings-emnlp.564",
+    pages = "9647--9665",
+    eprint = "2407.16470",
+    abstract = "Recent advancements in massively multilingual machine translation systems have significantly enhanced translation accuracy; however, even the best performing systems still generate hallucinations, severely impacting user trust. Detecting hallucinations in Machine Translation (MT) remains a critical challenge, particularly since existing methods excel with High-Resource Languages (HRLs) but exhibit substantial limitations when applied to Low-Resource Languages (LRLs). This paper evaluates sentence-level hallucination detection approaches using Large Language Models (LLMs) and semantic similarity within massively multilingual embeddings. Our study spans 16 language directions, covering HRLs, LRLs, with diverse scripts. We find that the choice of model is essential for performance. On average, for HRLs, Llama3-70B outperforms the previous state of the art by as much as 0.16 MCC (Matthews Correlation Coefficient). However, for LRLs we observe that Claude Sonnet outperforms other LLMs on average by 0.03 MCC. The key takeaway from our study is that LLMs can achieve performance comparable or even better than previously proposed models, despite not being explicitly trained for any machine translation task. However, their advantage is less significant for LRLs."
+}
+
+@inproceedings{abdallah2025hallusearch,
+    title = "{H}allu{S}earch at {S}em{E}val-2025 Task 3: A Search-Enhanced {RAG} Pipeline for Hallucination Detection",
+    author = "Abdallah, Mohamed  and
+      El-Beltagy, Samhaa",
+    editor = "Rosenthal, Sara  and
+      Ros{\'a}, Aiala  and
+      Ghosh, Debanjan  and
+      Zampieri, Marcos",
+    booktitle = "Proceedings of the 19th {I}nternational {W}orkshop on {S}emantic {E}valuation ({S}em{E}val-2025)",
+    month = jul,
+    year = "2025",
+    address = "Vienna, Austria",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/2025.semeval-1.189/",
+    pages = "1436--1441",
+    eprint = "2504.10168",
+    ISBN = "979-8-89176-273-2",
+    abstract = "We present HalluSearch, a multilingual pipeline designed to detect fabricated text spans in Large Language Model (LLM) outputs as part of Mu-SHROOM. HalluSearch couples retrieval-augmented verification with fine-grained factual splitting to identify and localize hallucinations in 14 different languages. Empirical evaluations show that HalluSearch performs competitively, placing fourth in both English (within the top 10{\%}) and Czech. While the system{'}s retrieval-based strategy generally proves robust, it faces challenges in languages with limited online coverage, underscoring the need for further research to ensure consistent hallucination detection across diverse linguistic contexts."
+}
+
+@inproceedings{ralethe2026multihall,
+    title = "Multi-Hall-{SA}: A Cross-lingual Benchmark for Multi-Type Hallucination Detection in Low-Resource {S}outh {A}frican Languages",
+    author = "Ralethe, Sello  and
+      Buys, Jan",
+    editor = "Demberg, Vera  and
+      Inui, Kentaro  and
+      Marquez, Llu{\'i}s",
+    booktitle = "Findings of the {A}ssociation for {C}omputational {L}inguistics: {EACL} 2026",
+    month = mar,
+    year = "2026",
+    address = "Rabat, Morocco",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/2026.findings-eacl.330/",
+    doi = "10.18653/v1/2026.findings-eacl.330",
+    pages = "6282--6296",
+    ISBN = "979-8-89176-386-9",
+    abstract = "Hallucinations generated by Large Language Models (LLMs) pose significant challenges for their application to low-resource languages. We present Multi-Hall-SA, a cross-lingual benchmark for hallucination detection spanning English and four low-resource South African languages: isiZulu, isiXhosa, Sepedi, and Sesotho. Derived from government texts, this benchmark categorizes hallucinations into four types aligned with established taxonomies of factual errors: temporal shifts, entity errors, numerical inaccuracies, and location mistakes. Human validation confirms the quality and cross-lingual alignment of our synthetically generated hallucinations. Our cross-lingual alignment methodology enables direct performance comparison between high-resource and low-resource languages, revealing notable gaps in detection capabilities. Evaluation across four state-of-the-art models shows they detect up to 23.6{\%} fewer hallucinations in South African languages compared to English. Knowledge augmentation reduces this disparity, decreasing cross-lingual performance gaps by 59.4{\%} on average. Beyond introducing a validated resource for low-resource languages, Multi-Hall-SA provides a framework for evaluating and improving factual reliability across linguistic boundaries, advancing more inclusive and equitable AI development."
+}
+
+% ============================================================
+% Section 2: Additional related work
+% ============================================================
+
+@inproceedings{rykov2025psiloqa,
+    title = "When Models Lie, We Learn: Multilingual Span-Level Hallucination Detection with {P}silo{QA}",
+    author = "Rykov, Elisei  and
+      Petrushina, Kseniia  and
+      Savkin, Maksim  and
+      Olisov, Valerii  and
+      Vazhentsev, Artem  and
+      Titova, Kseniia  and
+      Panchenko, Alexander  and
+      Konovalov, Vasily  and
+      Belikova, Julia",
+    editor = "Christodoulopoulos, Christos  and
+      Chakraborty, Tanmoy  and
+      Rose, Carolyn  and
+      Peng, Violet",
+    booktitle = "Findings of the {A}ssociation for {C}omputational {L}inguistics: {EMNLP} 2025",
+    month = nov,
+    year = "2025",
+    address = "Suzhou, China",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/2025.findings-emnlp.626/",
+    doi = "10.18653/v1/2025.findings-emnlp.626",
+    pages = "11663--11682",
+    ISBN = "979-8-89176-335-7",
+    eprint = "2510.04849",
+    abstract = "Hallucination detection remains a fundamental challenge for the safe and reliable deployment of large language models (LLMs), especially in applications requiring factual accuracy. Existing hallucination benchmarks often operate at the sequence level and are limited to English, lacking the fine-grained, multilingual supervision needed for comprehensive evaluation. In this work, we introduce PsiloQA, a large-scale, multilingual dataset annotated with span-level hallucinations across 14 languages. PsiloQA is constructed through an automated three-stage pipeline: generating question{--}answer pairs from Wikipedia using GPT-4o, eliciting potentially hallucinated answers from diverse LLMs in a no-context setting, and automatically annotating hallucinated spans using GPT-4o by comparing against golden answers and retrieved context. We evaluate a wide range of hallucination detection methods-including uncertainty quantification, LLM-based tagging, and fine-tuned encoder models-and show that encoder-based models achieve the strongest performance across languages. Furthermore, PsiloQA demonstrates effective cross-lingual generalization and supports robust knowledge transfer to other benchmarks, all while being significantly more cost-efficient than human-annotated datasets. Our dataset and results advance the development of scalable, fine-grained hallucination detection in multilingual settings."
+}
+
+@inproceedings{vazquez2025mushroom,
+    title = "{S}em{E}val-2025 Task 3: Mu-{SHROOM}, the Multilingual Shared-task on Hallucinations and Related Observable Overgeneration Mistakes",
+    author = {Vazquez, Raul  and
+      Mickus, Timothee  and
+      Zosa, Elaine  and
+      Vahtola, Teemu  and
+      Tiedemann, J{\"o}rg  and
+      Sinha, Aman  and
+      Segonne, Vincent  and
+      Sanchez-Vega, Fernando  and
+      Raganato, Alessandro  and
+      Libovick{\'y}, Jind{\v{r}}ich  and
+      Karlgren, Jussi  and
+      Ji, Shaoxiong  and
+      Helcl, Jind{\v{r}}ich  and
+      Guillou, Liane  and
+      De Gibert, Ona  and
+      Bengoetxea, Jaione  and
+      Attieh, Joseph  and
+      Apidianaki, Marianna},
+    editor = "Rosenthal, Sara  and
+      Ros{\'a}, Aiala  and
+      Ghosh, Debanjan  and
+      Zampieri, Marcos",
+    booktitle = "Proceedings of the 19th {I}nternational {W}orkshop on {S}emantic {E}valuation ({S}em{E}val-2025)",
+    month = jul,
+    year = "2025",
+    address = "Vienna, Austria",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/2025.semeval-1.322/",
+    pages = "2472--2497",
+    ISBN = "979-8-89176-273-2",
+    eprint = "2504.11975",
+    abstract = "We present the Mu-SHROOM shared task which is focused on detecting hallucinations and other overgeneration mistakes in the output of instruction-tuned large language models (LLMs).Mu-SHROOM addresses general-purpose LLMs in 14 languages, and frames the hallucination detection problem as a span-labeling task. We received 2,618 submissions from 43 participating teams employing diverse methodologies. The very high number of submissions highlights the interest of the community in hallucination detection. We present the results of the participating systems and provide an empirical analysis in order to better understand the factors that can lead to strong performance in this task. We also underscore current challenges, notably the varying degree of hallucinations across languages and the high annotator disagreement when labeling hallucination spans."
+}
+
+@inproceedings{terdalkar2025bhram,
+    title = "{BHRAM}-{IL}: A Benchmark for Hallucination Recognition and Assessment in Multiple {I}ndian Languages",
+    author = "Terdalkar, Hrishikesh  and
+      Bhojani, Kirtan  and
+      Dongare, Aryan  and
+      Behera, Omm Aditya",
+    editor = "Bhattacharya, Arnab  and
+      Goyal, Pawan  and
+      Ghosh, Saptarshi  and
+      Ghosh, Kripabandhu",
+    booktitle = "Proceedings of the 1st Workshop on Benchmarks, Harmonization, Annotation, and Standardization for Human-Centric {AI} in {I}ndian Languages ({BHASHA} 2025)",
+    month = dec,
+    year = "2025",
+    address = "Mumbai, India",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/2025.bhasha-1.9/",
+    doi = "10.18653/v1/2025.bhasha-1.9",
+    pages = "102--116",
+    ISBN = "979-8-89176-313-5",
+    eprint = "2512.01852",
+    abstract = "Large language models (LLMs) are increasingly deployed in multilingual applications but often generate plausible yet incorrect or misleading outputs, known as hallucinations. While hallucination detection has been studied extensively in English, under-resourced Indian languages remain largely unexplored. We present BHRAM-IL, a benchmark for hallucination recognition and assessment in multiple Indian languages, covering Hindi, Gujarati, Marathi, Odia, along with English. The benchmark comprises 36,047 curated questions across nine categories spanning factual, numerical, reasoning, and linguistic tasks. We evaluate 14 state-of-the-art multilingual LLMs on a benchmark subset of 10,265 questions, analyzing cross-lingual and factual hallucinations across languages, models, scales, categories, and domains using category-specific metrics normalized to (0,1) range. Aggregation over all categories and models yields a primary score of 0.23 and a language-corrected fuzzy score of 0.385, demonstrating the usefulness of BHRAM-IL for hallucination-focused evaluation. The dataset, and the code for generation and evaluation are available on GitHub (\url{https://github.com/sambhashana/BHRAM-IL/}) and HuggingFace (\url{https://huggingface.co/datasets/sambhashana/BHRAM-IL/}) to support future research in multilingual hallucination detection and mitigation."
+}
+
+@misc{prasanjith2025indicragsuite,
+    title={IndicRAGSuite: Large-Scale Datasets and a Benchmark for Indian Language RAG Systems},
+    author={Pasunuti Prasanjith and Prathmesh B More and Anoop Kunchukuttan and Raj Dabre},
+    year={2025},
+    eprint={2506.01615},
+    archivePrefix={arXiv},
+    primaryClass={cs.CL},
+    url={https://arxiv.org/abs/2506.01615},
+}
+
+@misc{kovacs2025lettucedetect,
+    title={LettuceDetect: A Hallucination Detection Framework for RAG Applications},
+    author={Ádám Kovács and Gábor Recski},
+    year={2025},
+    eprint={2502.17125},
+    archivePrefix={arXiv},
+    primaryClass={cs.CL},
+    url={https://arxiv.org/abs/2502.17125},
+}
+
+@inproceedings{kovacs2026grounding,
+    title = "Beyond Document Grounding: Span-Level Hallucination Detection over Code, Tool Output, and Documents",
+    author = "Kov{\'a}cs, {\'A}d{\'a}m  and
+      He, Bowei  and
+      Liu, Xue  and
+      Boros, Istv{\'a}n  and
+      T{\'o}th, Szilveszter  and
+      Recski, Gabor",
+    editor = "Wang, Yimu  and
+      Choi, Yee Man  and
+      Wu, Di  and
+      Ouyang, Siqi  and
+      Azadani, Mozhgan Nasr  and
+      Fung, Yi R. (May)",
+    booktitle = "Proceedings of the 1st Workshop on Grounding Language Models: Learning Faithfully and Efficiently ({G}round{LM} 2026)",
+    month = oct,
+    year = "2026",
+    address = "Budapest, Hungary",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/2026.groundlm-1.44/",
+    doi = "10.18653/2026.groundlm-1.44",
+    pages = "566--577",
+    ISBN = "979-8-89176-478-1",
+    eprint = "2607.00895",
+    abstract = "Hallucination detection for retrieval-augmented generation (RAG) is usually evaluated on natural-language document evidence. However, grounded generation systems increasingly rely on structured inputs: source code, developer-tool output, markdown documents, tables, and repository metadata. We introduce a unified benchmark for span-level hallucination detection over code, tool output, structured documents, and existing natural-language RAG datasets. The benchmark is built by starting from grounded correct answers, injecting localized hallucinations with exact character labels, and validating the code test split with evidence-based review. Our fine-tuned Qwen3.5-2B detector reaches 0.689 span-F1 on the unified test set and 0.60 on the code-agent source, where it substantially outperforms LettuceDetect-large (0.17) and the strongest zero-shot LLM judges we evaluated (at most 0.22). The same model remains competitive on established natural-language benchmarks, with 81.8 RAGTruth example-F1 and 0.724 English PsiloQA IoU."
+}
+
+@inproceedings{thoresen2026benchmark,
+    title = "A multilingual hallucination benchmark",
+    author = "Thoresen, Freja  and
+      Smart, Dan Saattrup",
+    editor = "Morger, Felix  and
+      Ilinykh, Nikolai  and
+      Scalvini, Barbara  and
+      Dobnik, Simon  and
+      Dann{\'e}lls, Dana",
+    booktitle = "Proceedings of the Fourth Workshop on the Role of Resources in the Age of Large Language Models ({RESOURCEFUL} 2026)",
+    month = may,
+    year = "2026",
+    address = "Palma, Mallorca (Spain)",
+    publisher = "ELRA Language Resources Association (ELRA)",
+    url = "https://aclanthology.org/2026.resourceful-4.17/",
+    doi = "10.63317/3g94ek9qx85o",
+    pages = "187--192",
+    eprint = "2605.02504",
+    abstract = "Most hallucination evaluations focus on English, leaving it unclear whether findings transfer to lower-resource languages. We investigate faithfulness hallucinations, defined as model-generated content that is fluent and plausible but diverges from the provided input or is internally inconsistent. Leveraging the multilingual MultiWikiQA dataset, we utilize the LettuceDetect framework to create synthetic hallucination datasets for 21 European languages, which are then used to create token-level hallucination classifiers. In this work, we present evaluations of model hallucinations on a selection of languages: English, Danish, German, and Icelandic. Using these classifiers, we evaluate the hallucination rates for Qwen3-0.6B, Qwen3-14B, Gemma-3-12B-IT, cogito-v1-preview-qwen-32B, and cogito-v1-preview-llama-70B. Our classifiers reveal notably higher hallucination rates for Qwen3-0.6B (up to 60{\%} of answers containing at least one hallucination, peaking in Icelandic) and generally lower rates for larger models, with cogito-v1-preview-qwen-32B and cogito-v1-preview-llama-70B performing best on most languages. Hallucination rates are consistently higher for lower-resource languages, particularly Icelandic."
+}
+
+@misc{tas2025turk,
+    title={Turk-LettuceDetect: A Hallucination Detection Models for Turkish RAG Applications},
+    author={Selva Taş and Mahmut El Huseyni and Özay Ezerceli and Reyhan Bayraktar and Fatma Betül Terzioğlu},
+    year={2025},
+    eprint={2509.17671},
+    archivePrefix={arXiv},
+    primaryClass={cs.CL},
+    url={https://arxiv.org/abs/2509.17671},
+}
+
+@inproceedings{fadeeva2024factchecking,
+    title = "Fact-Checking the Output of Large Language Models via Token-Level Uncertainty Quantification",
+    author = "Fadeeva, Ekaterina  and
+      Rubashevskii, Aleksandr  and
+      Shelmanov, Artem  and
+      Petrakov, Sergey  and
+      Li, Haonan  and
+      Mubarak, Hamdy  and
+      Tsymbalov, Evgenii  and
+      Kuzmin, Gleb  and
+      Panchenko, Alexander  and
+      Baldwin, Timothy  and
+      Nakov, Preslav  and
+      Panov, Maxim",
+    editor = "Ku, Lun-Wei  and
+      Martins, Andre  and
+      Srikumar, Vivek",
+    booktitle = "Findings of the {A}ssociation for {C}omputational {L}inguistics: {ACL} 2024",
+    month = aug,
+    year = "2024",
+    address = "Bangkok, Thailand",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/2024.findings-acl.558/",
+    doi = "10.18653/v1/2024.findings-acl.558",
+    pages = "9367--9385",
+    eprint = "2403.04696",
+    abstract = "Large language models (LLMs) are notorious for hallucinating, i.e., producing erroneous claims in their output. Such hallucinations can be dangerous, as occasional factual inaccuracies in the generated text might be obscured by the rest of the output being generally factually correct, making it extremely hard for the users to spot them. Current services that leverage LLMs usually do not provide any means for detecting unreliable generations. Here, we aim to bridge this gap. In particular, we propose a novel fact-checking and hallucination detection pipeline based on token-level uncertainty quantification. Uncertainty scores leverage information encapsulated in the output of a neural network or its layers to detect unreliable predictions, and we show that they can be used to fact-check the atomic claims in the LLM output. Moreover, we present a novel token-level uncertainty quantification method that removes the impact of uncertainty about what claim to generate on the current step and what surface form to use. Our method Claim Conditioned Probability (CCP) measures only the uncertainty of a particular claim value expressed by the model. Experiments on the task of biography generation demonstrate strong improvements for CCP compared to the baselines for seven different LLMs and four languages. Human evaluation reveals that the fact-checking pipeline based on uncertainty quantification is competitive with a fact-checking tool that leverages external knowledge."
+}
+
+@article{vashurin2025benchmarking,
+    title = "Benchmarking Uncertainty Quantification Methods for Large Language Models with {LM}-Polygraph",
+    author = "Vashurin, Roman  and
+      Fadeeva, Ekaterina  and
+      Vazhentsev, Artem  and
+      Rvanova, Lyudmila  and
+      Vasilev, Daniil  and
+      Tsvigun, Akim  and
+      Petrakov, Sergey  and
+      Xing, Rui  and
+      Sadallah, Abdelrahman  and
+      Grishchenkov, Kirill  and
+      Panchenko, Alexander  and
+      Baldwin, Timothy  and
+      Nakov, Preslav  and
+      Panov, Maxim  and
+      Shelmanov, Artem",
+    journal = "Transactions of the Association for Computational Linguistics",
+    volume = "13",
+    year = "2025",
+    address = "Cambridge, MA",
+    publisher = "MIT Press",
+    url = "https://aclanthology.org/2025.tacl-1.11/",
+    doi = "10.1162/tacl_a_00737",
+    pages = "220--248",
+    eprint = "2406.15627",
+    abstract = "The rapid proliferation of large language models (LLMs) has stimulated researchers to seek effective and efficient approaches to deal with LLM hallucinations and low-quality outputs. Uncertainty quantification (UQ) is a key element of machine learning applications in dealing with such challenges. However, research to date on UQ for LLMs has been fragmented in terms of techniques and evaluation methodologies. In this work, we address this issue by introducing a novel benchmark that implements a collection of state-of-the-art UQ baselines and offers an environment for controllable and consistent evaluation of novel UQ techniques over various text generation tasks. Our benchmark also supports the assessment of confidence normalization methods in terms of their ability to provide interpretable scores. Using our benchmark, we conduct a large-scale empirical investigation of UQ and normalization techniques across eleven tasks, identifying the most effective approaches."
+}
+
+@inproceedings{aggarwal2022indicxnli,
+    title = "{I}ndic{XNLI}: Evaluating Multilingual Inference for {I}ndian Languages",
+    author = "Aggarwal, Divyanshu  and
+      Gupta, Vivek  and
+      Kunchukuttan, Anoop",
+    editor = "Goldberg, Yoav  and
+      Kozareva, Zornitsa  and
+      Zhang, Yue",
+    booktitle = "Proceedings of the 2022 Conference on Empirical Methods in Natural Language Processing",
+    month = dec,
+    year = "2022",
+    address = "Abu Dhabi, United Arab Emirates",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/2022.emnlp-main.755/",
+    doi = "10.18653/v1/2022.emnlp-main.755",
+    pages = "10994--11006",
+    eprint = "2204.08776",
+    abstract = "While Indic NLP has made rapid advances recently in terms of the availability of corpora and pre-trained models, benchmark datasets on standard NLU tasks are limited. To this end, we introduce INDICXNLI, an NLI dataset for 11 Indic languages. It has been created by high-quality machine translation of the original English XNLI dataset and our analysis attests to the quality of INDICXNLI. By finetuning different pre-trained LMs on this INDICXNLI, we analyze various cross-lingual transfer techniques with respect to the impact of the choice of language models, languages, multi-linguality, mix-language input, etc. These experiments provide us with useful insights into the behaviour of pre-trained models for a diverse set of languages."
+}
+
+@inproceedings{singh2026nanda,
+    title = "Nanda Family: Open-Weights Generative Large Language Models for {H}indi",
+    author = "Singh, Aaryamonvikram  and
+      Banerjee, Debopriyo  and
+      Sahnan, Dhruv  and
+      Choudhury, Monojit  and
+      Chauhan, Shivam  and
+      Das, Rocktim Jyoti  and
+      Han, Xudong  and
+      Li, Haonan  and
+      Jadhav, Alok Anil  and
+      Agarwal, Utkarsh  and
+      Choudhary, Mukund  and
+      Koto, Fajri  and
+      Bhat, Junaid Hamid  and
+      Shukla, Awantika  and
+      Ghosh, Samujjwal  and
+      Kamboj, Samta  and
+      Pandit, Onkar  and
+      Pradhan, Lalit  and
+      Pal, Rahul  and
+      Sahu, Sunil Kumar  and
+      Mullah, Parvez  and
+      El Filali, Ali  and
+      Quraishi, Zainul Abedien Ahmed  and
+      Sengupta, Neha  and
+      Ramakrishnan, Gokulakrishnan  and
+      Joshi, Rituraj  and
+      Gosal, Gurpreet  and
+      Sheinin, Avraham  and
+      Vassilieva, Natalia  and
+      Nakov, Preslav",
+    editor = "Demberg, Vera  and
+      Inui, Kentaro  and
+      Marquez, Llu{\'i}s",
+    booktitle = "Proceedings of the 19th Conference of the {E}uropean Chapter of the {A}ssociation for {C}omputational {L}inguistics (Volume 1: Long Papers)",
+    month = mar,
+    year = "2026",
+    address = "Rabat, Morocco",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/2026.eacl-long.288/",
+    doi = "10.18653/v1/2026.eacl-long.288",
+    pages = "6086--6108",
+    ISBN = "979-8-89176-380-7",
+    eprint = "2504.06011",
+    abstract = "Large language models remain predominantly English-centric, which limits their utility for underrepresented languages. We help bridge this gap for Hindi with Llama-3-Nanda-10B-Chat (aka Nanda-10B) and Llama-3.1-Nanda-87B-Chat (aka Nanda-87B), forming the Nanda family of open-weight bilingual models (\url{https://github.com/MBZUAI-IFM/Nanda-Family}). Our approach integrates: (i) a tokenizer extending Llama{'}s vocabulary with 20{\%} Hindi-specific tokens, thus halving Hindi tokenization fertility while preserving English efficiency, (ii) Hindi-first parameter-efficient continual pretraining using Llama Pro on a 65B-token corpus spanning Devanagari script, code-mixed, and Romanized Hindi, and (iii) bilingual instruction and safety alignment on a large culturally grounded dataset. The resulting Nanda models outperform open-weight LLMs of comparable size: Nanda-87B yields high generative quality, and Nanda-10B shows competitive general-purpose performance. Nanda-87B demonstrates state-of-the-art performance on summarization, translation, transliteration, and instruction following. Moreover, both models achieve state-of-the-art performance in safety and in cultural knowledge. Our results demonstrate that careful tokenizer design, data curation, and continual pretraining can yield capable and safe LLMs for resource-poor languages without compromising English performance."
+}
