@@ -8,6 +8,7 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 **Done**
 
+- **B4 crash after scoring fixed (review of #144, before the first GPU run).** `run_val_eval.py` freed the B4 generator (`del forcer`) and then read `forcer.backend` for the summary, so every B4 run, the smoke run included, would have died with `UnboundLocalError` right after the GPU work. The setting is now read before the free; a test runs the B4 part with stand-ins and failed with exactly this error before the fix.
 - #133: Added accessible verdict marks before highlighted claims in
   the demo answer and reused the same marks in the legend. Added
   screen-reader labels and tests covering all three verdicts.
