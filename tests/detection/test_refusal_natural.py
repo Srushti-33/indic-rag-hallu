@@ -168,6 +168,7 @@ CONSTRUCTED = [
 # them a claim again, move it to CONSTRUCTED.
 KNOWN_FALSE_REFUSALS = [
     ("ml", "ഖണ്ഡികകളിൽ രാജാവ് പറയുന്നില്ല."),  # a person as the subject
+    ("ml", "രാജാവ് ഖണ്ഡികകളിൽ വിവരം പറയുന്നില്ല."),  # one word before the passage word
     ("ml", "ഖണ്ഡികകളിൽ രാജാവ് യുദ്ധം ചെയ്തു, വിവരം പറയുന്നില്ല."),  # a clause before the comma
 ]
 
