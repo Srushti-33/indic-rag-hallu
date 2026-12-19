@@ -11,7 +11,8 @@
 # list_guard              {words, max_item_tokens}: a listed conjunction is not a cut point when
 #                         the clause before it ends in the last item of a comma-separated list
 #                         ("A, B और C": the words after the last comma are at most max_item_tokens).
-#                         Only "and" words: "but" words never join list items. D-070.
+#                         By convention only "and" words: "but" words never join list items
+#                         (checked in review, not by the loader). D-070.
 # leading_demonstratives  "this/that" words dropped from the start of a claim when enough
 #                         of it remains (as the Hindi यह in the deck's worked example)
 # review                  native-speaker review, as for the prompts (prompt_review.yaml):

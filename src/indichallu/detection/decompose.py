@@ -9,13 +9,13 @@ A rule-based splitter (DECISIONS D-024, per language D-044) with rules in
    but only where BOTH sides keep at least ``MIN_TOKENS`` words (punctuation does not
    count), so a noun phrase like
    "राम और श्याम" stays whole; ``sentence`` languages (D-037: bn, kn, ml) keep whole
-   sentences;
+   sentences. A conjunction listed in ``list_guard`` is NOT a cut point when the clause
+   before it ends in the last item of a comma-separated list ("गेंहू, जौ, राई, मटर और ज्वार",
+   D-070): the words after the last comma are at most ``max_item_tokens``, and a comma inside
+   a number ("1,000") is not a list comma. Without this, a list is cut in two and the first
+   half ("… गेंहू, जौ, राई, मटर") is a fragment that no passage supports;
 3. each piece is trimmed of whitespace, sentence-final punctuation and a leading
    demonstrative (Hindi यह / वह / ये / वे) when enough of the claim remains;
-   A conjunction listed in ``list_guard`` is NOT a cut point when the clause before it ends
-   in the last item of a comma-separated list ("गेंहू, जौ, राई, मटर और ज्वार", D-070): the
-   words after the last comma are at most ``max_item_tokens``. Without this, a list is cut
-   in two and the first half ("… गेंहू, जौ, राई, मटर") is a fragment that no passage supports;
 4. a piece with no letter, combining mark or number (a lone quotation mark after a sentence end,
    say) is dropped: it says nothing, and nothing in the evidence can support it.
 
@@ -86,11 +86,29 @@ def load_rules(path: str = str(RULES)) -> dict[str, Rules]:
             conjunctions=tuple(entry.get("conjunctions", ())),
             leading_demonstratives=tuple(entry.get("leading_demonstratives", ())),
             review=entry.get("review", {}).get("status", "unreviewed"),
-            list_guard=tuple(entry.get("list_guard", {}).get("words", ())),
-            list_item_tokens=entry.get("list_guard", {}).get("max_item_tokens", 2),
+            **_list_guard(lang, entry.get("list_guard")),
         )
         for lang, entry in raw.items()
     }
+
+
+def _list_guard(lang: str, block: object) -> dict:
+    """The ``list_guard`` block of a language as ``Rules`` arguments; a mapping with only
+    ``words`` (a list of strings, no repeats) and ``max_item_tokens`` (an integer)."""
+    if block is None:
+        return {}
+    if not isinstance(block, dict) or set(block) - {"words", "max_item_tokens"}:
+        raise ValueError(f"{lang}: list_guard must hold only 'words' and 'max_item_tokens'")
+    words = block.get("words", [])
+    if not isinstance(words, list) or len(set(words)) != len(words):
+        raise ValueError(f"{lang}: list_guard words must be a list without repeats")
+    out: dict = {"list_guard": tuple(words)}
+    if "max_item_tokens" in block:
+        n = block["max_item_tokens"]
+        if not isinstance(n, int) or isinstance(n, bool):
+            raise ValueError(f"{lang}: max_item_tokens must be an integer")
+        out["list_item_tokens"] = n
+    return out
 
 
 def rules_for(lang: str) -> Rules:
@@ -140,10 +158,27 @@ def _split_points(
     ]
 
 
+def _last_list_comma(text: str, start: int, end: int) -> int:
+    """Position of the last comma in ``text[start:end]`` that is not a thousands separator
+    (a comma with a digit on both sides: 1,000 and 1,00,000, in any script), or -1."""
+    comma = text.rfind(",", start, end)
+    while comma >= 0:
+        between_digits = (
+            comma > start
+            and text[comma - 1].isdigit()
+            and comma + 1 < end
+            and text[comma + 1].isdigit()
+        )
+        if not between_digits:
+            return comma
+        comma = text.rfind(",", start, comma)
+    return -1
+
+
 def _ends_in_list(text: str, start: int, end: int, rules: Rules) -> bool:
     """Whether ``text[start:end]`` ends in the last item of a comma-separated list: there is a
     comma, an item before it, and at most ``list_item_tokens`` words after it."""
-    comma = text.rfind(",", start, end)
+    comma = _last_list_comma(text, start, end)
     if comma < 0:
         return False
     last = _words(text, comma + 1, end)

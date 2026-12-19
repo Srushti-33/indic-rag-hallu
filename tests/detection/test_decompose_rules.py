@@ -239,6 +239,30 @@ def test_the_list_guard_leaves_clauses_alone(answer, expected):
     assert [c.text for c in decompose(answer, "hi")] == expected
 
 
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        # a thousands separator is not a list comma (review of #150), in Latin and Devanagari digits
+        (
+            "योजना की राशि 1,000 और आवेदक की आयु 21 वर्ष होनी चाहिए।",
+            ["योजना की राशि 1,000", "आवेदक की आयु 21 वर्ष होनी चाहिए"],
+        ),
+        (
+            "योजना की राशि १,००,००० और आवेदक की आयु २१ वर्ष होनी चाहिए।",
+            ["योजना की राशि १,००,०००", "आवेदक की आयु २१ वर्ष होनी चाहिए"],
+        ),
+    ],
+)
+def test_a_comma_inside_a_number_is_not_a_list(answer, expected):
+    assert [c.text for c in decompose(answer, "hi")] == expected
+
+
+def test_a_known_miss_a_two_word_clause_after_the_comma_looks_like_a_list_item():
+    """D-070: not wanted, but a rule that cannot see verbs cannot tell it from a list."""
+    answer = "योजना शुरू हुई, सरकार देगी और आवेदक की आयु 21 वर्ष होनी चाहिए।"
+    assert [c.text for c in decompose(answer, "hi")] == [answer.rstrip("।")]
+
+
 def test_marathi_lists_are_still_cut_until_the_native_review():
     answer = "नागपूर शहर नाग नदी, पिवळी नदी आणि पोरा नदीने जोडले आहे."
     assert [c.text for c in decompose(answer, "mr")] == [
@@ -274,3 +298,32 @@ def test_invalid_rules_are_rejected(kwargs, message):
 
 def test_the_config_file_is_the_one_in_the_repository():
     assert RULES == ROOT / "configs" / "detection" / "decompose.yaml"
+
+
+@pytest.mark.parametrize(
+    ("block", "message"),
+    [
+        ("list_guard:\n  words: [और]\n  max_item_tokens: true\n", "must be an integer"),
+        ("list_guard:\n  words: [और]\n  max_item_tokens: '2'\n", "must be an integer"),
+        ("list_guard:\n  words: [और, और]\n", "without repeats"),
+        ("list_guard:\n  words: और\n", "without repeats"),
+        ("list_guard:\n  word: [और]\n", "only 'words' and 'max_item_tokens'"),
+        ("list_guard: [और]\n", "only 'words' and 'max_item_tokens'"),
+    ],
+)
+def test_a_malformed_list_guard_block_is_rejected(tmp_path, block, message):
+    path = tmp_path / "rules.yaml"
+    path.write_text(
+        "hi:\n  mode: split\n  conjunctions: [और]\n  leading_demonstratives: []\n"
+        + "  "
+        + block.replace("\n", "\n  ").rstrip(" "),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match=message):
+        load_rules.__wrapped__(str(path))
+
+
+def test_an_empty_list_guard_block_is_the_same_as_none(tmp_path):
+    path = tmp_path / "rules.yaml"
+    path.write_text("hi:\n  mode: split\n  conjunctions: [और]\n  list_guard:\n", encoding="utf-8")
+    assert load_rules.__wrapped__(str(path))["hi"].list_guard == ()
