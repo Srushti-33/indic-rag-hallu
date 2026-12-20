@@ -29,4 +29,5 @@ def test_verified_references_are_in_bibtex():
     assert arxiv_ids, "No arXiv references found"
 
     for reference_id in sorted(acl_ids | arxiv_ids):
-        assert reference_id in bib, f"Missing reference: {reference_id}"
+        pattern = rf"(?<![\w.-]){re.escape(reference_id)}(?![\w.-])"
+        assert re.search(pattern, bib), f"Missing reference: {reference_id}"
