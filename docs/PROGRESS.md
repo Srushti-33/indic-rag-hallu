@@ -14,6 +14,8 @@ from `results/m1/guard_natural.json`, with distinct line styles and markers,
 the chosen threshold, regression tests and a link under D-061 explaining
 the proxy-faithful limitation.
 
+---
+
 ## 2026-12-19
 
 **Done**
