@@ -998,6 +998,14 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
   - Each IDF table comes from about 150 passages; rare words get high weight.
   - The refusal patterns were written for the template's fixed sentence and marked provisional until real generations were read (D-041). These generations show the gap; widening the patterns is a separate change with a native speaker per language.
 
+![Evidence-overlap guard threshold trade-off](figures/guard_threshold.png)
+
+*Figure: Fraction of off-topic and proxy-faithful answers flagged at each
+overlap threshold, generated from `results/m1/guard_natural.json`.
+The dashed vertical line marks the chosen threshold. For proxy-faithful
+answers, "gold text is in the shown passages" is a stand-in for
+"faithful", not a human label.*
+
 ## D-062 · Malayalam answers need a 512-token budget (2026-12-18, T56, after session 2)
 
 - **What was seen.** T56 session 2 (Kaggle, T4 x2, commit cd539a4) gave 12 runs; none failed or was empty. Malayalam answers were cut at the fixed 256-token limit (D-051), in the middle of a word or letter:

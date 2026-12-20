@@ -1,4 +1,4 @@
-"""Generate the Recall@3 comparison figure for the retrieval embedders."""
+"""Generate the retrieval Recall@3 and evidence-overlap guard figures."""
 
 import json
 from pathlib import Path
@@ -14,6 +14,8 @@ from indichallu.languages import load_languages
 ROOT = Path(__file__).resolve().parents[1]
 SUMMARY = ROOT / "results" / "m1" / "retrieval_val.json"
 OUTPUT = ROOT / "docs" / "figures" / "retrieval_by_language.png"
+GUARD_SUMMARY = ROOT / "results" / "m1" / "guard_natural.json"
+GUARD_OUTPUT = ROOT / "docs" / "figures" / "guard_threshold.png"
 
 DPI = 150
 FIGURE_SIZE = (10, 5.5)
@@ -101,9 +103,91 @@ def make_figure(
     return data
 
 
+def load_guard_figure_data(summary: dict) -> dict:
+    """Extract the pooled guard threshold measurements."""
+    pooled = summary["pooled"]
+    table = pooled["table"]
+
+    return {
+        "overlap": [row["overlap"] for row in table],
+        "offtopic_flagged": [row["offtopic_flagged"] for row in table],
+        "proxy_faithful_flagged": [row["proxy_faithful_flagged"] for row in table],
+        "chosen_overlap": pooled["chosen_overlap"],
+    }
+
+
+def make_guard_figure(
+    summary_path: Path = GUARD_SUMMARY,
+    output_path: Path = GUARD_OUTPUT,
+) -> dict:
+    """Create the guard threshold trade-off chart and return the plotted data."""
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    data = load_guard_figure_data(summary)
+
+    fig, ax = plt.subplots(figsize=FIGURE_SIZE)
+
+    ax.plot(
+        data["overlap"],
+        data["offtopic_flagged"],
+        color="tab:blue",
+        linestyle="-",
+        marker="o",
+        label="Off-topic flagged (higher is better)",
+    )
+
+    ax.plot(
+        data["overlap"],
+        data["proxy_faithful_flagged"],
+        color="tab:orange",
+        linestyle="-.",
+        marker="s",
+        label="Proxy-faithful flagged (lower is better)",
+    )
+
+    chosen_overlap = data["chosen_overlap"]
+
+    if chosen_overlap is not None:
+        ax.axvline(
+            chosen_overlap,
+            color="black",
+            linestyle="--",
+            label=f"Chosen threshold ({chosen_overlap:g})",
+        )
+    else:
+        ax.text(
+            0.98,
+            0.98,
+            "Chosen threshold unavailable",
+            transform=ax.transAxes,
+            ha="right",
+            va="top",
+        )
+
+    ax.set_xlabel("Overlap threshold")
+    ax.set_ylabel("Fraction of answers flagged")
+    ax.set_title("Evidence-overlap guard threshold trade-off")
+    ax.set_ylim(0, 1.05)
+    ax.grid(axis="y", linestyle=":", alpha=0.5)
+    ax.legend(loc="best", frameon=False)
+    fig.tight_layout()
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(
+        output_path,
+        dpi=DPI,
+        metadata={"Software": "Indic-Rag-Hallu"},
+    )
+    plt.close(fig)
+
+    return data
+
+
 def main() -> None:
     make_figure()
     print(f"Figure generated: {OUTPUT.relative_to(ROOT)}")
+
+    make_guard_figure()
+    print(f"Figure generated: {GUARD_OUTPUT.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":
