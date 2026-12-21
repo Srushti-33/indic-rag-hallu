@@ -10,6 +10,8 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 - **GPU runner ready for T61 session 1 of 3 (pa, gu).** `notebooks/gpu_runner.ipynb` now runs the IndicTrans2 environment, the RAGTruth download and `translate_ragtruth.py run --langs pa gu --require-clean` (about 7-9 h by the D-047 estimate). The Hindi val commands are kept as comments, marked done. Sessions 2 (bn ta ml) and 3 (te kn) are commented lines; commit each session's `ragtruth_translation.json` summary to `main` before starting the next, because the run merges it per language. Next: start session 1 on Kaggle.
 
+- **Demo restyled: dark theme, serif headings, same layout and features.** Navy page with a faint grid, Cormorant Garamond headings, DM Sans body text, indigo accent. Nothing was added or removed: the pipeline strip, examples dropdown, source note, generate option, legend, summary card, claims table and passages are as before. The `viz.py` renderers use a dark palette (cards, verdict colours, passage highlights), so the demo figures in `docs/figures/demo/` need regenerating with `scripts/screenshot_demo.sh` before they are reused. Theme, CSS and fonts are passed to `launch()` (Gradio 6). Detector, thresholds and `results/` are unchanged.
+
 ---
 
 ## 2026-12-20

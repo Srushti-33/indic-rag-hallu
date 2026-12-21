@@ -11,10 +11,10 @@
 * :func:`render_pipeline` and :func:`render_legend`: static explanations.
 
 Everything user-supplied is HTML-escaped. Styles are inline (no CSS classes), with explicit
-text and background colours so the page reads the same in light and dark themes. The text
-colour is set on every text element (``p``, ``th``, ``td``, ``b`` and the passage ``div``s),
-not only on the card: Gradio's dark theme colours those elements directly, so a colour
-inherited from the card is overridden and the text came out pale on the white card.
+text and background colours: a dark palette (navy cards, light text) that matches the demo's
+theme. The text colour is set on every text element (``p``, ``th``, ``td``, ``b`` and the
+passage ``div``s), not only on the card: Gradio colours those elements directly, so a colour
+inherited from the card would be overridden.
 """
 
 from __future__ import annotations
@@ -25,25 +25,33 @@ from indichallu.data.schema import Claim, Record, Verdict
 from indichallu.text.sentseg import sentences, tokens
 
 COLOURS = {
-    Verdict.SUPPORTED: "#d1fae5",
-    Verdict.UNSUPPORTED: "#fee2e2",
-    Verdict.CONTRADICTED: "#ffedd5",
+    Verdict.SUPPORTED: "rgba(16,185,129,0.18)",
+    Verdict.UNSUPPORTED: "rgba(239,68,68,0.20)",
+    Verdict.CONTRADICTED: "rgba(249,115,22,0.20)",
 }
 BORDERS = {
-    Verdict.SUPPORTED: "#059669",
-    Verdict.UNSUPPORTED: "#dc2626",
-    Verdict.CONTRADICTED: "#ea580c",
+    Verdict.SUPPORTED: "#10b981",
+    Verdict.UNSUPPORTED: "#ef4444",
+    Verdict.CONTRADICTED: "#f97316",
+}
+TEXT = {  # verdict colour for text on the dark card (lighter than BORDERS)
+    Verdict.SUPPORTED: "#6ee7b7",
+    Verdict.UNSUPPORTED: "#fca5a5",
+    Verdict.CONTRADICTED: "#fdba74",
 }
 MARKS = {
     Verdict.SUPPORTED: "✓",
     Verdict.UNSUPPORTED: "?",
     Verdict.CONTRADICTED: "✗",
 }
-INK = "#111827"  # text on the light card and highlight colours, in any theme
-MUTED = "#4b5563"
-TYPED_INK = "#7f1d1d"
+INK = "#e8ebff"  # text on the dark card and on the highlight colours
+MUTED = "#9aa3c7"
+TYPED_INK = "#fca5a5"
+LINE = "rgba(255,255,255,0.12)"
+FAINT = "rgba(255,255,255,0.06)"
 CARD = (
-    f"background:#ffffff;color:{INK};border:1px solid #e5e7eb;border-radius:10px;padding:12px 14px"
+    f"background:rgba(20,28,50,0.85);color:{INK};border:1px solid rgba(129,140,248,0.22);"
+    "border-radius:12px;padding:12px 14px"
 )
 
 
@@ -131,10 +139,10 @@ def render_summary(record: Record) -> str:
     elif n[Verdict.UNSUPPORTED] or n[Verdict.CONTRADICTED]:
         bad = n[Verdict.UNSUPPORTED] + n[Verdict.CONTRADICTED]
         head = f"Hallucination found: {bad} of {len(record.claims)} claims not supported"
-        colour = BORDERS[Verdict.UNSUPPORTED]
+        colour = TEXT[Verdict.UNSUPPORTED]
     else:
         head = f"All {len(record.claims)} claims are supported by the evidence"
-        colour = BORDERS[Verdict.SUPPORTED]
+        colour = TEXT[Verdict.SUPPORTED]
     chips = "".join(
         f'<span style="background:{COLOURS[v]};color:{INK};border:1px solid {BORDERS[v]};'
         f'border-radius:999px;padding:2px 10px;margin-right:6px">{escape(v.value)}: {n[v]}</span>'
@@ -208,9 +216,10 @@ def _snippet(text: str, marks: dict[tuple[int, int], list[int]]) -> str:
             out.append(f"<span style='color:{MUTED}'>… </span>")
         tag = ", ".join(map(str, claims))
         out.append(
-            f'<span style="background:#fef9c3;color:{INK};border-radius:3px;padding:1px 2px">'
+            f'<span style="background:rgba(250,204,21,0.22);color:{INK};border-radius:3px;'
+            'padding:1px 2px">'
             f"{escape(text[start:end].strip())}</span>"
-            f'<sup style="color:#3730a3;font-weight:700"> claim {escape(tag)}</sup> '
+            f'<sup style="color:#a5a8ff;font-weight:700"> claim {escape(tag)}</sup> '
         )
         pos = end
     if pos < len(text):
@@ -250,12 +259,12 @@ def render_passages(record: Record) -> str:
                 if short != p.text
                 else ""
             )
-        gold = _badge("gold", "#fef3c7", "#92400e") if p.is_gold else ""
+        gold = _badge("gold", "rgba(250,204,21,0.18)", "#fcd34d") if p.is_gold else ""
         used = (
             _badge(
                 f"evidence for claim {', '.join(map(str, uses[p.passage_id]))}",
-                "#e0e7ff",
-                "#3730a3",
+                "rgba(129,140,248,0.2)",
+                "#c7c9ff",
             )
             if p.passage_id in uses
             else ""
@@ -266,8 +275,8 @@ def render_passages(record: Record) -> str:
             f'<div style="{CARD};margin-bottom:10px">'
             '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">'
             f"<b style='color:{INK}'>[{p.rank}]</b>"
-            '<div style="flex:0 0 120px;height:8px;background:#e5e7eb;border-radius:4px">'
-            f'<div style="width:{width:.0f}%;height:8px;background:#6366f1;border-radius:4px">'
+            f'<div style="flex:0 0 120px;height:8px;background:{LINE};border-radius:4px">'
+            f'<div style="width:{width:.0f}%;height:8px;background:#818cf8;border-radius:4px">'
             f"</div></div><small style='color:{MUTED}'>{score}</small>"
             f"{gold}{used}</div>{body}</div>"
         )
@@ -281,7 +290,7 @@ def render_passages(record: Record) -> str:
 def render_claims_table(record: Record) -> str:
     """:func:`render_claims` as an HTML table (proportional font, verdict colours)."""
     head = "".join(
-        f'<th style="color:{INK};text-align:left;padding:6px 8px;border-bottom:2px solid #e5e7eb">'
+        f'<th style="color:{INK};text-align:left;padding:6px 8px;border-bottom:2px solid {LINE}">'
         f"{escape(h)}</th>"
         for h in ["#", *CLAIM_HEADERS]
     )
@@ -291,7 +300,7 @@ def render_claims_table(record: Record) -> str:
         tds = []
         for k, v in enumerate(cells):
             style = (
-                f"color:{INK};padding:6px 8px;border-bottom:1px solid #f3f4f6;vertical-align:top"
+                f"color:{INK};padding:6px 8px;border-bottom:1px solid {FAINT};vertical-align:top"
             )
             if k == 2:  # verdict
                 style += f";background:{COLOURS[c.verdict]};font-weight:700"
@@ -319,7 +328,7 @@ def render_pipeline() -> str:
     """The detector's stages (deck slide 16) as a row of boxes."""
     boxes = [
         f'<div style="flex:1 1 150px;{CARD};padding:10px">'
-        f'<div style="font-weight:700;color:#3730a3">{i}. {escape(name)}</div>'
+        f'<div style="font-weight:700;color:#a5a8ff">{i}. {escape(name)}</div>'
         f'<div style="font-size:0.85em;color:{MUTED}">{escape(what)}</div></div>'
         for i, (name, what) in enumerate(STAGES, 1)
     ]

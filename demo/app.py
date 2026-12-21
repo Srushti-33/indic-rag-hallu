@@ -269,6 +269,76 @@ def source_note() -> str:
 
 START = initial()
 
+FONTS = (
+    '<link rel="preconnect" href="https://fonts.googleapis.com">'
+    '<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,500'
+    "&family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;500"
+    '&family=Noto+Sans+Devanagari:wght@400;500;700&display=swap" rel="stylesheet">'
+)
+THEME = gr.themes.Base(
+    primary_hue="indigo",
+    neutral_hue="slate",
+    font=[gr.themes.GoogleFont("DM Sans"), "Noto Sans Devanagari", "sans-serif"],
+    font_mono=[gr.themes.GoogleFont("JetBrains Mono"), "monospace"],
+)
+_DARK = {
+    "body_background_fill": "#0d1321",
+    "body_text_color": "#e8ebff",
+    "body_text_color_subdued": "#9aa3c7",
+    "block_background_fill": "transparent",
+    "block_border_width": "0px",
+    "block_label_background_fill": "transparent",
+    "block_label_text_color": "#9aa3c7",
+    "block_title_text_color": "#9aa3c7",
+    "input_background_fill": "#0f1730",
+    "input_background_fill_focus": "#0f1730",
+    "input_border_color": "rgba(129,140,248,0.30)",
+    "input_border_color_focus": "#818cf8",
+    "input_shadow": "none",
+    "button_primary_background_fill": "#4f46e5",
+    "button_primary_background_fill_hover": "#6366f1",
+    "button_primary_text_color": "#ffffff",
+    "border_color_primary": "rgba(129,140,248,0.22)",
+    "background_fill_secondary": "rgba(20,28,50,0.85)",
+    "checkbox_background_color": "#0f1730",
+    "checkbox_label_background_fill": "transparent",
+    "checkbox_label_background_fill_selected": "rgba(79,70,229,0.18)",
+    "checkbox_label_border_color": "rgba(255,255,255,0.10)",
+    "checkbox_label_border_color_selected": "#818cf8",
+    "checkbox_label_text_color": "#cfd4f2",
+}
+THEME = THEME.set(**_DARK, **{f"{k}_dark": v for k, v in _DARK.items()})
+CSS = """
+body, gradio-app, .gradio-container {
+  background-color: #0d1321 !important;
+  background-image:
+    linear-gradient(rgba(99,102,241,0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(99,102,241,0.06) 1px, transparent 1px) !important;
+  background-size: 44px 44px !important;
+}
+.gradio-container { max-width: 1180px !important; margin: 0 auto !important; }
+footer { display: none !important; }
+h1 { font-family: 'Cormorant Garamond', serif !important; font-weight: 600 !important;
+  font-size: 40px !important; color: #fff !important; }
+h3 { font-family: 'Cormorant Garamond', serif !important; font-weight: 600 !important;
+  color: #fff !important; }
+.prose, .prose * { color: #cfd4f2; }
+.prose strong { color: #fff; }
+.card { background: rgba(20,28,50,0.85) !important;
+  border: 1px solid rgba(129,140,248,0.22) !important;
+  border-radius: 12px !important; padding: 16px !important; }
+.form, .card .block, .card fieldset, .card .wrap, .styler {
+  background: transparent !important; border-color: transparent !important;
+  box-shadow: none !important;
+}
+.card label > span, .card .block-title { color: #8b93c9 !important; }
+textarea, input[type=text] { color: #e8ebff !important; font-size: 16px !important;
+  background: #0f1730 !important; border: 1px solid rgba(129,140,248,0.30) !important;
+  border-radius: 10px !important; }
+button.primary { white-space: nowrap !important; border-radius: 10px !important; }
+"""
+
+
 with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
     gr.Markdown(
         "# IndicRAG-Hallu · hallucination detection for Indic RAG\n"
@@ -277,7 +347,7 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
     )
     gr.HTML(render_pipeline())
     with gr.Row():
-        with gr.Column(scale=3):
+        with gr.Column(scale=3, elem_classes="card"):
             q = gr.Textbox(label="प्रश्न (question)", value=START[1])
             a = gr.Textbox(label="उत्तर (answer to check)", lines=3, value=START[2])
             with gr.Row():
@@ -285,7 +355,7 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
                     label="Generate the answer with the local LLM (1–4 min more on CPU)"
                 )
                 btn = gr.Button("Check (live, ~20 s on CPU)", variant="primary")
-        with gr.Column(scale=2):
+        with gr.Column(scale=2, elem_classes="card"):
             pick = gr.Dropdown(LABELS, label="Checked examples (instant)", value=START[0])
             note = gr.Markdown(START[3])
             gr.Markdown(source_note())
@@ -317,4 +387,4 @@ def preload() -> float:
 if __name__ == "__main__":
     if os.environ.get("DEMO_PRELOAD", "1") != "0":  # DEMO_PRELOAD=0 starts instantly
         print(f"Models ready in {preload():.0f} s", flush=True)
-    demo.launch(server_name="0.0.0.0", server_port=7860)
+    demo.launch(server_name="0.0.0.0", server_port=7860, theme=THEME, css=CSS, head=FONTS)
