@@ -50,6 +50,16 @@ the proxy-faithful limitation.
 ## 2026-12-18
 
 **Done**
+- **Issue #132 — Group bootstrap confidence intervals.** Added
+  `group_bootstrap` in `src/indichallu/eval/intervals.py` with seeded
+  group-level resampling, percentile confidence intervals, invalid-draw
+  tracking and input validation. Addressed review feedback by strengthening
+  sampling-with-replacement assertions and loading the inclusive 1% dropped-draw
+  threshold from `configs/eval/intervals.yaml`. Added ten CPU-only tests,
+  including the exact 1% boundary and a configuration regression test.
+  Full Docker test suite: 3,651 passed, 2 skipped and 5 deselected.
+  Ruff linting and formatting checks passed. Existing `paired_gap` and
+  research results remain unchanged.
 - **Annotation pilot ready (D-066, T66).** `scripts/sample_pilot.py` draws 20 blind val answers per gold language with a fixed mix; the hi and mr files are drawn (private). `scripts/compare_annotations.py` lists every disagreement of two annotators with space for its cause. Guidelines v0.2: the checks before the pilot are done. Next: two annotators per language label the 20 items, then the guidelines become v1.0 by 31 Jan.
 - **Val results over several languages (D-065, T64, reporting part).** `scripts/pool_val.py` combines the per-language val runs into pooled, macro and worst-language results, after checking that they share one setup and that the stored records give the stored numbers. `make_tables.py` shows them in the README once two languages have results; until then nothing changes. Next: the GPU runs for the languages, then the outcome panel.
 - **Six small issues opened for teammates** (#129-#134): Marathi refusal sentences, `refs.bib`, the guard figure, bootstrap intervals, verdict marks in the demo, PR and issue templates.
