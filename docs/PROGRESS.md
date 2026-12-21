@@ -4,6 +4,14 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 ---
 
+## 2026-12-21
+
+**Done**
+
+- **GPU runner ready for T61 session 1 of 3 (pa, gu).** `notebooks/gpu_runner.ipynb` now runs the IndicTrans2 environment, the RAGTruth download and `translate_ragtruth.py run --langs pa gu --require-clean` (about 7-9 h by the D-047 estimate). The Hindi val commands are kept as comments, marked done. Sessions 2 (bn ta ml) and 3 (te kn) are commented lines; commit each session's `ragtruth_translation.json` summary to `main` before starting the next, because the run merges it per language. Next: start session 1 on Kaggle.
+
+---
+
 ## 2026-12-20
 
 **Done**
