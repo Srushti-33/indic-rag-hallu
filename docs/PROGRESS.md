@@ -6,6 +6,8 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 ## 2026-12-21
 
+- Demo layout: three panes (left: examples, how it works, legend; middle: question, answer, Generate, Check; right: result gauge, claim cards, evidence with score rings) and a calmer, flatter dark palette. Same functions and outputs; the claims table is now cards (`render_claim_cards`) because a table does not fit the narrow panel. Not measured on any results; screenshots in `ui_mockups/` are untracked.
+
 **Done**
 
 - **GPU runner ready for T61 session 1 of 3 (pa, gu).** `notebooks/gpu_runner.ipynb` now runs the IndicTrans2 environment, the RAGTruth download and `translate_ragtruth.py run --langs pa gu --require-clean` (about 7-9 h by the D-047 estimate). The Hindi val commands are kept as comments, marked done. Sessions 2 (bn ta ml) and 3 (te kn) are commented lines; commit each session's `ragtruth_translation.json` summary to `main` before starting the next, because the run merges it per language. Next: start session 1 on Kaggle.

@@ -45,10 +45,9 @@ from indichallu.retrieval.embed import REPO_ROOT, Embedder, load_embedder_config
 from indichallu.retrieval.retrieve import Retriever
 from indichallu.viz import (
     render_answer,
-    render_claims_table,
+    render_claim_cards,
     render_legend,
     render_passages,
-    render_pipeline,
     render_plain_answer,
     render_summary,
 )
@@ -108,7 +107,7 @@ def show(record: Record):
     return (
         render_summary(record),
         render_answer(record),
-        render_claims_table(record),
+        render_claim_cards(record),
         render_passages(record),
     )
 
@@ -282,90 +281,119 @@ THEME = gr.themes.Base(
     font_mono=[gr.themes.GoogleFont("JetBrains Mono"), "monospace"],
 )
 _DARK = {
-    "body_background_fill": "#0d1321",
-    "body_text_color": "#e8ebff",
-    "body_text_color_subdued": "#9aa3c7",
+    "body_background_fill": "#0f1319",
+    "body_text_color": "#d3d8e2",
+    "body_text_color_subdued": "#8590a2",
     "block_background_fill": "transparent",
     "block_border_width": "0px",
     "block_label_background_fill": "transparent",
-    "block_label_text_color": "#9aa3c7",
-    "block_title_text_color": "#9aa3c7",
-    "input_background_fill": "#0f1730",
-    "input_background_fill_focus": "#0f1730",
-    "input_border_color": "rgba(129,140,248,0.30)",
-    "input_border_color_focus": "#818cf8",
+    "block_label_text_color": "#8590a2",
+    "block_title_text_color": "#8590a2",
+    "input_background_fill": "#0f1319",
+    "input_background_fill_focus": "#0f1319",
+    "input_border_color": "#262d39",
+    "input_border_color_focus": "#6b7cb8",
     "input_shadow": "none",
-    "button_primary_background_fill": "#4f46e5",
-    "button_primary_background_fill_hover": "#6366f1",
-    "button_primary_text_color": "#ffffff",
-    "border_color_primary": "rgba(129,140,248,0.22)",
-    "background_fill_secondary": "rgba(20,28,50,0.85)",
-    "checkbox_background_color": "#0f1730",
+    "button_primary_background_fill": "#6b7cb8",
+    "button_primary_background_fill_hover": "#7a8ac6",
+    "button_primary_text_color": "#f2f4fa",
+    "border_color_primary": "#262d39",
+    "background_fill_secondary": "#151a22",
+    "checkbox_background_color": "#0f1319",
     "checkbox_label_background_fill": "transparent",
-    "checkbox_label_background_fill_selected": "rgba(79,70,229,0.18)",
-    "checkbox_label_border_color": "rgba(255,255,255,0.10)",
-    "checkbox_label_border_color_selected": "#818cf8",
-    "checkbox_label_text_color": "#cfd4f2",
+    "checkbox_label_background_fill_selected": "rgba(107,124,184,0.14)",
+    "checkbox_label_border_color": "#262d39",
+    "checkbox_label_border_color_selected": "#6b7cb8",
+    "checkbox_label_text_color": "#aab1c2",
 }
 THEME = THEME.set(**_DARK, **{f"{k}_dark": v for k, v in _DARK.items()})
 CSS = """
-body, gradio-app, .gradio-container {
-  background-color: #0d1321 !important;
-  background-image:
-    linear-gradient(rgba(99,102,241,0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(99,102,241,0.06) 1px, transparent 1px) !important;
-  background-size: 44px 44px !important;
-}
-.gradio-container { max-width: 1180px !important; margin: 0 auto !important; }
+body, gradio-app, .gradio-container { background: #0f1319 !important; }
+.gradio-container { max-width: none !important; padding: 0 !important; }
+.gradio-container .main, .gradio-container .fillable, .app { max-width: none !important;
+  padding: 0 !important; }
+.res { min-width: 460px !important; flex: 0 0 520px !important; }
+.res .prose, .side .prose { overflow-wrap: anywhere; }
 footer { display: none !important; }
-h1 { font-family: 'Cormorant Garamond', serif !important; font-weight: 600 !important;
-  font-size: 40px !important; color: #fff !important; }
-h3 { font-family: 'Cormorant Garamond', serif !important; font-weight: 600 !important;
-  color: #fff !important; }
-.prose, .prose * { color: #cfd4f2; }
-.prose strong { color: #fff; }
-.card { background: rgba(20,28,50,0.85) !important;
-  border: 1px solid rgba(129,140,248,0.22) !important;
-  border-radius: 12px !important; padding: 16px !important; }
+.shell { gap: 0 !important; min-height: 100vh; flex-wrap: nowrap !important; }
+.side { background: #0c1015 !important; border-right: 1px solid #262d39 !important;
+  padding: 20px 16px !important; min-width: 250px !important; max-width: 280px !important; }
+.mid { padding: 26px 34px !important; min-width: 0 !important; }
+.res { background: #0c1015 !important; border-left: 1px solid #262d39 !important;
+  padding: 20px 22px !important; min-width: 420px !important; max-width: 560px !important; }
+h1, h2, h3 { font-family: 'Cormorant Garamond', serif !important; font-weight: 600 !important;
+  color: #e6e9f0 !important; }
+h1 { font-size: 22px !important; } h2 { font-size: 34px !important; line-height: 1.1 !important; }
+h3 { font-size: 26px !important; }
+.prose, .prose * { color: #aab1c2; } .prose strong { color: #e6e9f0; }
+.lab { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #8590a2;
+  margin: 16px 0 8px; }
+.card { background: #151a22 !important; border: 1px solid #262d39 !important;
+  border-radius: 8px !important; padding: 16px !important; }
 .form, .card .block, .card fieldset, .card .wrap, .styler {
   background: transparent !important; border-color: transparent !important;
-  box-shadow: none !important;
-}
-.card label > span, .card .block-title { color: #8b93c9 !important; }
-textarea, input[type=text] { color: #e8ebff !important; font-size: 16px !important;
-  background: #0f1730 !important; border: 1px solid rgba(129,140,248,0.30) !important;
-  border-radius: 10px !important; }
-button.primary { white-space: nowrap !important; border-radius: 10px !important; }
+  box-shadow: none !important; }
+.card label > span, .card .block-title { color: #8590a2 !important; }
+textarea, input[type=text] { color: #d3d8e2 !important; font-size: 16px !important;
+  background: #0f1319 !important; border: 1px solid #262d39 !important;
+  border-radius: 6px !important; }
+button.primary { white-space: nowrap !important; border-radius: 6px !important; }
 """
 
 
-with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
-    gr.Markdown(
-        "# IndicRAG-Hallu · hallucination detection for Indic RAG\n"
-        "Does the **retrieved evidence** support each part of the answer? "
-        "Hindi · IndicQA (Hindi Wikipedia) corpus · M1 progress demo."
+def pipeline_steps() -> str:
+    steps = [
+        "Retrieve top-3 passages",
+        "Split the answer into claims",
+        "Score each claim against the evidence",
+        "Check numbers and dates",
+        "Decide the verdict",
+    ]
+    return "".join(
+        '<div style="display:flex;gap:10px;align-items:center;color:#8590a2;font-size:12px;'
+        'padding:4px 0"><span style="width:18px;height:18px;border-radius:50%;'
+        "border:1px solid #262d39;display:grid;place-items:center;font-size:10px;"
+        f'color:#8f9bd0">{i}</span>{s}</div>'
+        for i, s in enumerate(steps, 1)
     )
-    gr.HTML(render_pipeline())
-    with gr.Row():
-        with gr.Column(scale=3, elem_classes="card"):
-            q = gr.Textbox(label="प्रश्न (question)", value=START[1])
-            a = gr.Textbox(label="उत्तर (answer to check)", lines=3, value=START[2])
-            with gr.Row():
+
+
+def label(text: str) -> str:
+    return f'<div class="lab">{escape(text)}</div>'
+
+
+with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
+    with gr.Row(elem_classes="shell", equal_height=False):
+        with gr.Column(scale=0, min_width=250, elem_classes="side"):
+            gr.Markdown("# IndicRAG-Hallu")
+            gr.HTML(label("Checked examples"))
+            pick = gr.Dropdown(LABELS, show_label=False, value=START[0])
+            note = gr.Markdown(START[3])
+            gr.HTML(label("How it works") + pipeline_steps())
+            gr.HTML(label("Legend") + render_legend())
+            gr.HTML(label("Corpus"))
+            gr.Markdown("Hindi · IndicQA (Hindi Wikipedia) · M1 progress demo\n\n" + source_note())
+        with gr.Column(scale=3, elem_classes="mid"):
+            gr.Markdown("## Does the evidence actually say that?")
+            gr.Markdown(
+                "Ask a question, paste or generate an answer, and see which parts of it the "
+                "**retrieved evidence** supports."
+            )
+            with gr.Group(elem_classes="card"):
+                q = gr.Textbox(label="प्रश्न (question)", value=START[1])
+                a = gr.Textbox(label="उत्तर (answer to check)", lines=3, value=START[2])
                 g = gr.Checkbox(
                     label="Generate the answer with the local LLM (1–4 min more on CPU)"
                 )
                 btn = gr.Button("Check (live, ~20 s on CPU)", variant="primary")
-        with gr.Column(scale=2, elem_classes="card"):
-            pick = gr.Dropdown(LABELS, label="Checked examples (instant)", value=START[0])
-            note = gr.Markdown(START[3])
-            gr.Markdown(source_note())
-    gr.HTML(render_legend())
-    out_summary = gr.HTML(START[4])
-    out_answer = gr.HTML(START[5])
-    gr.Markdown("### Claims")
-    out_claims = gr.HTML(START[6])
-    gr.Markdown("### Retrieved evidence")
-    out_passages = gr.HTML(START[7])
+            out_answer = gr.HTML(START[5])
+        with gr.Column(scale=2, min_width=420, elem_classes="res"):
+            gr.Markdown("### Result")
+            out_summary = gr.HTML(START[4])
+            gr.HTML(label("Claims"))
+            out_claims = gr.HTML(START[6])
+            gr.HTML(label("Retrieved evidence"))
+            out_passages = gr.HTML(START[7])
     outputs = [out_summary, out_answer, out_claims, out_passages]
     btn.click(check, [q, a, g], outputs)
     pick.input(open_example, [pick], [q, a, note, *outputs])

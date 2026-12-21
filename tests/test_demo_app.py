@@ -35,7 +35,7 @@ def test_checked_examples_load_and_render():
     assert len(app.CHECKED) == len(app.LABELS) >= 1
     summary, answer, claims, passages = app.show(app.CHECKED[0]["record"])
     assert "Hallucination found" in summary or "supported" in summary
-    assert "<mark" in answer and "<table" in claims and "retrieval score" in passages
+    assert "<mark" in answer and "claim-card" in claims and "retrieval score" in passages
 
 
 class FakeRetriever:
@@ -102,7 +102,7 @@ def test_check_fills_the_page_in_stages(monkeypatch):
     assert all(st[2] == "" for st in stages[:-1])  # no verdicts until the last yield
     summary, answer, claims, passages = stages[-1]
     assert "Worked for" in summary and "retrieve" in summary and "generate" not in summary
-    assert "<table" in claims and "retrieval score" in passages
+    assert "claim-card" in claims and "retrieval score" in passages
 
 
 def test_status_line_counts_seconds_while_a_stage_runs(monkeypatch):
@@ -135,7 +135,7 @@ def test_check_generates_the_answer_and_reports_its_time(monkeypatch):
     assert any("Generating the answer" in st[0] for st in stages)
     assert any("Answer ready in" in st[0] for st in stages)
     assert "generate" in stages[-1][0] and "from cache" not in stages[-1][0]
-    assert "<table" in stages[-1][2]
+    assert "claim-card" in stages[-1][2]
 
 
 def test_a_cached_answer_says_so_and_what_it_cost_the_first_time(monkeypatch):

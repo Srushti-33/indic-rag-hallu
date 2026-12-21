@@ -8,6 +8,7 @@ from indichallu.data.schema import Record, Verdict
 from indichallu.viz import (
     closest_sentence,
     render_answer,
+    render_claim_cards,
     render_claims,
     render_claims_table,
     render_legend,
@@ -221,3 +222,9 @@ def test_summary_has_a_gauge_and_passages_have_score_rings():
     r = rec()
     assert 'aria-label="50% of claims supported"' in render_summary(r)
     assert render_passages(r).count("<svg") == len(r.retrieved)
+
+
+def test_claim_cards_show_verdict_evidence_and_the_typed_mismatch():
+    html = render_claim_cards(typed_rec())
+    assert html.count("claim-card") == len(typed_rec().claims)
+    assert "UNSUPPORTED" in html and "mismatch" in html and "evidence [" in html
