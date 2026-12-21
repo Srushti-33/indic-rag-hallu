@@ -55,6 +55,39 @@ CARD = (
 )
 
 
+def _gauge(frac: float, colour: str, label: str) -> str:
+    """A half-circle gauge (SVG) filled to ``frac`` with the percentage and ``label`` under it."""
+    pct = max(0.0, min(1.0, frac)) * 100
+    arc = 'd="M12 64 A52 52 0 0 1 116 64" pathLength="100" fill="none" stroke-width="11"'
+    return (
+        '<div style="text-align:center;min-width:170px">'
+        '<svg viewBox="0 0 128 76" width="170" height="101" role="img" '
+        f'aria-label="{pct:.0f}% {escape(label)}">'
+        f'<path {arc} stroke="{LINE}" stroke-linecap="round"/>'
+        f'<path {arc} stroke="{colour}" stroke-linecap="round" '
+        f'stroke-dasharray="{pct:.1f} 100"/>'
+        f'<text x="64" y="60" text-anchor="middle" font-size="22" font-weight="700" '
+        f'fill="{INK}">{pct:.0f}%</text></svg>'
+        f'<div style="color:{MUTED};font-size:0.8em;margin-top:-6px">{escape(label)}</div></div>'
+    )
+
+
+def _ring(frac: float | None, colour: str = "#818cf8") -> str:
+    """A small circular score ring (SVG) with the value in the middle; "–" when unknown."""
+    pct = 0.0 if frac is None else max(0.0, min(1.0, frac)) * 100
+    text = "–" if frac is None else f"{frac:.2f}"
+    return (
+        '<svg viewBox="0 0 48 48" width="52" height="52" role="img" '
+        f'aria-label="retrieval score {text}" style="flex:0 0 52px">'
+        f'<circle cx="24" cy="24" r="20" fill="none" stroke="{LINE}" stroke-width="5"/>'
+        f'<circle cx="24" cy="24" r="20" fill="none" stroke="{colour}" stroke-width="5" '
+        f'stroke-linecap="round" pathLength="100" stroke-dasharray="{pct:.1f} 100" '
+        'transform="rotate(-90 24 24)"/>'
+        f'<text x="24" y="28" text-anchor="middle" font-size="11" font-weight="700" '
+        f'fill="{INK}">{text}</text></svg>'
+    )
+
+
 def _verdict_mark(verdict: Verdict) -> str:
     """An accessible visual mark for a claim verdict."""
     return (
@@ -154,10 +187,16 @@ def render_summary(record: Record) -> str:
         if types
         else ""
     )
+    gauge = (
+        _gauge(n[Verdict.SUPPORTED] / len(record.claims), colour, "of claims supported")
+        if record.claims and not record.refusal
+        else ""
+    )
     return (
-        f'<div style="{CARD};border-left:6px solid {colour}">'
+        f'<div style="{CARD};border-left:6px solid {colour};display:flex;align-items:center;'
+        f'gap:18px;flex-wrap:wrap">{gauge}<div style="flex:1;min-width:240px">'
         f'<div style="font-size:1.2em;font-weight:700;color:{colour};margin-bottom:8px">'
-        f"{escape(head)}</div>{chips}{typ}</div>"
+        f"{escape(head)}</div>{chips}{typ}</div></div>"
     )
 
 
@@ -228,7 +267,7 @@ def _snippet(text: str, marks: dict[tuple[int, int], list[int]]) -> str:
 
 
 def render_passages(record: Record) -> str:
-    """Retrieved passages as cards: rank, retrieval score (bar), gold flag, which claims use
+    """Retrieved passages as cards: rank, retrieval score (ring), gold flag, which claims use
     the passage as their evidence and, for each, the passage sentence closest to the claim
     (:func:`closest_sentence`); the full passage is folded underneath."""
     uses: dict[str, list[int]] = {}
@@ -269,15 +308,12 @@ def render_passages(record: Record) -> str:
             if p.passage_id in uses
             else ""
         )
-        width = 0.0 if p.score is None else max(0.0, min(1.0, p.score)) * 100
         score = "no retrieval score" if p.score is None else f"retrieval score {p.score:.3f}"
         items.append(
             f'<div style="{CARD};margin-bottom:10px">'
             '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">'
-            f"<b style='color:{INK}'>[{p.rank}]</b>"
-            f'<div style="flex:0 0 120px;height:8px;background:{LINE};border-radius:4px">'
-            f'<div style="width:{width:.0f}%;height:8px;background:#818cf8;border-radius:4px">'
-            f"</div></div><small style='color:{MUTED}'>{score}</small>"
+            f"<b style='color:{INK}'>[{p.rank}]</b>{_ring(p.score)}"
+            f"<small style='color:{MUTED}'>{score}</small>"
             f"{gold}{used}</div>{body}</div>"
         )
     note = (

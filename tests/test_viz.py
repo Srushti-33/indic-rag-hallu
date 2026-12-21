@@ -215,3 +215,9 @@ def test_a_passage_without_a_retrieval_score_says_so():
     r.retrieved[0] = r.retrieved[0].model_copy(update={"score": None})
     html = render_passages(r)
     assert "no retrieval score" in html and "retrieval score 0.800" not in html
+
+
+def test_summary_has_a_gauge_and_passages_have_score_rings():
+    r = rec()
+    assert 'aria-label="50% of claims supported"' in render_summary(r)
+    assert render_passages(r).count("<svg") == len(r.retrieved)
