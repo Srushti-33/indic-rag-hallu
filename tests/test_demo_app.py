@@ -100,7 +100,7 @@ def test_check_fills_the_page_in_stages(monkeypatch):
     first_answer = next(i for i, st in enumerate(stages) if "राज्य सरकार" in st[1])
     assert first_passages < first_answer < len(stages) - 1
     assert all(st[2] == "" for st in stages[:-1])  # no verdicts until the last yield
-    summary, answer, claims, passages = stages[-1]
+    summary, answer, claims, passages, run = stages[-1]
     assert "Worked for" in summary and "retrieve" in summary and "generate" not in summary
     assert "claim-card" in claims and "retrieval score" in passages
 
@@ -226,3 +226,21 @@ def test_a_slow_worker_still_ticks_and_then_returns_its_result(monkeypatch):
     except StopIteration as stop:
         assert stop.value == "done"
     assert len(ticks) >= 3
+
+
+def test_last_run_box_shows_timings_or_the_example_commit():
+    app = load_app()
+    live = app.last_run({"load": 0.0, "retrieve": 0.1, "check": 9.8})
+    assert "check 9.8 s" in live and "generate —" in live
+    assert "commit abc1234" in app.last_run(None, "abc1234")
+    assert "nothing checked yet" in app.last_run()
+
+
+def test_short_names_for_the_sidebar_and_example_chips():
+    app = load_app()
+    assert app.short_label("2. Changed number caught by the typed check") == (
+        "Changed number caught"
+    )
+    assert app.short_label("3. Faithful answer: every claim supported") == "Faithful answer"
+    n = app.new_check()
+    assert n[1] == "" and "nothing checked yet" in n[-1]

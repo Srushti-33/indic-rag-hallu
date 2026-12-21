@@ -139,8 +139,8 @@ def test_a_typed_mismatch_is_marked_inside_its_claim():
 
 def test_summary_card_counts_verdicts_and_names_error_types():
     html = render_summary(typed_rec())
-    assert "Hallucination found: 1 of 2 claims not supported" in html
-    assert "SUPPORTED: 1" in html and "UNSUPPORTED: 1" in html and "CONTRADICTED: 0" in html
+    assert "Hallucination found" in html and "1 of 2 claims not supported" in html
+    assert "SUPPORTED 1" in html and "UNSUPPORTED 1" in html and "CONTRADICTED 0" in html
     assert "NUMERICAL" in html
     ok = Record.model_validate({**rec().model_dump(), "claims": [rec().claims[0].model_dump()]})
     assert "All 1 claims are supported by the evidence" in render_summary(ok)

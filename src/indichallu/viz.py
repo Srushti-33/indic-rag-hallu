@@ -25,39 +25,42 @@ from indichallu.data.schema import Claim, Record, Verdict
 from indichallu.text.sentseg import sentences, tokens
 
 COLOURS = {
-    Verdict.SUPPORTED: "rgba(79,154,130,0.16)",
-    Verdict.UNSUPPORTED: "rgba(191,106,106,0.16)",
-    Verdict.CONTRADICTED: "rgba(191,138,88,0.16)",
+    Verdict.SUPPORTED: "rgba(76,195,138,0.16)",
+    Verdict.UNSUPPORTED: "rgba(239,107,107,0.18)",
+    Verdict.CONTRADICTED: "rgba(240,160,80,0.18)",
 }
 BORDERS = {
-    Verdict.SUPPORTED: "#4f9a82",
-    Verdict.UNSUPPORTED: "#bf6a6a",
-    Verdict.CONTRADICTED: "#bf8a58",
+    Verdict.SUPPORTED: "#4cc38a",
+    Verdict.UNSUPPORTED: "#ef6b6b",
+    Verdict.CONTRADICTED: "#f0a050",
 }
 TEXT = {  # verdict colour for text on the dark card (lighter than BORDERS)
-    Verdict.SUPPORTED: "#86c2ac",
-    Verdict.UNSUPPORTED: "#d49a9a",
-    Verdict.CONTRADICTED: "#d3ab82",
+    Verdict.SUPPORTED: "#7fd9ab",
+    Verdict.UNSUPPORTED: "#f58a8a",
+    Verdict.CONTRADICTED: "#f5b878",
 }
 MARKS = {
     Verdict.SUPPORTED: "✓",
     Verdict.UNSUPPORTED: "?",
     Verdict.CONTRADICTED: "✗",
 }
-INK = "#d3d8e2"  # text on the dark card and on the highlight colours
-MUTED = "#8590a2"
-TYPED_INK = "#d49a9a"
-LINE = "#262d39"
+INK = "#e6e9f0"  # text on the dark card and on the highlight colours
+MUTED = "#8d95a8"
+TYPED_INK = "#f58a8a"
+LINE = "#1f2633"
 FAINT = "rgba(255,255,255,0.05)"
+GOLD = "#e8c547"
+ACCENT = "#8fb0ff"
+RING = "#7fd1a5"
 CARD = (
-    f"background:#151a22;color:{INK};border:1px solid #262d39;border-radius:6px;padding:12px 14px"
+    f"background:#11151d;color:{INK};border:1px solid {LINE};border-radius:12px;padding:12px 14px"
 )
 
 
 def _gauge(frac: float, colour: str, label: str) -> str:
     """A half-circle gauge (SVG) filled to ``frac`` with the percentage and ``label`` under it."""
     pct = max(0.0, min(1.0, frac)) * 100
-    arc = 'd="M12 64 A52 52 0 0 1 116 64" pathLength="100" fill="none" stroke-width="11"'
+    arc = 'd="M12 64 A52 52 0 0 1 116 64" pathLength="100" fill="none" stroke-width="9"'
     return (
         '<div style="text-align:center;min-width:170px">'
         '<svg viewBox="0 0 128 76" width="170" height="101" role="img" '
@@ -71,7 +74,7 @@ def _gauge(frac: float, colour: str, label: str) -> str:
     )
 
 
-def _ring(frac: float | None, colour: str = "#7f8cc4") -> str:
+def _ring(frac: float | None, colour: str = RING) -> str:
     """A small circular score ring (SVG) with the value in the middle; "–" when unknown."""
     pct = 0.0 if frac is None else max(0.0, min(1.0, frac)) * 100
     text = "–" if frac is None else f"{frac:.2f}"
@@ -176,15 +179,18 @@ def render_summary(record: Record) -> str:
         head = f"All {len(record.claims)} claims are supported by the evidence"
         colour = TEXT[Verdict.SUPPORTED]
     chips = "".join(
-        f'<span style="background:{COLOURS[v]};color:{INK};border:1px solid {BORDERS[v]};'
-        f"border-radius:4px;padding:2px 10px;margin:0 6px 6px 0;display:inline-block;"
-        f'white-space:nowrap">{escape(v.value)}: {n[v]}</span>'
+        f'<span style="background:{COLOURS[v]};color:{TEXT[v]};border:1px solid {BORDERS[v]};'
+        f"border-radius:999px;padding:2px 11px;margin:0 6px 6px 0;display:inline-block;"
+        f'white-space:nowrap;font-size:0.8em;font-weight:500">{escape(v.value)} {n[v]}</span>'
         for v in Verdict
     )
+    title, _, rest = head.partition(": ")
     typ = (
-        f'<div style="margin-top:8px;color:{MUTED}">Error types: '
-        f"<b style='color:{INK}'>{escape(', '.join(types))}</b></div>"
-        if types
+        f" · Error type{'s' if len(types) > 1 else ''}: {escape(', '.join(types))}" if types else ""
+    )
+    sub_html = (
+        f'<div style="color:{MUTED};font-size:0.85em;margin-top:2px">{escape(rest)}{typ}</div>'
+        if rest or typ
         else ""
     )
     gauge = (
@@ -193,10 +199,12 @@ def render_summary(record: Record) -> str:
         else ""
     )
     return (
-        f'<div style="{CARD};border-left:6px solid {colour};display:flex;align-items:center;'
-        f'gap:18px;flex-wrap:wrap">{gauge}<div style="flex:1;min-width:180px">'
-        f'<div style="font-size:1.2em;font-weight:700;color:{colour};margin-bottom:8px">'
-        f"{escape(head)}</div>{chips}{typ}</div></div>"
+        f'<div style="{CARD};background:color-mix(in srgb,{colour} 9%,#11151d);'
+        f"border-color:color-mix(in srgb,{colour} 45%,transparent);display:flex;"
+        f'align-items:center;gap:18px;flex-wrap:wrap;padding:16px 18px">{gauge}'
+        f'<div style="flex:1;min-width:180px">'
+        f'<div style="font-size:1.3em;font-weight:600;color:{colour};margin-bottom:8px">'
+        f"{escape(title)}</div>{chips}{sub_html}</div></div>"
     )
 
 
@@ -226,7 +234,7 @@ def render_claims(record: Record) -> list[list[str]]:
 
 def _badge(text: str, bg: str, fg: str) -> str:
     return (
-        f' <span style="background:{bg};color:{fg};border-radius:3px;padding:0 6px">'
+        f' <span style="background:{bg};color:{fg};border-radius:999px;padding:1px 9px">'
         f"{escape(text)}</span>"
     )
 
@@ -255,10 +263,10 @@ def _snippet(text: str, marks: dict[tuple[int, int], list[int]]) -> str:
             out.append(f"<span style='color:{MUTED}'>… </span>")
         tag = ", ".join(map(str, claims))
         out.append(
-            f'<span style="background:rgba(205,179,106,0.2);color:{INK};border-radius:3px;'
+            f'<span style="background:rgba(232,197,71,0.22);color:{INK};border-radius:3px;'
             'padding:1px 2px">'
             f"{escape(text[start:end].strip())}</span>"
-            f'<sup style="color:#8f9bd0;font-weight:700"> claim {escape(tag)}</sup> '
+            f'<sup style="color:#8fb0ff;font-weight:700"> claim {escape(tag)}</sup> '
         )
         pos = end
     if pos < len(text):
@@ -298,12 +306,12 @@ def render_passages(record: Record) -> str:
                 if short != p.text
                 else ""
             )
-        gold = _badge("gold", "rgba(205,179,106,0.15)", "#cdb36a") if p.is_gold else ""
+        gold = _badge("gold", "rgba(232,197,71,0.14)", GOLD) if p.is_gold else ""
         used = (
             _badge(
                 f"evidence for claim {', '.join(map(str, uses[p.passage_id]))}",
-                "rgba(107,124,184,0.2)",
-                "#aab4dc",
+                "rgba(143,176,255,0.14)",
+                "#b6caff",
             )
             if p.passage_id in uses
             else ""
@@ -348,12 +356,13 @@ def render_claim_cards(record: Record) -> str:
             facts.append(f"type {escape(c.type.value)}")
         border = BORDERS[c.verdict] if bad else LINE
         cards.append(
-            f'<div class="claim-card" style="{CARD};margin-bottom:8px;border-color:{border}">'
+            f'<div class="claim-card" style="{CARD};margin-bottom:10px;border-color:{border};'
+            f'background:{COLOURS[c.verdict] if bad else "#11151d"}">'
             '<div style="display:flex;gap:10px;align-items:flex-start">'
             f"<span style='color:{MUTED};padding-top:3px'>{i}</span>"
             f'<span style="color:{INK};line-height:1.7;flex:1">{_claim_body(record, c)}</span>'
             f'<span style="background:{COLOURS[c.verdict]};color:{INK};'
-            f"border:1px solid {BORDERS[c.verdict]};border-radius:4px;padding:1px 8px;"
+            f"border:1px solid {BORDERS[c.verdict]};border-radius:999px;padding:1px 10px;"
             f'white-space:nowrap;font-size:0.8em">{escape(c.verdict.value)}</span></div>'
             f'<div style="margin-top:6px;color:{MUTED};font-size:0.85em">{" · ".join(facts)}'
             "</div></div>"
@@ -402,7 +411,7 @@ def render_pipeline() -> str:
     """The detector's stages (deck slide 16) as a row of boxes."""
     boxes = [
         f'<div style="flex:1 1 150px;{CARD};padding:10px">'
-        f'<div style="font-weight:700;color:#8f9bd0">{i}. {escape(name)}</div>'
+        f'<div style="font-weight:700;color:#8fb0ff">{i}. {escape(name)}</div>'
         f'<div style="font-size:0.85em;color:{MUTED}">{escape(what)}</div></div>'
         for i, (name, what) in enumerate(STAGES, 1)
     ]
@@ -412,9 +421,9 @@ def render_pipeline() -> str:
 
 def render_legend() -> str:
     marks = "".join(
-        f'<span style="background:{COLOURS[v]};color:{INK};border-bottom:3px solid '
-        f"{BORDERS[v]};padding:1px 6px;margin:0 8px 8px 0;display:inline-block;"
-        'white-space:nowrap">'
+        f'<span style="background:{COLOURS[v]};color:{TEXT[v]};border:1px solid '
+        f"{BORDERS[v]};border-radius:999px;padding:1px 10px;margin:0 6px 8px 0;"
+        'display:inline-block;white-space:nowrap;font-size:0.85em">'
         f"{_verdict_mark(v)}{escape(v.value)}</span>"
         for v in Verdict
     )

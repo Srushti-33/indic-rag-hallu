@@ -26,8 +26,9 @@ from __future__ import annotations
 import concurrent.futures
 import json
 import os
+import re
 import time
-from functools import lru_cache
+from functools import lru_cache, partial
 from html import escape
 from pathlib import Path
 
@@ -167,7 +168,7 @@ def check(question: str, answer: str, generate: bool):
 
     def view(message: str, answer_html: str = "", passages_html: str = ""):
         total = time.perf_counter() - t_all
-        return status(f"{message} · total {total:.0f} s"), answer_html, "", passages_html
+        return status(f"{message} · total {total:.0f} s"), answer_html, "", passages_html, gr.skip()
 
     t0 = time.perf_counter()
     retriever, detector = yield from run_with_ticker(
@@ -230,7 +231,7 @@ def check(question: str, answer: str, generate: bool):
     )
     summary, shown_answer, claims, passages = show(detected)
     seconds["check"] = time.perf_counter() - t0
-    yield timing_line(seconds, notes) + summary, shown_answer, claims, passages
+    yield timing_line(seconds, notes) + summary, shown_answer, claims, passages, last_run(seconds)
 
 
 SOURCE, CHECKED = load_examples()
@@ -243,7 +244,17 @@ def open_example(label: str):
     e = CHECKED[LABELS.index(label)]
     r = e["record"]
     note = f"**{e['label']}.** {e['note']}"
-    return (r.question, r.answer, note, *show(r))
+    return (r.question, r.answer, note, *show(r), example_run())
+
+
+def choose(i: int):
+    """An example chip: the sidebar selection follows, then the same as picking it there."""
+    return (LABELS[i], *open_example(LABELS[i]))
+
+
+def new_check():
+    """Clears the question, the answer and every result."""
+    return (None, "", "", "", "", "", "", "", last_run())
 
 
 def initial() -> list:
@@ -251,7 +262,7 @@ def initial() -> list:
     opens with it already shown (presentations, screenshots); otherwise empty."""
     n = os.environ.get("DEMO_EXAMPLE", "")
     if not n.isdigit() or not 1 <= int(n) <= len(LABELS):
-        return [None] + [""] * 7
+        return [None] + [""] * 7 + [last_run()]
     label = LABELS[int(n) - 1]
     return [label, *open_example(label)]
 
@@ -266,8 +277,6 @@ def source_note() -> str:
     )
 
 
-START = initial()
-
 FONTS = (
     '<link rel="preconnect" href="https://fonts.googleapis.com">'
     '<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,500'
@@ -281,79 +290,166 @@ THEME = gr.themes.Base(
     font_mono=[gr.themes.GoogleFont("JetBrains Mono"), "monospace"],
 )
 _DARK = {
-    "body_background_fill": "#0f1319",
-    "body_text_color": "#d3d8e2",
-    "body_text_color_subdued": "#8590a2",
+    "body_background_fill": "#0a0d14",
+    "body_text_color": "#e6e9f0",
+    "body_text_color_subdued": "#8d95a8",
     "block_background_fill": "transparent",
     "block_border_width": "0px",
     "block_label_background_fill": "transparent",
-    "block_label_text_color": "#8590a2",
-    "block_title_text_color": "#8590a2",
-    "input_background_fill": "#0f1319",
-    "input_background_fill_focus": "#0f1319",
-    "input_border_color": "#262d39",
-    "input_border_color_focus": "#6b7cb8",
+    "block_label_text_color": "#8d95a8",
+    "block_title_text_color": "#8d95a8",
+    "input_background_fill": "#0b0e14",
+    "input_background_fill_focus": "#0b0e14",
+    "input_border_color": "#1f2633",
+    "input_border_color_focus": "#8fb0ff",
     "input_shadow": "none",
-    "button_primary_background_fill": "#6b7cb8",
-    "button_primary_background_fill_hover": "#7a8ac6",
-    "button_primary_text_color": "#f2f4fa",
-    "border_color_primary": "#262d39",
-    "background_fill_secondary": "#151a22",
-    "checkbox_background_color": "#0f1319",
+    "button_primary_background_fill": "#8ab4ff",
+    "button_primary_background_fill_hover": "#a3c5ff",
+    "button_primary_text_color": "#0b1220",
+    "border_color_primary": "#1f2633",
+    "background_fill_secondary": "#11151d",
+    "checkbox_background_color": "#0b0e14",
     "checkbox_label_background_fill": "transparent",
-    "checkbox_label_background_fill_selected": "rgba(107,124,184,0.14)",
-    "checkbox_label_border_color": "#262d39",
-    "checkbox_label_border_color_selected": "#6b7cb8",
-    "checkbox_label_text_color": "#aab1c2",
+    "checkbox_label_background_fill_selected": "rgba(143,176,255,0.12)",
+    "checkbox_label_border_color": "#1f2633",
+    "checkbox_label_border_color_selected": "#8fb0ff",
+    "checkbox_label_text_color": "#b8bfd0",
 }
 THEME = THEME.set(**_DARK, **{f"{k}_dark": v for k, v in _DARK.items()})
 CSS = """
-body, gradio-app, .gradio-container { background: #0f1319 !important; }
-.gradio-container { max-width: none !important; padding: 0 !important; }
+body, gradio-app, .gradio-container {
+  background-color: #0a0d14 !important;
+  background-image:
+    linear-gradient(rgba(120,140,200,0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(120,140,200,0.045) 1px, transparent 1px) !important;
+  background-size: 44px 44px !important; }
+.gradio-container { max-width: none !important; padding: 0 !important; font-size: 14px; }
+.card { gap: 8px !important; }
+.side .prose { font-size: 12px !important; line-height: 1.55 !important; }
+.mid .prose p { font-size: 14px; }
+.examples label { padding: 6px 10px !important; font-size: 14px; }
+.mid { gap: 12px !important; }
 .gradio-container .main, .gradio-container .fillable, .app { max-width: none !important;
   padding: 0 !important; }
-.res { min-width: 460px !important; flex: 0 0 520px !important; }
-.res .prose, .side .prose { overflow-wrap: anywhere; }
 footer { display: none !important; }
 .shell { gap: 0 !important; min-height: 100vh; flex-wrap: nowrap !important; }
-.side { background: #0c1015 !important; border-right: 1px solid #262d39 !important;
-  padding: 20px 16px !important; min-width: 250px !important; max-width: 280px !important; }
-.mid { padding: 26px 34px !important; min-width: 0 !important; }
-.res { background: #0c1015 !important; border-left: 1px solid #262d39 !important;
-  padding: 20px 22px !important; min-width: 420px !important; max-width: 560px !important; }
+.side { background: #0c1018 !important; border-right: 1px solid #1a212d !important;
+  padding: 18px 14px !important; min-width: 250px !important; max-width: 270px !important; }
+.mid { padding: 28px 34px !important; min-width: 0 !important; background: transparent !important; }
+.res { background: radial-gradient(520px 170px at 12% 0, rgba(90,150,210,0.17), transparent 70%),
+  #0c1018 !important; border-left: 1px solid #1a212d !important; padding: 20px 22px !important;
+  min-width: 470px !important; max-width: 560px !important; flex: 0 0 520px !important; }
 h1, h2, h3 { font-family: 'Cormorant Garamond', serif !important; font-weight: 600 !important;
-  color: #e6e9f0 !important; }
-h1 { font-size: 22px !important; } h2 { font-size: 34px !important; line-height: 1.1 !important; }
-h3 { font-size: 26px !important; }
-.prose, .prose * { color: #aab1c2; } .prose strong { color: #e6e9f0; }
-.lab { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #8590a2;
-  margin: 16px 0 8px; }
-.card { background: #151a22 !important; border: 1px solid #262d39 !important;
-  border-radius: 8px !important; padding: 16px !important; }
+  color: #eef0f6 !important; }
+h2 { font-size: 36px !important; line-height: 1.1 !important; }
+h3 { font-size: 28px !important; }
+.prose, .prose * { color: #aab1c2; } .prose strong { color: #eef0f6; }
+.side .prose, .res .prose { overflow-wrap: anywhere; }
+.lab { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #8d95a8;
+  margin: 6px 0 2px; }
+.brand { display: flex; align-items: center; gap: 10px; font-family: 'Cormorant Garamond', serif;
+  font-size: 23px; font-weight: 600; color: #eef0f6; white-space: nowrap; }
+.logo { width: 28px; height: 28px; border-radius: 8px; background: #5b8def; color: #fff;
+  display: grid; place-items: center; font-size: 15px; font-family: 'DM Sans', sans-serif; }
+.card { background: #11151d !important; border: 1px solid #1f2633 !important;
+  border-radius: 14px !important; padding: 16px !important; }
 .form, .card .block, .card fieldset, .card .wrap, .styler {
   background: transparent !important; border-color: transparent !important;
   box-shadow: none !important; }
-.card label > span, .card .block-title { color: #8590a2 !important; }
-textarea, input[type=text] { color: #d3d8e2 !important; font-size: 16px !important;
-  background: #0f1319 !important; border: 1px solid #262d39 !important;
-  border-radius: 6px !important; }
-button.primary { white-space: nowrap !important; border-radius: 6px !important; }
+.card label > span, .card .block-title { color: #8d95a8 !important; letter-spacing: .06em; }
+textarea, input[type=text] { color: #e6e9f0 !important; font-size: 15px !important;
+  background: #0b0e14 !important; border: 1px solid #1f2633 !important;
+  border-radius: 10px !important; }
+button.primary { white-space: nowrap !important; border-radius: 10px !important;
+  font-weight: 600 !important; width: 100% !important; padding: 11px !important; }
+button.newcheck { background: transparent !important; border: 1px solid #5b8def !important;
+  color: #b6caff !important; border-radius: 999px !important; margin: 14px 0 0 !important; }
+button.chip { background: #11151d !important; border: 1px solid #1f2633 !important;
+  color: #c3cde8 !important; border-radius: 999px !important; min-width: 0 !important;
+  padding: 6px 14px !important; flex: 0 0 auto !important; }
+button.chip:hover { border-color: #5b8def !important; }
+.chips { flex-wrap: wrap !important; gap: 8px !important; }
+button.tabbtn { background: transparent !important; border: 1px solid #263044 !important;
+  color: #aab1c2 !important; border-radius: 999px !important; min-width: 0 !important;
+  padding: 5px 14px !important; flex: 0 0 auto !important; }
+button.tabbtn.on { background: rgba(91,141,239,0.2) !important; border-color: #5b8def !important;
+  color: #fff !important; }
+button.export { background: #11151d !important; border: 1px solid #263044 !important;
+  color: #c3cde8 !important; border-radius: 8px !important; min-width: 0 !important;
+  flex: 0 0 auto !important; }
+.reshead { align-items: center !important; flex-wrap: nowrap !important; }
+.examples label { background: transparent !important; border: 0 !important;
+  border-radius: 8px !important; padding: 8px 10px !important; color: #b8bfd0 !important;
+  gap: 10px !important;
+  display: flex !important; align-items: center !important; }
+.examples label.selected { background: rgba(91,141,239,0.14) !important; color: #fff !important; }
+.examples input { display: none !important; }
+.examples label::before { content: ""; width: 9px; height: 9px; border-radius: 50%;
+  background: var(--dot); flex: 0 0 9px; }
+.examples label:nth-of-type(1) { --dot: #e8c547; }
+.examples label:nth-of-type(2) { --dot: #ef6b6b; }
+.examples label:nth-of-type(3) { --dot: #4cc38a; }
+.examples label:nth-of-type(4) { --dot: #8fa3c0; }
+.examples .wrap { gap: 2px !important; }
+#res-panel[data-tab=evidence] .sec-claims, #res-panel[data-tab=scores] .sec-claims,
+#res-panel[data-tab=scores] .sec-evidence { display: none !important; }
+.run .chipline span { background: #181e29; border-radius: 6px; padding: 3px 9px;
+  margin: 0 6px 6px 0; display: inline-block; font-size: 12px; color: #aab1c2; }
 """
+
+_SHOW = {"claims": "all", "evidence": "evidence", "scores": "scores"}
+
+
+def tab_js(name: str) -> str:
+    return (
+        "() => { const p = document.getElementById('res-panel'); "
+        f"p.dataset.tab = '{name}'; "
+        "document.querySelectorAll('.tabbtn').forEach(b => b.classList.remove('on')); "
+        f"document.getElementById('tab-{name}').classList.add('on'); }}"
+    )
+
+
+EXPORT_JS = """() => {
+  const take = s => Array.from(document.querySelectorAll(s)).map(e => e.innerHTML).join('');
+  const html = '<!doctype html><meta charset="utf-8"><title>IndicRAG-Hallu report</title>' +
+    '<body style="background:#0a0d14;color:#e6e9f0;font-family:sans-serif;max-width:780px;' +
+    'margin:24px auto;padding:0 16px"><h2 style="font-weight:600">IndicRAG-Hallu report</h2>' +
+    take('.rep-answer') + take('.rep-part') + '</body>';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([html], {type: 'text/html'}));
+  a.download = 'indicrag-hallu-report.html';
+  a.click();
+}"""
+
+
+def short_label(label: str) -> str:
+    """The example's short name for the sidebar: ``"2. Changed number caught by the typed
+    check"`` -> ``"Changed number caught"``."""
+    name = re.sub(r"^\d+\.\s*", "", label).split(":")[0]
+    return name.replace(" by the typed check", "")
+
+
+CHIP_NAMES = ["Date", "Number", "Faithful", "Limitation"]
+
+
+def chip_name(i: int, label: str) -> str:
+    name = CHIP_NAMES[i] if len(CHIP_NAMES) == len(LABELS) else short_label(label)
+    return f"{i + 1} – {name}"
 
 
 def pipeline_steps() -> str:
     steps = [
-        "Retrieve top-3 passages",
-        "Split the answer into claims",
-        "Score each claim against the evidence",
-        "Check numbers and dates",
-        "Decide the verdict",
+        "Retrieve top-3",
+        "Split claims",
+        "Score vs evidence",
+        "Check numbers",
+        "Decide verdict",
     ]
     return "".join(
-        '<div style="display:flex;gap:10px;align-items:center;color:#8590a2;font-size:12px;'
-        'padding:4px 0"><span style="width:18px;height:18px;border-radius:50%;'
-        "border:1px solid #262d39;display:grid;place-items:center;font-size:10px;"
-        f'color:#8f9bd0">{i}</span>{s}</div>'
+        '<div style="display:flex;gap:10px;align-items:center;color:#aab1c2;font-size:13px;'
+        'padding:5px 0"><span style="width:20px;height:20px;border-radius:50%;'
+        "border:1px solid #2a3344;display:grid;place-items:center;font-size:11px;"
+        f'color:#8fb0ff">{i}</span>{s}</div>'
         for i, s in enumerate(steps, 1)
     )
 
@@ -362,41 +458,113 @@ def label(text: str) -> str:
     return f'<div class="lab">{escape(text)}</div>'
 
 
+def footer() -> str:
+    t = thresholds()
+    th = f"entail {t.entail:.2f} · contradict {t.contradict:.2f}" if t else "default thresholds"
+    return (
+        '<div style="border-top:1px solid #1a212d;padding-top:12px;margin-top:24px;'
+        'color:#8d95a8;font-size:12px;line-height:1.7">'
+        '<b style="color:#e6e9f0">Language</b> Hindi · IndicQA<br>'
+        f"Thresholds {th}<br>We check the evidence, not the world.</div>"
+    )
+
+
+def last_run(seconds: dict[str, float] | None = None, commit: str | None = None) -> str:
+    """The "Last run" box: each stage's time for a live check, or the commit a checked example
+    came from; before anything was checked it says so."""
+    chips = []
+    if seconds:
+        for k in ("load", "retrieve", "generate", "check"):
+            chips.append(f"{k} {seconds[k]:.1f} s" if k in seconds else f"{k} —")
+    if commit:
+        chips.append(f"commit {commit}")
+    body = "".join(f"<span>{escape(c)}</span>" for c in chips) or (
+        "<span>nothing checked yet</span>"
+    )
+    return (
+        '<div class="run"><div class="lab" style="margin-top:0">Last run</div>'
+        f'<div class="chipline">{body}</div>'
+        '<div style="color:#8d95a8;font-size:13px;margin-top:6px">Highlights in the answer follow '
+        'the verdict: <span style="color:#7fd9ab">green</span> supported, '
+        '<span style="color:#f58a8a">red</span> not supported.</div></div>'
+    )
+
+
+def example_run() -> str:
+    commit = str(SOURCE.get("git_commit") or "")[:7] or None
+    return last_run(None, commit)
+
+
+START = initial()
+
 with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
     with gr.Row(elem_classes="shell", equal_height=False):
         with gr.Column(scale=0, min_width=250, elem_classes="side"):
-            gr.Markdown("# IndicRAG-Hallu")
+            gr.HTML('<div class="brand"><div class="logo">✓</div>IndicRAG-Hallu</div>')
+            new = gr.Button("＋ New check", elem_classes="newcheck")
             gr.HTML(label("Checked examples"))
-            pick = gr.Dropdown(LABELS, show_label=False, value=START[0])
+            pick = gr.Radio(
+                [(short_label(x), x) for x in LABELS],
+                show_label=False,
+                value=START[0],
+                elem_classes="examples",
+            )
             note = gr.Markdown(START[3])
             gr.HTML(label("How it works") + pipeline_steps())
             gr.HTML(label("Legend") + render_legend())
-            gr.HTML(label("Corpus"))
-            gr.Markdown("Hindi · IndicQA (Hindi Wikipedia) · M1 progress demo\n\n" + source_note())
+            gr.HTML(footer())
+            gr.Markdown(source_note())
         with gr.Column(scale=3, elem_classes="mid"):
             gr.Markdown("## Does the evidence actually say that?")
             gr.Markdown(
-                "Ask a question, paste or generate an answer, and see which parts of it the "
-                "**retrieved evidence** supports."
+                "Ask a question, paste or generate an answer, and see which parts of the answer "
+                "the **retrieved evidence** supports."
             )
-            with gr.Group(elem_classes="card"):
+            with gr.Column(elem_classes="card"):
                 q = gr.Textbox(label="प्रश्न (question)", value=START[1])
+            with gr.Column(elem_classes="card"):
                 a = gr.Textbox(label="उत्तर (answer to check)", lines=3, value=START[2])
+                out_answer = gr.HTML(START[5], elem_classes="rep-answer")
                 g = gr.Checkbox(
                     label="Generate the answer with the local LLM (1–4 min more on CPU)"
                 )
-                btn = gr.Button("Check (live, ~20 s on CPU)", variant="primary")
-            out_answer = gr.HTML(START[5])
-        with gr.Column(scale=2, min_width=420, elem_classes="res"):
-            gr.Markdown("### Result")
-            out_summary = gr.HTML(START[4])
-            gr.HTML(label("Claims"))
-            out_claims = gr.HTML(START[6])
-            gr.HTML(label("Retrieved evidence"))
-            out_passages = gr.HTML(START[7])
-    outputs = [out_summary, out_answer, out_claims, out_passages]
+                btn = gr.Button("Check · live, ~20 s on CPU", variant="primary")
+            gr.HTML(label("Try an example"))
+            with gr.Row(elem_classes="chips"):
+                chips = [
+                    gr.Button(chip_name(i, x), elem_classes="chip", size="sm")
+                    for i, x in enumerate(LABELS)
+                ]
+            with gr.Column(elem_classes="card"):
+                out_run = gr.HTML(START[8])
+        with gr.Column(scale=2, min_width=470, elem_classes="res", elem_id="res-panel"):
+            with gr.Row(elem_classes="reshead"):
+                gr.Markdown("### Result")
+                export = gr.Button("Export report", elem_classes="export", size="sm")
+            with gr.Row(elem_classes="chips"):
+                tabs = {
+                    "claims": gr.Button("Claims", elem_id="tab-claims", elem_classes="tabbtn on"),
+                    "evidence": gr.Button(
+                        "Evidence", elem_id="tab-evidence", elem_classes="tabbtn"
+                    ),
+                    "scores": gr.Button("Scores", elem_id="tab-scores", elem_classes="tabbtn"),
+                }
+            out_summary = gr.HTML(START[4], elem_classes="rep-part")
+            with gr.Column(elem_classes="sec-claims"):
+                gr.HTML(label("Claims"))
+                out_claims = gr.HTML(START[6], elem_classes="rep-part")
+            with gr.Column(elem_classes="sec-evidence"):
+                gr.HTML(label("Retrieved evidence"))
+                out_passages = gr.HTML(START[7], elem_classes="rep-part")
+    outputs = [out_summary, out_answer, out_claims, out_passages, out_run]
     btn.click(check, [q, a, g], outputs)
     pick.input(open_example, [pick], [q, a, note, *outputs])
+    for i, chip in enumerate(chips):
+        chip.click(partial(choose, i), None, [pick, q, a, note, *outputs])
+    new.click(new_check, None, [pick, q, a, note, *outputs])
+    for name, tab in tabs.items():
+        tab.click(None, None, None, js=tab_js(name))
+    export.click(None, None, None, js=EXPORT_JS)
 
 
 def preload() -> float:
