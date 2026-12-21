@@ -15,6 +15,7 @@ Dated log of what was done, what broke, and what's next. Newest first.
 from `results/m1/guard_natural.json`, with distinct line styles and markers,
 the chosen threshold, regression tests and a link under D-061 explaining
 the proxy-faithful limitation.
+- **Verified BibTeX bibliography (#130).** Added `docs/refs.bib` with all 17 works from sections 1 and 2 of `docs/related_work.md`, copied from official ACL Anthology and arXiv citation exports. Used ACL proceedings entries where available, retained linked arXiv identifiers in `eprint`, and shortened citation keys. Added `tests/test_refs_bib.py` to check unique keys and coverage of every linked ACL and arXiv identifier using `re`, with no new dependencies. Metadata differences are to be documented in the PR. No changes to `results/`.
 
 ---
 
