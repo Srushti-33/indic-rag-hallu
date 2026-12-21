@@ -367,6 +367,19 @@ button.primary { white-space: nowrap !important; border-radius: 10px !important;
   font-weight: 600 !important; width: 100% !important; padding: 11px !important; }
 button.newcheck { background: transparent !important; border: 1px solid #5b8def !important;
   color: #b6caff !important; border-radius: 999px !important; margin: 14px 0 0 !important; }
+/* Gradio's Settings panel: same palette as the page, plain sans headings */
+.api-docs-wrap h1, .api-docs-wrap h2, .api-docs-wrap h3 {
+  font-family: 'DM Sans', sans-serif !important; font-size: 17px !important;
+  font-weight: 600 !important; line-height: 1.3 !important; }
+.api-docs-wrap h2 a, .api-docs-wrap h2 span { color: #8fb0ff !important; }
+.api-docs-wrap .api-docs > .wrap, .api-docs-wrap .api-docs .wrap { background: #0c1018 !important;
+  border-left: 1px solid #1a212d !important; box-shadow: -10px 0 30px rgba(0,0,0,0.55) !important; }
+.api-docs-wrap .banner-wrap, .api-docs-wrap .banner-wrap + * { border-color: #1a212d !important; }
+.api-docs-wrap button { border-radius: 8px !important; }
+button.settingsbtn { background: transparent !important; border: 0 !important;
+  justify-content: flex-start !important; color: #b8bfd0 !important; padding: 8px 10px !important;
+  border-radius: 8px !important; box-shadow: none !important; margin-top: 10px !important; }
+button.settingsbtn:hover { background: rgba(91,141,239,0.12) !important; color: #fff !important; }
 button.chip { background: #151b27 !important; border: 1px solid #1f2633 !important;
   color: #c3cde8 !important; border-radius: 999px !important; min-width: 0 !important;
   padding: 6px 14px !important; flex: 0 0 auto !important; }
@@ -422,6 +435,16 @@ EXPORT_JS = """() => {
   a.href = URL.createObjectURL(new Blob([html], {type: 'text/html'}));
   a.download = 'indicrag-hallu-report.html';
   a.click();
+}"""
+
+
+# Gradio's own Settings panel (theme, language, run history) opens from the footer link, which the
+# page hides; the sidebar button clicks it, or opens the same view by URL if it is not there.
+SETTINGS_JS = """() => {
+  const b = document.querySelector('footer .settings, footer button.settings');
+  if (b) { b.click(); } else {
+    const u = new URL(window.location.href); u.searchParams.set('view', 'settings');
+    window.location.href = u.toString(); }
 }"""
 
 
@@ -516,6 +539,7 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
             gr.HTML(label("How it works") + pipeline_steps())
             gr.HTML(label("Legend") + render_legend())
             gr.HTML(footer())
+            settings = gr.Button("⚙  Settings", elem_classes="settingsbtn")
             gr.Markdown(source_note())
         with gr.Column(scale=3, elem_classes="mid"):
             gr.Markdown("## Does the evidence actually say that?")
@@ -568,6 +592,7 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
     for name, tab in tabs.items():
         tab.click(None, None, None, js=tab_js(name))
     export.click(None, None, None, js=EXPORT_JS)
+    settings.click(None, None, None, js=SETTINGS_JS)
 
 
 def preload() -> float:
