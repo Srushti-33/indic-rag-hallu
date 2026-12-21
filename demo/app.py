@@ -333,11 +333,13 @@ body, gradio-app, .gradio-container {
   padding: 0 !important; }
 footer { display: none !important; }
 .shell { gap: 0 !important; min-height: 100vh; flex-wrap: nowrap !important; }
-.side { background: #0c1018 !important; border-right: 1px solid #1a212d !important;
+.side { background: #090c12 !important; border-right: 1px solid #1a212d !important;
+  box-shadow: 8px 0 28px rgba(0,0,0,0.5) !important; z-index: 2;
   padding: 18px 14px !important; min-width: 250px !important; max-width: 270px !important; }
 .mid { padding: 28px 34px !important; min-width: 0 !important; background: transparent !important; }
 .res { background: radial-gradient(520px 170px at 12% 0, rgba(90,150,210,0.17), transparent 70%),
-  #0c1018 !important; border-left: 1px solid #1a212d !important; padding: 20px 22px !important;
+  #090c12 !important; border-left: 1px solid #1a212d !important;
+  box-shadow: -8px 0 28px rgba(0,0,0,0.5) !important; padding: 20px 22px !important;
   min-width: 470px !important; max-width: 560px !important; flex: 0 0 520px !important; }
 h1, h2, h3 { font-family: 'Cormorant Garamond', serif !important; font-weight: 600 !important;
   color: #eef0f6 !important; }
@@ -351,7 +353,8 @@ h3 { font-size: 28px !important; }
   font-size: 23px; font-weight: 600; color: #eef0f6; white-space: nowrap; }
 .logo { width: 28px; height: 28px; border-radius: 8px; background: #5b8def; color: #fff;
   display: grid; place-items: center; font-size: 15px; font-family: 'DM Sans', sans-serif; }
-.card { background: #11151d !important; border: 1px solid #1f2633 !important;
+.card { background: #151b27 !important; border: 1px solid #273044 !important;
+  box-shadow: 0 8px 22px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.04) !important;
   border-radius: 14px !important; padding: 16px !important; }
 .form, .card .block, .card fieldset, .card .wrap, .styler {
   background: transparent !important; border-color: transparent !important;
@@ -364,7 +367,7 @@ button.primary { white-space: nowrap !important; border-radius: 10px !important;
   font-weight: 600 !important; width: 100% !important; padding: 11px !important; }
 button.newcheck { background: transparent !important; border: 1px solid #5b8def !important;
   color: #b6caff !important; border-radius: 999px !important; margin: 14px 0 0 !important; }
-button.chip { background: #11151d !important; border: 1px solid #1f2633 !important;
+button.chip { background: #151b27 !important; border: 1px solid #1f2633 !important;
   color: #c3cde8 !important; border-radius: 999px !important; min-width: 0 !important;
   padding: 6px 14px !important; flex: 0 0 auto !important; }
 button.chip:hover { border-color: #5b8def !important; }
