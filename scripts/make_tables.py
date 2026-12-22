@@ -171,6 +171,15 @@ def _cv(det: dict) -> str:
     return f"{ks.pop()}-fold CV" if len(ks) == 1 and None not in ks else "CV"
 
 
+def flag_everything_val(val: dict) -> str:
+    """Scale reference on val: the stored response F1 of flagging every answer."""
+    fe = (val.get("flag_everything") or {}).get("pooled") or {}
+    return (
+        f"Reference: flagging every answer as hallucinated gives response F1 {f(fe.get('f1'))} "
+        f"({fe.get('positives', '—')} of {fe.get('n', '—')} records hallucinated)."
+    )
+
+
 def _detection_tables(val: dict, types: tuple[str, ...], labels: dict | None = None) -> list[str]:
     """Detection table (one row per system), the flag-everything reference, and span F1 by
     error type: k-fold CV for our systems and B1 (D-032), zero-shot for B2 (D-035).
@@ -194,11 +203,9 @@ def _detection_tables(val: dict, types: tuple[str, ...], labels: dict | None = N
             f"{f(r.get('balanced_accuracy'))} | {f(r.get('auroc'))} | {f(sp.get('span_f1'))} | "
             f"{f(sp.get('token_iou'))} | {f(sp.get('exact_f1'))} |"
         )
-    fe = (val.get("flag_everything") or {}).get("pooled") or {}
     lines += [
         "",
-        f"Reference: flagging every answer as hallucinated gives response F1 {f(fe.get('f1'))} "
-        f"({fe.get('positives', '—')} of {fe.get('n', '—')} records hallucinated).",
+        flag_everything_val(val),
         "",
         f"| Span F1 by error type (val; {cv_name} unless zero-shot) | "
         + " | ".join(names[k] for k in names if k in det)

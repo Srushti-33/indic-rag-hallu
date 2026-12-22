@@ -7,12 +7,16 @@ Writes one ``<table>.tex`` per entry of ``TABLES`` and ``PROVENANCE.json`` (this
 and the hash of every source). A file holds a booktabs ``tabular`` only: the paper owns the
 float, the caption and the label, and needs ``\usepackage{booktabs}``.
 
-The paper is private and this repo is public, so nothing is written to a path of this repo
-that git would track; a clone of the paper repo in the gitignored ``paper/`` is fine.
+The paper is private and this repo is public, so nothing is written to a path that git would
+track in this repo or in a linked worktree of it; a clone of the paper repo in the gitignored
+``paper/`` is fine. A separate clone of this repo elsewhere cannot be told from any other
+repository, so it is not detected.
 
-Loading rules: a missing or malformed value stops the export and names the file and the key,
-before anything is written. A metric that is ``null`` in the source is undefined there, and
-prints as a dash. Names and rounding are those of ``make_tables.py``.
+Loading rules: a missing or malformed value, a system that a table requires and the source
+lacks, or a source made with uncommitted changes stops the export and names the file, before
+anything is written. A metric that is ``null`` in the source is undefined there, and prints as
+a dash; so does a cell that does not apply (the question count of an average). Names
+and rounding are those of ``make_tables.py``.
 
 To add a table: write a function ``Source -> Tabular`` and add one line to ``TABLES``.
 """
@@ -126,12 +130,14 @@ def tex(text: str) -> str:
 
 @dataclass
 class Tabular:
-    """Plain-text cells; ``groups`` of rows are separated by a rule. ``notes`` become comments."""
+    """Plain-text cells; ``groups`` of rows are separated by a rule. ``notes`` become comments.
+    Tables whose ``setup`` differs say that they cannot be compared."""
 
     columns: str
     header: list[str]
     groups: list[list[list[str]]]
     notes: list[str] = field(default_factory=list)
+    setup: str | None = None
 
     def render(self) -> str:
         def line(cells: list[str]) -> str:
@@ -182,7 +188,7 @@ def retrieval_languages(src: Source) -> Tabular:
         raise ExportError(f"{src.name}: languages and per_language list different languages")
     return Tabular(
         columns="lr" + "r" * len(metrics),
-        header=["Language", "Questions", *metrics.values()],
+        header=["Language", "Answerable questions", *metrics.values()],
         groups=[
             [
                 row(language(src, lg), questions("per_language", lg), "per_language", lg)
@@ -196,30 +202,56 @@ def retrieval_languages(src: Source) -> Tabular:
         ],
         notes=[
             f"Embedder: {src.text(*base, 'model_id')}.",
-            "Questions = answerable questions; unanswerable ones are excluded (D-040).",
+            "Unanswerable questions are excluded (D-040).",
         ],
     )
 
 
-def systems(src: Source, labels: dict[str, str]) -> tuple[list[tuple[str, str, str]], list[str]]:
+def setup(src: Source) -> str:
+    """What the numbers of a val run depend on besides the systems, as the run stored it."""
+    verifiers = src.get("typed", "verifiers")
+    if not isinstance(verifiers, list) or not all(isinstance(v, str) for v in verifiers):
+        raise ExportError(f"{src.name}: typed > verifiers is not a list of names")
+    return (
+        f"retriever {src.text('embedder', 'model_id')}; NLI {src.text('nli', 'model_id')}; typed "
+        f"checks {', '.join(verifiers) or 'none'} against {src.text('typed', 'scope')!r} evidence"
+    )
+
+
+def systems(
+    src: Source, labels: dict[str, str], required: tuple[str, ...]
+) -> tuple[list[tuple[str, str, str]], list[str]]:
     """(key, short name, reported block) of every system in the file, in make_tables.py's order,
-    and a note with the full name of each. The short name stops at the first "(" or ":"."""
+    and the notes every detection table carries: the records, the flag-everything reference and
+    the full name of each system. The short name stops at the first "(" or ":"."""
     found = src.table("detection_val")
+    if missing := [key for key in required if key not in found]:
+        raise ExportError(f"{src.name}: detection_val lacks the required systems {missing}")
     names = {**mt.M1_SYSTEMS, **labels}
     if unknown := sorted(set(found) - set(names)):
         raise ExportError(f"{src.name}: no name in make_tables.M1_SYSTEMS for {unknown}")
-    out, notes = [], []
+    fe = ("flag_everything", "pooled")
+    for key in ("positives", "n"):
+        src.count(*fe, key)
+    if src.metric(*fe, "f1") == DASH:
+        raise ExportError(f"{src.name}: flag_everything > pooled > f1 is null")
+    out, notes = [], [f"Records: {src.count('pilot_records')}.", mt.flag_everything_val(src.data)]
     for key, full in names.items():
         if key in found:
             short = full.split("(")[0].split(":")[0].strip()
-            out.append((key, short, mt.block_name(src.table("detection_val", key))))
+            block = mt.block_name(src.table("detection_val", key))
+            if block == "cross_validated" and int(src.count("detection_val", key, block, "k")) < 2:
+                raise ExportError(f"{src.name}: detection_val > {key} > {block} > k is below 2")
+            out.append((key, short, block))
             notes.append(f"{short} = {full}")
     if len({short for _, short, _ in out}) < len(out):
         raise ExportError(f"{src.name}: two systems have the same short name")
+    if "ours_c2_guard" in found:
+        notes.append(mt.GUARD_NOTE)
     return out, notes
 
 
-def detection(src: Source, labels: dict[str, str]) -> Tabular:
+def detection(src: Source, labels: dict[str, str], required: tuple[str, ...]) -> Tabular:
     """Every system: response-level and span-level metrics, and how its threshold was set."""
     response = {
         "precision": "P",
@@ -230,7 +262,7 @@ def detection(src: Source, labels: dict[str, str]) -> Tabular:
     }
     spans = {"span_f1": "Span F1", "token_iou": "Token IoU", "exact_f1": "Exact F1"}
     rows = []
-    found, notes = systems(src, labels)
+    found, notes = systems(src, labels, required)
     for key, short, block in found:
         at = ("detection_val", key, block)
         cv = block == "cross_validated"
@@ -243,13 +275,15 @@ def detection(src: Source, labels: dict[str, str]) -> Tabular:
             ]
         )
     header = ["System", "Thresholds", *response.values(), *spans.values()]
-    return Tabular("ll" + "r" * (len(header) - 2), header, [rows], notes)
+    return Tabular("ll" + "r" * (len(header) - 2), header, [rows], notes, setup(src))
 
 
-def span_types(src: Source, labels: dict[str, str], types: tuple[str, ...]) -> Tabular:
+def span_types(
+    src: Source, labels: dict[str, str], required: tuple[str, ...], types: tuple[str, ...]
+) -> Tabular:
     """Span F1 by error type, for the systems that predict a type."""
     rows, untyped = [], []
-    found, notes = systems(src, labels)
+    found, notes = systems(src, labels, required)
     for key, short, block in found:
         at = ("detection_val", key, block, "spans_by_type")
         if set(src.table(*at)) == {"ALL"}:
@@ -258,7 +292,7 @@ def span_types(src: Source, labels: dict[str, str], types: tuple[str, ...]) -> T
         rows.append([short, *(src.metric(*at, t, "span_f1") for t in types)])
     if untyped:
         notes.append(f"Left out, they predict no error type: {', '.join(untyped)}.")
-    return Tabular("l" + "r" * len(types), ["System", *types], [rows], notes)
+    return Tabular("l" + "r" * len(types), ["System", *types], [rows], notes, setup(src))
 
 
 def injection_coverage(src: Source) -> Tabular:
@@ -282,33 +316,55 @@ def injection_coverage(src: Source) -> Tabular:
     )
 
 
-ENTITY_LABELS = {"ours_c2": mt.M1_C2_ENTITY}
+# What a detection table must hold, so that a system that did not run is an error, not a gap
+VAL_HI = {
+    "labels": {},
+    "required": (
+        "ours_c2",
+        "ours_c2_guard",
+        "ours",
+        "b1_sentence_nli",
+        "b2_lettucedetect",
+        "b3_judge",
+        "b4_max_token_entropy",
+        "b4_ccp",
+        "b5_translate_test",
+    ),
+}
+VAL_HI_ENTITY = {
+    "labels": {"ours_c2": mt.M1_C2_ENTITY},
+    "required": ("ours_c2", "ours", "b1_sentence_nli", "b2_lettucedetect"),
+}
 
 # file name -> (source JSON, builder)
 TABLES: dict[str, tuple[Path, Callable[[Source], Tabular]]] = {
     "retrieval_val": (mt.RETRIEVAL_VAL, retrieval_languages),
-    "detection_val_hi": (mt.M1_VAL, partial(detection, labels={})),
-    "detection_val_hi_entity": (mt.M1_ENTITY, partial(detection, labels=ENTITY_LABELS)),
+    "detection_val_hi": (mt.M1_VAL, partial(detection, **VAL_HI)),
+    "detection_val_hi_entity": (mt.M1_ENTITY, partial(detection, **VAL_HI_ENTITY)),
     "span_types_val_hi": (
         mt.M1_VAL,
-        partial(span_types, labels={}, types=("NUMERICAL", "TEMPORAL")),
+        partial(span_types, **VAL_HI, types=("NUMERICAL", "TEMPORAL")),
     ),
     "span_types_val_hi_entity": (
         mt.M1_ENTITY,
-        partial(span_types, labels=ENTITY_LABELS, types=("ENTITY", "LOCATION")),
+        partial(span_types, **VAL_HI_ENTITY, types=("ENTITY", "LOCATION")),
     ),
     "injection_coverage_val": (INJECTION_COVERAGE, injection_coverage),
 }
 
 
-def render_table(src: Source, build: Callable[[Source], Tabular]) -> str:
-    table = build(src)
+def render_table(src: Source, table: Tabular, others: Iterable[str] = ()) -> str:
+    """The file of one table; ``others`` are the tables made with a different setup."""
+    setups = [f"Setup: {table.setup}."] if table.setup else []
+    if others := ", ".join(others):
+        setups.append(f"Different setup, do not compare with: {others}.")
     comments = [
         f"Command: {COMMAND}",
         f"Source: {src.name}",
         f"Source content sha256: {mt.summary_sha256(src.data)}",
         f"Run: {src.text('run_id')}, commit {src.text('git_commit')}",
         f"Data: {src.text('label')}",
+        *setups,
         *table.notes,
     ]
     # one line each: a line break in a value would end the comment
@@ -318,24 +374,56 @@ def render_table(src: Source, build: Callable[[Source], Tabular]) -> str:
 
 def render_all() -> tuple[dict[str, str], dict[str, dict[str, str]]]:
     """Every table's text by file name, and the hash of its source."""
-    files, tables = {}, {}
+    built = {}
     for name, (path, build) in TABLES.items():
         src = Source(path)
-        files[f"{name}.tex"] = render_table(src, build)
-        tables[f"{name}.tex"] = {src.name: mt.summary_sha256(src.data)}
+        if src.get("dirty") is not False:
+            raise ExportError(
+                f"{src.name}: dirty is {src.data['dirty']!r}, not false: the run had uncommitted "
+                "changes, so its commit does not say what made these numbers"
+            )
+        built[f"{name}.tex"] = (src, build(src))
+    files, tables = {}, {}
+    for name, (src, table) in built.items():
+        others = [n for n, (_, t) in built.items() if t.setup and t.setup != table.setup]
+        files[name] = render_table(src, table, others if table.setup else ())
+        tables[name] = {src.name: mt.summary_sha256(src.data)}
     return files, tables
+
+
+def _git(folder: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    # safe.directory: in Docker a mounted folder has another owner, and git would not answer
+    cmd = ["git", "-c", "safe.directory=*", "-C", str(folder), *args]
+    return subprocess.run(cmd, capture_output=True, text=True)
+
+
+def _common_dir(folder: Path) -> Path:
+    """The .git folder that a checkout shares with its linked worktrees."""
+    res = _git(folder, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    if res.returncode != 0:
+        raise ExportError(
+            f"refusing to write: git cannot say which repository {folder} belongs to "
+            f"({res.stderr.strip()})"
+        )
+    return Path(res.stdout.strip()).resolve()
+
+
+def checkout_of_this_repo(out: Path) -> Path | None:
+    """The checkout of this repo that ``out`` is in: this one, a linked worktree, or none.
+    A separate clone has its own .git folder and cannot be recognised."""
+    if out.is_relative_to(ROOT.resolve()):
+        return ROOT  # also for a paper clone in paper/: that folder must be ignored here
+    top = next((p for p in (out, *out.parents) if (p / ".git").exists()), None)
+    return top if top and _common_dir(top) == _common_dir(ROOT) else None
 
 
 def refuse_tracked(out: Path, names: Iterable[str]) -> None:
     """Stop if git would track any of the files, or cannot say (``out`` is resolved)."""
-    if not out.is_relative_to(ROOT.resolve()):
+    checkout = checkout_of_this_repo(out)
+    if checkout is None:
         return
     for name in names:
-        res = subprocess.run(
-            ["git", "-C", str(ROOT), "check-ignore", "-q", "--", str(out / name)],
-            capture_output=True,
-            text=True,
-        )
+        res = _git(checkout, "check-ignore", "-q", "--", str(out / name))
         if res.returncode != 0:
             why = res.stderr.strip() or "git would track it"
             raise ExportError(
