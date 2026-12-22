@@ -13,6 +13,10 @@
 #                         ("A, B और C": the words after the last comma are at most max_item_tokens).
 #                         By convention only "and" words: "but" words never join list items
 #                         (checked in review, not by the loader). D-070.
+# verb_cut                {words, forms, endings, not_verbs}: a listed conjunction is a cut point only
+#                         when the last word before it is a finite verb: one of the forms, or a longer
+#                         word with one of the endings that is not in not_verbs. For verb-final
+#                         languages; a verb it does not know leaves two clauses in one claim. D-073.
 # leading_demonstratives  "this/that" words dropped from the start of a claim when enough
 #                         of it remains (as the Hindi यह in the deck's worked example)
 # review                  native-speaker review, as for the prompts (prompt_review.yaml):
@@ -33,7 +37,50 @@ mr:
   # "also/too"), तर (also "then/if"), मात्र (also "only").
   conjunctions: [आणि, व, तसेच, परंतु, परन्तु]
   leading_demonstratives: [हा, ही, हे, तो, ती, ते]
-  # no list guard until the native review of the cuts (issue #147): आणि and व cut lists today
+  # D-073: a cut only after a finite verb, so lists and noun pairs stay whole. Past-tense verbs
+  # outside the forms (घडली, बनले) are missed: -ला/-ली/-ले also end many nouns (कला, दिल्ली, मुले).
+  verb_cut:
+    words: [आणि, व, तसेच]
+    forms:
+      - आहे
+      - आहेत
+      - आहोत
+      - होता
+      - होती
+      - होते
+      - होत्या
+      - होतं
+      - नाही
+      - नाहीत
+      - नव्हता
+      - नव्हती
+      - नव्हते
+      - नव्हत्या
+      - झाला
+      - झाली
+      - झाले
+      - झाल्या
+      - केला
+      - केली
+      - केले
+      - केल्या
+      - गेला
+      - गेली
+      - गेले
+      - गेल्या
+      - दिला
+      - दिली
+      - दिले
+      - दिल्या
+      - आला
+      - आली
+      - आले
+      - आल्या
+      - घेतला
+      - घेतली
+      - घेतले
+    endings: [तो, ते, तात]
+    not_verbs: [नेते, कार्यकर्ते, रस्ते, नाते, दाते, हस्ते, भारतात, प्रांतात, शेतात, हातात]
   review: {status: pending, reviewer: team}
 gu:
   mode: split

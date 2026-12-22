@@ -1141,3 +1141,21 @@ answers, "gold text is in the shown passages" is a stand-in for
 - **After.** Pass: T62 sizes for the other languages are fixed in their own decision. Fail: choose between a different labelling prompt for T62 (B3 as a baseline keeps its prompt, D-048) and dropping T62. A new prompt is tried on new questions, not on the 40 already checked. T63 does not train on T62 labels (D-053).
 - **Limits.** One checker and 40 answers: the rates are rough, decide only whether to go on, and are not reported as the judge's accuracy. Span overlap is recorded but not part of the pass mark.
 - **Code.** `scripts/t62_probe.py` (`sample`, `score`); `tests/test_t62_probe.py`.
+
+## D-073 · Marathi: cut at "आणि / व / तसेच" only after a finite verb (2026-12-22, T53, after reading the val cuts)
+
+- **Found.** The native review of the Marathi cuts (issue #147, #160) marked 7 of 14 examples wrong. Some are comma lists, which the Hindi list guard (D-070) would keep whole. Others are pairs without a comma ("कौशल्य आणि सामर्थ्याचे प्रतीक"), which it cannot see.
+- **Measured** (`scripts/measure_claim_cuts.py`, `results/m1/claim_cuts_mr.json`; 358 distinct T56 val answers, no model run). Cuts inside a sentence, `;` and "but" words included:
+  - every and-word cuts, as before: 113 cuts, 534 claims;
+  - with the list guard: 87 cuts, 508 claims, 25 answers changed;
+  - with the verb cut: 19 cuts, 440 claims, 82 answers changed.
+- **Which cuts are right is a provisional reading**, not a native speaker's: 20 of the 113 looked like two separate facts. The verb cut keeps 19 of the 20 and none of the other 93; the list guard keeps all 20 and leaves 67 of the others. The rule was written after reading these same answers, so this is not an estimate for new ones.
+- **Decision.** A `verb_cut` block in `configs/detection/decompose.yaml`, for Marathi only. `आणि`, `व` and `तसेच` are cut points only when the last word before them is a finite verb. Marathi puts the finite verb last, so a clause that ends there normally ends in one. A word counts as a finite verb if it is in `forms` (the copula, its negatives, and the common past forms of six verbs), or is longer than, and ends in, one of `endings` (-तो, -ते, -तात) and is not in `not_verbs`. `परंतु`, `परन्तु` and `;` cut as before. The Hindi list guard is not used for Marathi: a list ends in a noun, so the verb cut already covers it.
+- **What it misses.**
+  - Past-tense verbs outside `forms`, such as घडली, बनले, मिळवला: the one right cut lost is of this kind. The endings -ला, -ली and -ले are left out on purpose, because many nouns have them (कला, दिल्ली, मुले).
+  - Two facts that share one verb ("४ मजले आणि ३४० खोल्या आहेत") stay one claim, as the review asked.
+  - A noun in -ते or -तात that is not in `not_verbs` still cuts. That list holds common nouns, some of them seen before an and-word in the Marathi IndicQA passages; it is not complete. खाते is left out because it is also a verb ("eats").
+- **Cost.** As in D-070: a longer claim can hide a wrong fact behind a supported one, and the predicted span covers both. Before, a correct answer could be marked UNSUPPORTED because of a fragment no passage states. Neither effect is measured on verdicts; the gold set (T70) is the first place that can be done.
+- **Native check.** `docs/claim_cuts_mr.md` lists all 19 remaining cuts and a seeded sample of 30 of the 94 removed. The review status stays `pending` until a Marathi speaker has filled it in.
+- **Effect on results.** No committed detection result has Marathi claims from this rule or the old one except `results/m1/guard_natural.json` (D-061). That file was already out of date, since the refusal patterns changed after it was made, so it is made again, for all languages at once, before the guard is switched on in T64.
+- **Hindi** keeps its list guard. It is verb-final too and may cut pairs the same way; that is measured separately, before Hindi is run again in T64.
