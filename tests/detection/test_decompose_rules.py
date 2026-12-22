@@ -337,3 +337,29 @@ def test_an_empty_list_guard_block_is_the_same_as_none(tmp_path):
     path = tmp_path / "rules.yaml"
     path.write_text("hi:\n  mode: split\n  conjunctions: [और]\n  list_guard:\n", encoding="utf-8")
     assert load_rules.__wrapped__(str(path))["hi"].list_guard == ()
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        (
+            "मुंबई ही महाराष्ट्राची राजधानी आहे आणि नागपूर ही महाराष्ट्राची उपराजधानी आहे.",
+            ["मुंबई ही महाराष्ट्राची राजधानी आहे", "नागपूर ही महाराष्ट्राची उपराजधानी आहे"],
+        ),
+        (
+            "पृथ्वी सूर्याभोवती फिरते व चंद्र पृथ्वीभोवती फिरतो.",
+            ["पृथ्वी सूर्याभोवती फिरते", "चंद्र पृथ्वीभोवती फिरतो"],
+        ),
+        (
+            "सूर्य पूर्व दिशेला उगवतो आणि सूर्य पश्चिम दिशेला मावळतो.",
+            ["सूर्य पूर्व दिशेला उगवतो", "सूर्य पश्चिम दिशेला मावळतो"],
+        ),
+        (
+            "आई आणि बाबा घरी आले.",
+            ["आई आणि बाबा घरी आले"],
+        ),
+    ],
+)
+def test_marathi_native_review_examples(answer, expected):
+    """D-044 / #147: correctly handled examples validated during the Marathi review."""
+    assert claims(answer, "mr") == expected

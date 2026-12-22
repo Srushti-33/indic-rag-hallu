@@ -639,6 +639,7 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
 - **Forks.** Pull requests from forks are allowed (`allow_fork_prs`) so outside contributions can be reviewed. The workflow checks out the default branch explicitly, because review events would otherwise check out the pull request (Claude reads `CLAUDE.md` from `main`). On fork pull requests GitHub runs review and inline-comment events without secrets and with a read-only token, so the workflow skips those events there; `@claude` goes in a conversation comment (`issue_comment`), which runs in this repository with its secrets. The action refuses commands that would run the contributor's code (`restrict_untrusted_prs`, default on). Text in those pull requests still reaches Claude, which is why the job cannot push.
 - `tests/test_claude_workflow.py` fails if the triggers, permissions, pins, push ban or trigger restrictions change.
 - **Limits.** Heavy use counts against the same subscription limits as interactive Claude Code. It does not run on its own; someone has to ask.
+- **Model (2026-12-22, maintainer).** Reviews run on `claude-sonnet-5-6` at medium effort, set in `claude_args`. Before this the action chose its default (`claude-sonnet-5-5` in the run of 21 Dec). Claude Code added Sonnet 5.6 in 2.1.354 and the pinned v1.0.298 installs 2.1.345 (Codex on #162), so the pin moves to commit `42fe31c` of the action's `main` (installs 2.1.355; no release tag yet). Move it to the release tag once there is one.
 
 ## D-046 · Typed injection in every language (2026-12-14, T54)
 

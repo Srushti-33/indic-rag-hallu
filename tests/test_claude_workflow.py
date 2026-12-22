@@ -58,6 +58,12 @@ def test_permissions_are_review_only():
     assert '"Bash(git push:*)"' in args and '"mcp__github_file_ops"' in args
 
 
+def test_the_review_model_and_effort_are_fixed():
+    args = action_step()["with"]["claude_args"]
+    lines = [line.strip() for line in args.splitlines()]
+    assert "--model claude-sonnet-5-6" in lines and "--effort medium" in lines
+
+
 def test_every_action_is_pinned_to_a_commit():
     for step in job()["steps"]:
         if "uses" in step:
