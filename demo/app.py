@@ -393,48 +393,52 @@ button.newcheck { background: transparent !important; border: 1px solid #5b8def 
   left: var(--side-w, 250px) !important; right: 0 !important; width: auto !important;
   max-width: none !important; transform: none !important; margin: 0 !important; overflow-y: auto !important;
   padding: 26px 44px 40px !important; border: 0 !important; box-shadow: none !important;
-  background: radial-gradient(520px 170px at 14% 0, rgba(90,150,210,0.17), transparent 70%),
-    #0e0f12 !important; }
+  background: radial-gradient(520px 170px at 14% 0, var(--s-glow,rgba(90,150,210,0.17)), transparent 70%),
+    var(--s-bg,#0e0f12) !important; }
 .api-docs-wrap > .banner-wrap { max-width: 1060px; }
 .api-docs-wrap .banner-wrap:first-child button svg { width: 14px !important; height: 14px !important; }
 .api-docs-wrap h1, .api-docs-wrap h2, .api-docs-wrap h3 {
   font-family: 'DM Sans', sans-serif !important; font-size: 18px !important;
-  font-weight: 600 !important; line-height: 1.3 !important; color: #e4e6ea !important; }
-.api-docs-wrap .banner-wrap { background: #16181c !important; border: 1px solid #24272c !important;
+  font-weight: 600 !important; line-height: 1.3 !important; color: var(--s-ink,#e4e6ea) !important; }
+.api-docs-wrap .banner-wrap { background: var(--s-card,#16181c) !important; border: 1px solid var(--s-line,#24272c) !important;
   border-radius: 14px !important; margin: 0 0 14px !important; padding: 18px 20px !important;
-  box-shadow: 0 8px 22px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.04) !important; }
+  box-shadow: var(--s-shadow,0 8px 22px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.04)) !important; }
 .api-docs-wrap .banner-wrap:first-child { background: transparent !important; border: 0 !important;
   box-shadow: none !important; padding: 0 0 18px !important; }
 .api-docs-wrap .banner-wrap:first-child h2 { font-family: 'Cormorant Garamond', serif !important;
   font-size: 38px !important; display: flex; align-items: center; gap: 12px; }
-.api-docs-wrap .banner-wrap:first-child .url { color: #e8c547 !important; font-family: 'DM Sans' !important;
+.api-docs-wrap .banner-wrap:first-child .url { color: var(--s-url,#e8c547) !important; font-family: 'DM Sans' !important;
   font-size: 15px !important; font-weight: 400 !important; }
 .api-docs-wrap .banner-wrap:first-child::after { content: "Configure theme, language, recording and run history";
-  display: block; color: #9a9ea8; font-size: 14px; margin-top: 6px; }
+  display: block; color: var(--s-muted,#9a9ea8); font-size: 14px; margin-top: 6px; }
 .api-docs-wrap .banner-wrap:first-child button { position: absolute !important; top: 4px !important;
   right: 0 !important; width: auto !important; height: auto !important; padding: 7px 16px !important;
-  border: 1px solid #24272c !important; border-radius: 8px !important; background: #16181c !important;
-  color: #c3cde8 !important; display: flex; align-items: center; gap: 8px; }
+  border: 1px solid var(--s-line,#24272c) !important; border-radius: 8px !important; background: var(--s-card,#16181c) !important;
+  color: var(--s-btnink,#c3cde8) !important; display: flex; align-items: center; gap: 8px; }
 .api-docs-wrap .banner-wrap:first-child button::after { content: "Close"; font-size: 14px; }
-.api-docs-wrap p, .api-docs-wrap .padded, .api-docs-wrap i { color: #9a9ea8 !important; }
-.api-docs-wrap code { background: #0f1013 !important; color: #c3cde8 !important; border-radius: 6px; }
+.api-docs-wrap p, .api-docs-wrap .padded, .api-docs-wrap i { color: var(--s-muted,#9a9ea8) !important; }
+.api-docs-wrap code { background: var(--s-input,#0f1013) !important; color: var(--s-btnink,#c3cde8) !important; border-radius: 6px; }
 .api-docs-wrap button { border-radius: 8px !important; }
 .api-docs-wrap .title { display: flex; align-items: baseline; gap: 14px; }
 .api-docs-wrap .theme-buttons { display: flex; gap: 8px; padding: 0 !important; margin-top: 10px !important; }
 .api-docs-wrap .theme-button { border: 0 !important; background: transparent !important;
   padding: 0 !important; margin: 0 !important; }
-.api-docs-wrap .theme-button button { background: #0f1013 !important; border: 1px solid #24272c !important;
-  color: #b8bfd0 !important; padding: 6px 14px !important; }
-.api-docs-wrap .theme-button.current-theme button { background: rgba(91,141,239,0.25) !important;
-  border-color: #5b8def !important; color: #fff !important; }
+.api-docs-wrap .theme-button button { background: var(--s-input,#0f1013) !important; border: 1px solid var(--s-line,#24272c) !important;
+  color: var(--s-btnink,#b8bfd0) !important; padding: 6px 14px !important; }
+.api-docs-wrap .theme-button.current-theme button { background: var(--s-sel,rgba(91,141,239,0.25)) !important;
+  border-color: var(--s-accent,#5b8def) !important; color: var(--s-selink,#fff) !important; }
 .api-docs-wrap .container .wrap, .api-docs-wrap .secondary-wrap, .api-docs-wrap input[type=text] {
-  background: #0f1013 !important; border: 1px solid #24272c !important; border-radius: 8px !important;
-  color: #e4e6ea !important; position: static !important; width: auto !important; padding: 0 !important;
+  background: var(--s-input,#0f1013) !important; border: 1px solid var(--s-line,#24272c) !important; border-radius: 8px !important;
+  color: var(--s-ink,#e4e6ea) !important; position: static !important; width: auto !important; padding: 0 !important;
   left: auto !important; right: auto !important; top: auto !important; bottom: auto !important; }
-.api-docs-wrap input[type=checkbox] { accent-color: #5b8def; }
+.api-docs-wrap label, .api-docs-wrap label span { color: var(--s-ink,#e4e6ea) !important;
+  opacity: 1 !important; }
+.api-docs-wrap input:disabled { color: var(--s-muted,#9a9ea8) !important;
+  -webkit-text-fill-color: var(--s-muted,#9a9ea8) !important; opacity: 1 !important; }
+.api-docs-wrap input[type=checkbox] { accent-color: var(--s-accent,#5b8def); }
 .api-docs-wrap .record-button, .api-docs-wrap .run-history-button, .api-docs-wrap .storage-trigger {
-  background: #16181c !important; border: 1px solid #24272c !important; color: #c3cde8 !important; }
-.api-docs-wrap .run-history-button { border-color: #5b8def !important; color: #b6caff !important; }
+  background: var(--s-card,#16181c) !important; border: 1px solid var(--s-line,#24272c) !important; color: var(--s-btnink,#c3cde8) !important; }
+.api-docs-wrap .run-history-button { border-color: var(--s-accent,#5b8def) !important; color: var(--s-acctx,#b6caff) !important; }
 button.sidetoggle { background: transparent !important; border: 1px solid #24272c !important;
   color: #b8bfd0 !important; border-radius: 8px !important; min-width: 0 !important;
   flex: 0 0 auto !important; padding: 4px 10px !important; box-shadow: none !important; }
@@ -541,7 +545,11 @@ EXPORT_JS = """() => {
 # page hides; the sidebar button clicks it, or opens the same view by URL if it is not there.
 SETTINGS_JS = """() => {
   const b = document.querySelector('footer .settings, footer button.settings');
-  if (b) { b.click(); } else {
+  if (b) { b.click();
+    setTimeout(() => { let m = 'light';
+      try { m = localStorage.getItem('theme') || 'light'; } catch (e) {}
+      window.markTheme && window.markTheme(m); }, 250);
+  } else {
     const u = new URL(window.location.href); u.searchParams.set('view', 'settings');
     window.location.href = u.toString(); }
 }"""
@@ -671,14 +679,60 @@ LIGHT_CSS = (
 )
 
 
-THEME_JS = """() => {
-  const sh = document.querySelector('.shell');
-  const light = sh.classList.toggle('light');
-  try { localStorage.setItem('theme', light ? 'light' : 'dark'); } catch (e) {}
-}"""
-THEME_RESTORE_JS = """() => {
-  try { if (localStorage.getItem('theme') === 'dark') {
-    document.querySelector('.shell').classList.remove('light'); } } catch (e) {}
+LIGHT_VARS = json.dumps(
+    {
+        "--s-bg": "#fbfbfe",
+        "--s-glow": "rgba(110,200,160,0.16)",
+        "--s-card": "#fff",
+        "--s-line": "#e6e5ef",
+        "--s-ink": "#1f2330",
+        "--s-muted": "#6b7080",
+        "--s-input": "#f6f6fa",
+        "--s-btnink": "#3a3f50",
+        "--s-acctx": "#4f58c9",
+        "--s-url": "#b8892f",
+        "--s-sel": "rgba(91,87,214,0.14)",
+        "--s-accent": "#5b57d6",
+        "--s-selink": "#4a44c4",
+        "--s-shadow": "0 2px 12px rgba(50,50,100,0.07)",
+        "--body-text-color": "#1f2330",
+        "--body-text-color-subdued": "#6b7080",
+        "--border-color-primary": "#e6e5ef",
+        "--neutral-400": "#6b7080",
+        "--neutral-500": "#6b7080",
+    }
+)
+# The theme (Light / Dark / System) is chosen on the Settings page, with Gradio's own buttons.
+APPLY_THEME = (
+    "const LV = " + LIGHT_VARS + ";"
+    "const applyTheme = (mode) => {"
+    " const light = mode === 'light' || (mode === 'system' &&"
+    "   window.matchMedia('(prefers-color-scheme: light)').matches);"
+    " document.querySelector('.shell').classList.toggle('light', light);"
+    " const r = document.documentElement.style;"
+    " for (const [k, v] of Object.entries(LV)) {"
+    "   if (light) { r.setProperty(k, v); } else { r.removeProperty(k); } }"
+    " try { localStorage.setItem('theme', mode); } catch (e) {} };"
+)
+THEME_RESTORE_JS = (
+    "() => {"
+    + APPLY_THEME
+    + """
+  let mode = 'light';
+  try { mode = localStorage.getItem('theme') || 'light'; } catch (e) {}
+  applyTheme(mode);
+  window.markTheme = (m) => document.querySelectorAll('.api-docs-wrap .theme-button').forEach(
+    x => { const on = x.textContent.toLowerCase().includes(m);
+      x.classList.toggle('current-theme', on); x.classList.toggle('inactive-theme', !on); });
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('.api-docs-wrap .theme-button');
+    if (!b) return;
+    const t = b.textContent.toLowerCase();
+    const m = ['light', 'dark', 'system'].find(k => t.includes(k)) || '';
+    if (!m) return;
+    e.preventDefault(); e.stopPropagation();   // stay on the Settings page (Gradio would reload)
+    applyTheme(m); window.markTheme(m);
+  }, true);
   const sync = () => {
     const sel = [...document.querySelectorAll('.examples label')].findIndex(
       l => l.classList.contains('selected'));
@@ -687,6 +741,7 @@ THEME_RESTORE_JS = """() => {
   };
   sync(); setInterval(sync, 400);
 }"""
+)
 
 
 def go_js(selector: str) -> str:
@@ -796,8 +851,7 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
             ]
             info_r = gr.Button("ⓘ", elem_classes="railbtn", size="sm")
             legend_r = gr.Button("⚑", elem_classes="railbtn", size="sm")
-            theme_r = gr.Button("◐", elem_classes="railbtn railbottom", size="sm")
-            settings_r = gr.Button("⚙", elem_classes="railbtn", size="sm")
+            settings_r = gr.Button("⚙", elem_classes="railbtn railbottom", size="sm")
         with gr.Column(scale=0, min_width=250, elem_classes="side"):
             with gr.Row(elem_classes="sidehead"):
                 gr.HTML(f'<div class="brand"><div class="logo">{LOGO}</div>IndicRAG-Hallu</div>')
@@ -814,7 +868,6 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
             gr.HTML('<div class="howit">' + label("How it works") + pipeline_steps() + "</div>")
             gr.HTML('<div class="legendbox">' + label("Legend") + render_legend() + "</div>")
             gr.HTML(footer())
-            theme = gr.Button("◐  Light / dark", elem_classes="settingsbtn")
             settings = gr.Button("⚙  Settings", elem_classes="settingsbtn")
             gr.Markdown(source_note())
         with gr.Column(scale=3, elem_classes="mid"):
@@ -881,8 +934,6 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
     info_r.click(None, None, None, js=go_js(".howit"))
     legend_r.click(None, None, None, js=go_js(".legendbox"))
     settings_r.click(None, None, None, js=SETTINGS_JS)
-    theme.click(None, None, None, js=THEME_JS)
-    theme_r.click(None, None, None, js=THEME_JS)
     demo.load(None, None, None, js=SIDEBAR_RESTORE_JS)
     demo.load(None, None, None, js=THEME_RESTORE_JS)
 
