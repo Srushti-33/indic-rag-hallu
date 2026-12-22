@@ -88,6 +88,8 @@ class Rules:
             raise ValueError("verb forms, endings and exceptions need verb_cut words")
         if not all(w.endswith(self.verb_endings) for w in self.not_verbs):
             raise ValueError("a not_verbs word must have one of the verb endings")
+        if set(self.not_verbs) & set(self.verb_forms):
+            raise ValueError("a word is in verb_forms or in not_verbs, not in both")
         for word in (
             self.conjunctions
             + self.leading_demonstratives
@@ -150,6 +152,8 @@ def _verb_cut(lang: str, block: object) -> dict:
     }
     if not isinstance(block, dict) or set(block) - set(names):
         raise ValueError(f"{lang}: verb_cut must hold only {', '.join(names)}")
+    if not block.get("words"):
+        raise ValueError(f"{lang}: verb_cut needs words")
     for key, words in block.items():
         if (
             not isinstance(words, list)

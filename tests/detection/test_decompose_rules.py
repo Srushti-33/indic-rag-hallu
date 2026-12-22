@@ -287,6 +287,11 @@ def test_a_known_miss_an_earlier_comma_still_makes_a_number_clause_look_like_a_l
         "या सभेला पक्षाचे नेते आणि त्यांचे कार्यकर्ते आले.",
         "येथे चांगले रुंद रस्ते व मोठ्या इमारती आहेत.",
         "या विषयावर अनेक मते आणि विविध विचार आज चर्चिले जातात.",
+        "शेतकरी आता सेंद्रिय खते आणि रासायनिक कीटकनाशके वापरतात.",
+        "त्यांनी अनेक लोकप्रिय गीते आणि जुन्या लोककथा लिहिल्या.",
+        "या कथा प्रामुख्याने महाभारतात आणि इतर प्राचीन ग्रंथांमध्ये आढळतात.",
+        "अशी वनस्पती उंच पर्वतात आणि थंड प्रदेशात वाढते.",
+        "या सभेला मोठे राष्ट्रनेते आणि अनेक सामान्य नागरिक आले.",
         "फॉर्मवर अर्जदाराचे कायमचे पत्ते आणि संपर्क क्रमांक नमूद केले आहेत.",
     ],
 )
@@ -308,6 +313,10 @@ def test_marathi_lists_and_pairs_are_not_cut(answer):
         (  # the verb in quotation marks
             "त्यांनी सांगितले की “काम पूर्ण झाले” आणि सर्व लोक घरी गेले.",
             ["त्यांनी सांगितले की “काम पूर्ण झाले”", "सर्व लोक घरी गेले"],
+        ),
+        (
+            "सरकारने नव्या योजना हाती घेतल्या आणि जुन्या योजना बंद केल्या.",
+            ["सरकारने नव्या योजना हाती घेतल्या", "जुन्या योजना बंद केल्या"],
         ),
         (  # "but" is not in verb_cut, so it cuts after any word
             "तेथे मोठे कारखाने परंतु येथे फक्त शेती आहे.",
@@ -384,6 +393,17 @@ def test_a_language_missing_from_the_config_gets_whole_sentences():
             },
             "one of the verb endings",
         ),
+        (
+            {
+                "mode": "split",
+                "conjunctions": ("व",),
+                "verb_cut": ("व",),
+                "verb_forms": ("होते",),
+                "verb_endings": ("ते",),
+                "not_verbs": ("होते",),
+            },
+            "in verb_forms or in not_verbs",
+        ),
     ],
 )
 def test_invalid_rules_are_rejected(kwargs, message):
@@ -406,6 +426,8 @@ def test_the_config_file_is_the_one_in_the_repository():
         ("list_guard: [और]\n", "only 'words' and 'max_item_tokens'"),
         ("verb_cut: [और]\n", "verb_cut must hold only"),
         ("verb_cut:\n  words: [और]\n  verbs: [है]\n", "verb_cut must hold only"),
+        ("verb_cut: {}\n", "verb_cut needs words"),
+        ("verb_cut:\n  forms: [है]\n", "verb_cut needs words"),
         ("verb_cut:\n  words: और\n", "list of words without repeats"),
         ("verb_cut:\n  words: [और]\n  forms: [है, है]\n", "list of words without repeats"),
         ("verb_cut:\n  words: [और]\n  forms: [1]\n", "list of words without repeats"),
