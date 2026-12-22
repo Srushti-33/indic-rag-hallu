@@ -240,7 +240,28 @@ def test_labels_of_close_points_do_not_overlap():
     fig.canvas.draw()
     intervals = [[y - 0.01, y + 0.01] for y in ys]
     rvh.label_points(ax, xs, ys, ["te", "kn", "ml", "gu", "hi"], intervals)
-    boxes = [t.get_window_extent() for t in ax.texts]
+    names = [t for t in ax.texts if t.get_text()]
+    boxes = [t.get_window_extent() for t in names]
+    lines = {t.xy for t in ax.texts if not t.get_text()}
+    points = ax.transData.transform(list(zip(xs, ys, strict=True)))
     rvh.plt.close(fig)
     assert len(boxes) == 5
+    for i, box in enumerate(boxes):  # nearest to its own point, or joined to it by a line
+        gaps = [
+            max(box.x0 - x, x - box.x1, 0) ** 2 + max(box.y0 - y, y - box.y1, 0) ** 2
+            for x, y in points
+        ]
+        assert gaps[i] <= min(gaps) + 1e-6 or (xs[i], ys[i]) in lines
     assert not any(a.overlaps(b) for i, a in enumerate(boxes) for b in boxes[:i])
+
+
+@pytest.mark.parametrize("value", [5, ["bge-m3"]])
+@pytest.mark.parametrize(
+    ("what", "key"),
+    [("retrieval", "embedders"), ("rates", "per_language"), ("detector", "per_language")],
+)
+def test_a_block_that_is_not_an_object_is_a_clean_error(what, key, value):
+    inputs = make_inputs()
+    inputs[what][key] = value
+    with pytest.raises(ValueError, match="JSON object"):
+        rvh.combine(**inputs, languages=LANGS)

@@ -139,7 +139,9 @@ def field(data: dict, key: str, what: str):
 
 
 def language_row(block: dict, lang: str, what: str) -> dict:
-    if not isinstance(block, dict) or lang not in block:
+    if not isinstance(block, dict):
+        raise ValueError(f"{what}: expected a JSON object by name, found {block!r}")
+    if lang not in block:
         raise ValueError(f"{what}: no results for {lang!r} (has {sorted(block)})")
     if not isinstance(block[lang], dict):
         raise ValueError(f"{what}: the entry of {lang!r} is not a JSON object")
@@ -229,7 +231,9 @@ def combine(retrieval: dict, rates: dict, detector: dict, languages: Sequence[st
     if field(detector, "embedder", "detector") != embedder:
         raise ValueError(f"detector used {detector['embedder']!r}, rates {embedder!r}")
     embedders = field(retrieval, "embedders", "retrieval")
-    if embedder not in embedders:
+    if not isinstance(embedders, dict):
+        raise ValueError(f"retrieval: embedders is not a JSON object: {embedders!r}")
+    if not isinstance(embedder, str) or embedder not in embedders:
         raise ValueError(f"retrieval: no embedder {embedder!r} (has {sorted(embedders)})")
     blocks = {
         "retrieval": field(embedders[embedder], "per_language", "retrieval"),
@@ -292,7 +296,8 @@ def label_points(
 ) -> None:
     """Write each label next to its point, at the first place that hits no point, error bar or
     earlier label and is clearly nearest to its own point (the least crowded place if none is
-    free). Languages share a resource class, so labels at a fixed offset would overprint.
+    free). A label that ends up nearer to another point gets a thin line to its own. Languages
+    share a resource class, so labels at a fixed offset would overprint.
     Call it after the layout is final."""
     renderer = ax.figure.canvas.get_renderer()
     points = ax.transData.transform(np.column_stack([xs, ys]))
@@ -326,14 +331,18 @@ def label_points(
             # as its own would make it read as that point's label (points that coincide aside)
             corners = np.array([[box.x0, box.y0], [box.x1, box.y1]])
             gap = np.hypot(*np.maximum(corners[0] - points, points - corners[1]).clip(0).T)
-            other = np.hypot(*(points - points[i]).T) > radius
-            hits += bool((gap[other] < 2 * gap[i]).any())
+            apart = np.hypot(*(points - points[i]).T)
+            misread = bool((gap[apart > 1e-6] < gap[i]).any())
+            hits += misread or bool((gap[apart > radius] < 2 * gap[i]).any())
             hits += not (frame.contains(box.x0, box.y0) and frame.contains(box.x1, box.y1))
             if best is None or hits < best[0]:
-                best = (hits, offset)
+                best = (hits, offset, misread)
             if hits == 0:
                 break
         note.set_position(best[1])
+        if best[2]:
+            line = {"arrowstyle": "-", "color": "0.5", "linewidth": 0.6, "shrinkA": 0, "shrinkB": 0}
+            ax.annotate("", (x, y), best[1], textcoords="offset points", arrowprops=line, zorder=2)
         taken.append(note.get_window_extent(renderer))
 
 
