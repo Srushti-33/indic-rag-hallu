@@ -300,17 +300,16 @@ def source_note() -> str:
     )
 
 
-FONTS = (
-    '<link rel="preconnect" href="https://fonts.googleapis.com">'
-    '<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&family=Cormorant+Garamond:ital,wght@0,600;1,500'
-    "&family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;500"
-    '&family=Noto+Sans+Devanagari:wght@400;500;700&display=swap" rel="stylesheet">'
-)
+# System fonts only: opening the demo makes no request to an outside font service, and the page
+# looks the same offline. Devanagari falls back to Nirmala UI (Windows) or Noto (Linux, Android).
+SANS = "system-ui, 'Segoe UI', 'Nirmala UI', 'Noto Sans Devanagari', sans-serif"
+SERIF = "Georgia, 'Times New Roman', 'Nirmala UI', 'Noto Serif Devanagari', serif"
+MONO = "ui-monospace, Consolas, 'Courier New', monospace"
 THEME = gr.themes.Base(
     primary_hue="indigo",
     neutral_hue="slate",
-    font=[gr.themes.GoogleFont("DM Sans"), "Noto Sans Devanagari", "sans-serif"],
-    font_mono=[gr.themes.GoogleFont("JetBrains Mono"), "monospace"],
+    font=["system-ui", "Segoe UI", "Nirmala UI", "Noto Sans Devanagari", "sans-serif"],
+    font_mono=["ui-monospace", "Consolas", "Courier New", "monospace"],
 )
 _DARK = {
     "body_background_fill": "#0e0f12",
@@ -371,6 +370,12 @@ html, body, .gradio-container { overflow: hidden !important; }
 .run .chipline { display: flex; flex-wrap: wrap; }
 .run .chipline span { margin: 2px 6px 2px 0 !important; }
 .run .runhint { display: none; }
+.datanote { border-left: 3px solid var(--gold,#e8c547); padding: 2px 0 2px 10px !important;
+  margin: 2px 0 4px !important; }
+.datanote p { font-size: 12px !important; line-height: 1.5 !important;
+  color: var(--muted,#9a9ea8) !important; margin: 0 !important; }
+.datanote code { font-size: 11px; background: var(--faint,rgba(255,255,255,.06)) !important;
+  color: var(--ink,#e4e6ea) !important; border: 0 !important; }
 .mid .prose p { margin: 0 !important; }
 .side { background: #0b0c0f !important; border-right: 1px solid #1d2024 !important;
   box-shadow: 8px 0 28px rgba(0,0,0,0.5) !important; z-index: 2;
@@ -380,7 +385,7 @@ html, body, .gradio-container { overflow: hidden !important; }
   #0b0c0f !important; border-left: 1px solid #1d2024 !important;
   box-shadow: -8px 0 28px rgba(0,0,0,0.5) !important; padding: 20px 22px !important;
   min-width: 470px !important; max-width: 560px !important; flex: 0 0 520px !important; }
-h1, h2, h3 { font-family: 'Libre Baskerville', 'Cormorant Garamond', serif !important;
+h1, h2, h3 { font-family: SERIF_STACK !important;
   font-weight: 400 !important;
   color: #e4e6ea !important; }
 h2 { font-size: 30px !important; line-height: 1.25 !important; }
@@ -389,7 +394,7 @@ h3 { font-size: 24px !important; }
 .side .prose, .res .prose { overflow-wrap: anywhere; }
 .lab { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #9a9ea8;
   margin: 6px 0 2px; }
-.brand { display: flex; align-items: center; gap: 8px; font-family: 'Libre Baskerville', serif;
+.brand { display: flex; align-items: center; gap: 8px; font-family: SERIF_STACK;
   font-size: 16px; font-weight: 400; color: #e4e6ea; white-space: nowrap; }
 .logo { width: 34px; height: 34px; display: grid; place-items: center; }
 .logo svg { width: 34px; height: 34px; display: block; }
@@ -420,16 +425,16 @@ button.newcheck { background: transparent !important; border: 1px solid #5b8def 
 .api-docs-wrap > .banner-wrap { max-width: 1060px; }
 .api-docs-wrap .banner-wrap:first-child button svg { width: 14px !important; height: 14px !important; }
 .api-docs-wrap h1, .api-docs-wrap h2, .api-docs-wrap h3 {
-  font-family: 'DM Sans', sans-serif !important; font-size: 18px !important;
+  font-family: SANS_STACK !important; font-size: 18px !important;
   font-weight: 600 !important; line-height: 1.3 !important; color: var(--s-ink,#e4e6ea) !important; }
 .api-docs-wrap .banner-wrap { background: var(--s-card,#16181c) !important; border: 1px solid var(--s-line,#24272c) !important;
   border-radius: 14px !important; margin: 0 0 14px !important; padding: 18px 20px !important;
   box-shadow: var(--s-shadow,0 8px 22px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.04)) !important; }
 .api-docs-wrap .banner-wrap:first-child { background: transparent !important; border: 0 !important;
   box-shadow: none !important; padding: 0 0 18px !important; }
-.api-docs-wrap .banner-wrap:first-child h2 { font-family: 'Cormorant Garamond', serif !important;
+.api-docs-wrap .banner-wrap:first-child h2 { font-family: SERIF_STACK !important;
   font-size: 38px !important; display: flex; align-items: center; gap: 12px; }
-.api-docs-wrap .banner-wrap:first-child .url { color: var(--s-url,#e8c547) !important; font-family: 'DM Sans' !important;
+.api-docs-wrap .banner-wrap:first-child .url { color: var(--s-url,#e8c547) !important; font-family: SANS_STACK !important;
   font-size: 15px !important; font-weight: 400 !important; }
 .api-docs-wrap .banner-wrap:first-child::after { content: "Configure theme, language, recording and run history";
   display: block; color: var(--s-muted,#9a9ea8); font-size: 14px; margin-top: 6px; }
@@ -577,9 +582,17 @@ def tab_js(name: str) -> str:
 
 EXPORT_JS = """() => {
   const take = s => Array.from(document.querySelectorAll(s)).map(e => e.innerHTML).join('');
+  const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const q = document.querySelector('.mid .card textarea');
+  const note = document.querySelector('.datanote');
+  const small = 'color:#9a9ea8;font-size:12px;letter-spacing:.06em;text-transform:uppercase';
   const html = '<!doctype html><meta charset="utf-8"><title>IndicRAG-Hallu report</title>' +
     '<body style="background:#0e0f12;color:#e4e6ea;font-family:sans-serif;max-width:780px;' +
     'margin:24px auto;padding:0 16px"><h2 style="font-weight:600">IndicRAG-Hallu report</h2>' +
+    (note ? '<p style="border-left:3px solid #e8c547;padding-left:10px;color:#9a9ea8;' +
+      'font-size:13px">' + esc(note.innerText) + '</p>' : '') +
+    '<div style="' + small + '">Question</div>' +
+    '<p style="font-size:17px;margin:4px 0 18px">' + esc(q ? q.value : '') + '</p>' +
     take('.rep-answer') + take('.rep-part') + '</body>';
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([html], {type: 'text/html'}));
@@ -837,12 +850,20 @@ def short_label(label: str) -> str:
     return name.replace(" by the typed check", "")
 
 
-CHIP_NAMES = ["Date", "Number", "Faithful", "Limitation"]
+def chip_word(label: str) -> str:
+    """One word for an example chip, from the example's own label (so a regenerated
+    ``examples.json`` in another order still gets the right names): ``"Changed date caught by
+    the typed check"`` -> ``Date``; ``"A miss (limitation)"`` -> ``Limitation``; ``"Faithful
+    answer: every claim supported"`` -> ``Faithful``."""
+    name = short_label(label)
+    changed = re.match(r"changed (\w+)", name, re.I)
+    paren = re.search(r"\(([^)]+)\)", name)
+    word = changed.group(1) if changed else paren.group(1) if paren else (name.split() or [name])[0]
+    return word[:1].upper() + word[1:]
 
 
 def chip_name(i: int, label: str) -> str:
-    name = CHIP_NAMES[i] if len(CHIP_NAMES) == len(LABELS) else short_label(label)
-    return f"{i + 1} – {name}"
+    return f"{i + 1} – {chip_word(label)}"
 
 
 def pipeline_steps() -> str:
@@ -974,6 +995,7 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
                     ),
                     "scores": gr.Button("Scores", elem_id="tab-scores", elem_classes="tabbtn"),
                 }
+            gr.Markdown(source_note(), elem_classes="datanote")
             out_summary = gr.HTML(START[4], elem_classes="rep-part")
             with gr.Column(elem_classes="sec-claims"):
                 gr.HTML(label("Claims"))
@@ -1032,7 +1054,10 @@ if __name__ == "__main__":
         server_name="0.0.0.0",
         server_port=7860,
         theme=THEME,
-        css=CSS + LOGO_CSS + LIGHT_CSS,
-        head=FONTS + f'<link rel="icon" type="image/svg+xml" href="{ICON_URI}">',
+        css=(CSS + LOGO_CSS + LIGHT_CSS)
+        .replace("SERIF_STACK", SERIF)
+        .replace("SANS_STACK", SANS)
+        .replace("MONO_STACK", MONO),
+        head=f'<link rel="icon" type="image/svg+xml" href="{ICON_URI}">',
         favicon_path=str(Path(__file__).with_name("logo.svg")),
     )

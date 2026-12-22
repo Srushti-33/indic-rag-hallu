@@ -289,3 +289,35 @@ def test_the_editor_gets_a_generated_answer_before_detection_runs(monkeypatch):
     monkeypatch.setattr(app, "Generator", FakeGenerator)
     ready = next(st for st in app.check(QUESTION, "", True) if "Answer ready" in st[0])
     assert ready[-1] == ANSWER
+
+
+def test_chip_names_come_from_each_examples_own_label():
+    """Names are derived from the label, so a different order still names every chip right."""
+    app = load_app()
+    labels = [
+        "Changed date caught by the typed check",
+        "Changed number caught by the typed check",
+        "Faithful answer: every claim supported",
+        "A miss (limitation)",
+    ]
+    assert [app.chip_word(x) for x in labels] == ["Date", "Number", "Faithful", "Limitation"]
+    assert [app.chip_word(x) for x in reversed(labels)] == [
+        "Limitation",
+        "Faithful",
+        "Number",
+        "Date",
+    ]
+    assert app.chip_name(0, labels[1]) == "1 – Number"
+
+
+def test_the_page_makes_no_request_to_an_outside_font_service():
+    """System fonts only: no Google Fonts link, theme font or stylesheet in the demo source."""
+    source = (ROOT / "demo" / "app.py").read_text(encoding="utf-8")
+    assert "fonts.googleapis" not in source and "fonts.gstatic" not in source
+    assert "themes.GoogleFont" not in source
+
+
+def test_the_data_label_and_the_question_are_in_the_exported_report():
+    app = load_app()
+    assert "datanote" in app.EXPORT_JS and ".mid .card textarea" in app.EXPORT_JS
+    assert "synthetic injected errors" in app.source_note() or not app.SOURCE
