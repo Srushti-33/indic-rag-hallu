@@ -249,6 +249,8 @@ def test_the_cli_records_which_human_labels_it_scored(tmp_path, monkeypatch):
     store = core.Store(saves)
     for n, item in enumerate(items):
         store.save(core.make_annotation(item, "a1", "faithful", [], flagged=n == 0, note="why"))
+    # the flagged item is decided and saved again without its flag: still counted
+    store.save(core.make_annotation(items[0], "a1", "faithful", [], note="decided with a2"))
     assert probe.main(["score", "--saves", str(saves)]) == 0
     text = (tmp_path / "out.json").read_text("utf-8")
     result = json.loads(text)
@@ -257,3 +259,9 @@ def test_the_cli_records_which_human_labels_it_scored(tmp_path, monkeypatch):
     assert human["annotators"] == ["a1"] and human["flagged_items"] == 1
     assert human["sample_id"] == items[0].sample_id
     assert ANSWER not in text
+
+    # an item flagged without a label stops the rescore, and the old verdict goes
+    store.save(core.make_annotation(items[1], "a1", None, [], flagged=True, note="unsure"))
+    with pytest.raises(ValueError, match="only flagged"):
+        probe.main(["score", "--saves", str(saves)])
+    assert not (tmp_path / "out.json").exists()

@@ -232,16 +232,23 @@ def main(argv: list[str] | None = None) -> int:
     if not args.saves.is_file():
         p.error(f"saves file not found: {args.saves}")
     _, records = core.load_items(OUT_DIR / f"{name}.jsonl")
-    saves = core.Store(args.saves).latest
+    OUT.unlink(missing_ok=True)  # a rescore that fails must not leave the old verdict
+    core.Store(args.saves)  # validates the file, and repairs a save cut off by a crash
+    # one snapshot for the labels, the hash and the counts, if the tool saves meanwhile
+    snapshot = args.saves.read_bytes()
+    lines = snapshot.decode("utf-8").split("\n")
+    history = [core.Annotation.model_validate_json(x) for x in lines if x.strip()]
+    saves = {a.item_id: a for a in history}  # the last save of an item counts
     labelled = core.labelled_records(records, saves)
     check_key(key_text, records)
     result = score(json.loads(key_text), {r.id: r for r in labelled})
     # which human labels the result came from: the saves and the key stay private
     result["human_labels"] = {
         "sample_id": hashlib.sha256(key_text.encode("utf-8")).hexdigest(),
-        "saves_sha256": hashlib.sha256(args.saves.read_bytes()).hexdigest(),
+        "saves_sha256": hashlib.sha256(snapshot).hexdigest(),
         "annotators": sorted({a.annotator for a in saves.values()}),  # pseudonyms
-        "flagged_items": sum(a.flagged for a in saves.values()),
+        # in any save: an item flagged and then decided (D-072) stays counted
+        "flagged_items": len({a.item_id for a in history if a.flagged}),
     }
     OUT.write_text(json.dumps(result, indent=2) + "\n", "utf-8")
     print(json.dumps(result, indent=2))
