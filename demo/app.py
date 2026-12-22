@@ -169,7 +169,14 @@ def check(question: str, answer: str, generate: bool):
 
     def view(message: str, answer_html: str = "", passages_html: str = ""):
         total = time.perf_counter() - t_all
-        return status(f"{message} · total {total:.0f} s"), answer_html, "", passages_html, gr.skip()
+        return (
+            status(f"{message} · total {total:.0f} s"),
+            answer_html,
+            "",
+            passages_html,
+            gr.skip(),
+            gr.skip(),
+        )
 
     t0 = time.perf_counter()
     retriever, detector = yield from run_with_ticker(
@@ -232,7 +239,14 @@ def check(question: str, answer: str, generate: bool):
     )
     summary, shown_answer, claims, passages = show(detected)
     seconds["check"] = time.perf_counter() - t0
-    yield timing_line(seconds, notes) + summary, shown_answer, claims, passages, last_run(seconds)
+    yield (
+        timing_line(seconds, notes) + summary,
+        shown_answer,
+        claims,
+        passages,
+        last_run(seconds),
+        answer.strip() if generate else gr.skip(),  # the editor shows the generated answer
+    )
 
 
 SOURCE, CHECKED = load_examples()
@@ -532,6 +546,19 @@ button.railbottom { margin-top: auto !important; }
 .rep-answer > div { background: #0f1013 !important; border: 1px solid #26292f !important;
   border-radius: 10px !important; box-shadow: none !important; }
 .rep-answer p { font-size: 1.05em !important; }
+@media (max-width: 900px) {
+  html, body, .gradio-container { overflow: auto !important; height: auto !important; }
+  .shell, .shell.side-collapsed { flex-direction: column !important; height: auto !important;
+    overflow: visible !important; }
+  .side, .res, .mid, .rail { height: auto !important; max-height: none !important;
+    width: 100% !important; min-width: 0 !important; max-width: none !important;
+    flex: 0 0 auto !important; overflow: visible !important; box-shadow: none !important; }
+  .shell .rail, .shell.side-collapsed .rail { display: none !important; }
+  .shell.side-collapsed .side { display: flex !important; }
+  .mid, .shell.side-collapsed .mid { padding: 14px 16px !important; }
+  .res { padding: 16px !important; }
+  .side button.sidetoggle { display: none !important; }
+}
 """  # noqa: E501
 
 _SHOW = {"claims": "all", "evidence": "evidence", "scores": "scores"}
@@ -783,6 +810,12 @@ EDIT_JS = """() => {
 }"""
 
 
+LEAVE_EDIT_JS = """() => {
+  const c = document.querySelector('.answer-card');
+  if (c) c.classList.remove('editing');
+}"""
+
+
 def short_label(label: str) -> str:
     """The example's short name for the sidebar: ``"2. Changed number caught by the typed
     check"`` -> ``"Changed number caught"``."""
@@ -935,11 +968,19 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
                 gr.HTML(label("Retrieved evidence"))
                 out_passages = gr.HTML(START[7], elem_classes="rep-part")
     outputs = [out_summary, out_answer, out_claims, out_passages, out_run]
-    btn.click(check, [q, a, g], outputs).success(clear_example, None, [pick, note])
-    pick.input(open_example, [pick], [q, a, note, *outputs])
+
+    def leave_edit(event):
+        """A new result is shown, so the answer card leaves edit mode."""
+        return event.then(None, None, None, js=LEAVE_EDIT_JS)
+
+    leave_edit(
+        btn.click(check, [q, a, g], [*outputs, a]).success(clear_example, None, [pick, note])
+    )
+    btn.click(None, None, None, js=LEAVE_EDIT_JS)
+    leave_edit(pick.input(open_example, [pick], [q, a, note, *outputs]))
     for i, chip in enumerate(chips):
-        chip.click(partial(choose, i), None, [pick, q, a, note, *outputs])
-    new.click(new_check, None, [pick, q, a, note, *outputs])
+        leave_edit(chip.click(partial(choose, i), None, [pick, q, a, note, *outputs]))
+    leave_edit(new.click(new_check, None, [pick, q, a, note, *outputs]))
     for name, tab in tabs.items():
         tab.click(None, None, None, js=tab_js(name))
     export.click(None, None, None, js=EXPORT_JS)
@@ -947,9 +988,9 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
     close_side.click(None, None, None, js=SIDEBAR_JS)
     open_side.click(None, None, None, js=SIDEBAR_JS)
     edit.click(None, None, None, js=EDIT_JS)
-    new_r.click(new_check, None, [pick, q, a, note, *outputs])
+    leave_edit(new_r.click(new_check, None, [pick, q, a, note, *outputs]))
     for i, dot in enumerate(dots):
-        dot.click(partial(choose, i), None, [pick, q, a, note, *outputs])
+        leave_edit(dot.click(partial(choose, i), None, [pick, q, a, note, *outputs]))
     info_r.click(None, None, None, js=go_js(".howit"))
     legend_r.click(None, None, None, js=go_js(".legendbox"))
     settings_r.click(None, None, None, js=SETTINGS_JS)

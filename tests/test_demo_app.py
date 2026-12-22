@@ -100,7 +100,7 @@ def test_check_fills_the_page_in_stages(monkeypatch):
     first_answer = next(i for i, st in enumerate(stages) if "राज्य सरकार" in st[1])
     assert first_passages < first_answer < len(stages) - 1
     assert all(st[2] == "" for st in stages[:-1])  # no verdicts until the last yield
-    summary, answer, claims, passages, run = stages[-1]
+    summary, answer, claims, passages, run, editor = stages[-1]
     assert "Worked for" in summary and "retrieve" in summary and "generate" not in summary
     assert "claim-card" in claims and "retrieval score" in passages
 
@@ -250,3 +250,23 @@ def test_a_live_check_clears_the_example_selection():
     """After a live check the page no longer shows a checked example, so the sidebar selection
     and its note are emptied."""
     assert load_app().clear_example() == (None, "")
+
+
+def test_a_generated_answer_is_sent_to_the_editor(monkeypatch):
+    """The last yield of a generating check carries the generated text for the answer box;
+    a typed answer is left as typed."""
+    from indichallu.generation.backends import Generation
+
+    app = load_app()
+    stub_pipeline(app, monkeypatch)
+
+    class FakeGenerator:
+        def __init__(self, cfg):
+            pass
+
+        def generate(self, prompt):
+            return Generation(text=ANSWER, raw="", seconds=1.0), False
+
+    monkeypatch.setattr(app, "Generator", FakeGenerator)
+    assert list(app.check(QUESTION, "", True))[-1][-1] == ANSWER
+    assert not isinstance(list(app.check(QUESTION, ANSWER, False))[-1][-1], str)
