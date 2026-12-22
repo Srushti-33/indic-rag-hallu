@@ -1218,3 +1218,14 @@ answers, "gold text is in the shown passages" is a stand-in for
 - **The list guard stays in the code** although no language uses it, because the script compares with it.
 - **Effect on results.** Hindi claims change, so the README's Hindi M1 numbers are from the old rule until T64 runs Hindi again, which it had to do anyway (D-065). `guard_natural.json` is made again before then as well (D-073).
 - **Check.** `docs/claim_cuts_hi.md` lists all 23 cuts and all 39 removed ones. The review status stays `approved`, since the maintainer chose the rule; a wrong row there changes the word list.
+
+## D-079 · From two annotators to one gold label: disagreements and flags get a final decision (2026-12-23, T70, before any gold answer was labelled)
+
+- **Context.** D-052 fixed how agreement is measured and left the adjudication procedure open. The test run (T71) accepts only the complete sample, so every one of the 300 answers per language needs a label.
+- **What is adjudicated.** An answer that both annotators labelled differently in any way (response label, span extent, error type or relation), and any answer that an annotator flagged, with or without a label (guidelines §8). An answer with the same labels twice keeps them. An answer with one annotator and no flag keeps that annotator's label: 240 of the 300 (D-058), so most gold labels rest on one person.
+- **How.** `scripts/build_gold.py adjudicate` writes those answers as a blind item file for the annotation tool, and a private sheet with both labelings and the notes. The final label is saved with the tool under its own pseudonym, also when the two annotators decide together. It must be a label, not a flag.
+- **Build.** `build` puts the labels on the unblinded sample and writes `gold-<lang>-labelled.jsonl`, plus a report with the counts, the hashes of the save files and the guidelines versions. It stops if an answer is not saved or has no label, or if the saves changed after `adjudicate`.
+- **Agreement is measured before adjudication**, on the double-labelled answers only: Cohen's kappa of the response label and Krippendorff's alpha over tokens as headline numbers, with 95% intervals that resample questions (`eval/intervals.py`), per language and pooled; the other D-052 measures without intervals. Answers flagged without a label cannot be compared, and their number is reported.
+- **Pooled agreement mixes two pairs of annotators**, one per language, so the per-language numbers are the ones to read.
+- **Private.** All files stay in `data/annotations/` until the release (D-058).
+- **Open, for the maintainer:** who gives the final label in each language: a third native speaker, or the two annotators together. The script works for both; the paper must say which.
