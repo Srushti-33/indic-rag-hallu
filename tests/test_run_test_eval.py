@@ -295,6 +295,8 @@ def test_a_reserved_run_blocks_a_second_one_until_restarted(world, monkeypatch, 
         rte.reserve(args, "r2", "f", None)
     with pytest.raises(rte.Refused, match="changed since the check"):
         rte.reserve(args, "r2", "f", dead)
+    with pytest.raises(rte.Refused, match="changed since the check"):  # finished meanwhile
+        rte.reserve(args, "r2", "f", entry)
     assert ledger_of(world) == entry
     rte.dump(world.m1 / "test_ledger" / "typed-hi.json", dead)  # two restarts together: the
     with pytest.raises(rte.Refused, match="started by another run"):  # first one claimed it

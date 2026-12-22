@@ -109,7 +109,9 @@ def reserve(args, run_id: str, freeze_sha256: str, dead: dict | None) -> None:
     if dead is None:
         create(path, new)
         return
-    if load(path) != dead:  # it finished, or was restarted, since the check
+    if (
+        dead["state"] != "started" or load(path) != dead
+    ):  # it finished, or was restarted, since the check
         raise Refused(f"{path.stem} changed since the check: look at it before a restart")
     attempt = {"run_id": dead["run_id"], "restarted_because": args.restart}
     create(
