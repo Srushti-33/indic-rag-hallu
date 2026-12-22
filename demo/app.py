@@ -31,6 +31,7 @@ import time
 from functools import lru_cache, partial
 from html import escape
 from pathlib import Path
+from urllib.parse import quote
 
 import gradio as gr
 
@@ -560,6 +561,17 @@ LOGO = (
 )  # five rays converge on one claim
 
 
+LOGO_URI = "data:image/svg+xml," + quote(
+    LOGO.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ')
+)
+ICON_URI = "data:image/svg+xml," + quote((Path(__file__).with_name("logo.svg")).read_text("utf-8"))
+LOGO_CSS = (
+    "button.logobtn { width: 44px !important; min-width: 44px !important; height: 44px !important;"
+    f" background: url('{LOGO_URI}') center / 32px no-repeat !important; cursor: pointer; }}\n"
+    "button.logobtn:hover { background-color: rgba(255,255,255,0.07) !important; }\n"
+)
+
+
 def go_js(selector: str) -> str:
     """Opens the sidebar if it is closed, then scrolls to ``selector`` inside it."""
     return (
@@ -658,8 +670,7 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
     with gr.Row(elem_classes="shell", equal_height=False):
         with gr.Column(scale=0, min_width=56, elem_classes="rail"):
             with gr.Row(elem_classes="railtop"):
-                gr.HTML(f'<div class="logo">{LOGO}</div>')
-                open_side = gr.Button("⇥", elem_classes="railbtn", size="sm")
+                open_side = gr.Button("", elem_classes="railbtn logobtn", size="sm")
             new_r = gr.Button("＋", elem_classes="railbtn round", size="sm")
             dots = [
                 gr.Button("●", elem_classes=f"railbtn dot dot{i}", size="sm")
@@ -773,7 +784,7 @@ if __name__ == "__main__":
         server_name="0.0.0.0",
         server_port=7860,
         theme=THEME,
-        css=CSS,
-        head=FONTS,
+        css=CSS + LOGO_CSS,
+        head=FONTS + f'<link rel="icon" type="image/svg+xml" href="{ICON_URI}">',
         favicon_path=str(Path(__file__).with_name("logo.svg")),
     )
