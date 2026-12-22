@@ -15,9 +15,11 @@
 what val used; changed code is accepted only with ``--rehearsal <run folder>``, a passed
 rehearsal of the same language and set at the same commit.
 
-**Once.** A finished test run is written to ``results/m1/test_ledger.json`` (run id and hashes,
-no numbers), which is committed; a second run of the same language and set is refused. A run that
-died before its summary may be started again.
+**Once.** ``results/m1/test_ledger/<set>-<lang>.json`` (run id and hashes, no numbers) is made
+before the first test answer is read, completed at the end, and committed. While it exists, a
+second run is refused. A run that died without a result may be started again with ``--restart
+"<reason>"``, which the ledger keeps. One that died after its result was saved is only entered in
+the ledger by the next ``run --final``; nothing is scored again.
 
 **Private.** Test numbers go to ``results/test/`` and ``results/runs/``, both gitignored, and are
 not printed, until the release.
@@ -49,10 +51,12 @@ from indichallu.runs import git_info  # noqa: E402
 ROOT = rve.REPO_ROOT
 M1 = ROOT / "results" / "m1"
 FREEZE = M1 / "test_freeze.json"
-LEDGER = M1 / "test_ledger.json"
+LEDGER = M1 / "test_ledger"  # one file per set and language, so two sessions never share one
 OUT = ROOT / "results" / "test"  # gitignored
+ANNOTATIONS = ROOT / "data" / "annotations"  # gitignored
 GOLD_LANGS = ("hi", "mr")  # D-037, D-058
 TOLERANCE = 0.005  # a rehearsal on another GPU may round a score differently
+TYPE_TOLERANCE = 0.05  # per error type: few spans, so one borderline answer moves it more
 NLI_SYSTEMS = ("ours_c2", "ours_c2_guard", "ours", "b1_sentence_nli")
 # ours_c3 has no runner yet: it comes with the trained aligner (T63) and its val run (T64)
 RUNNABLE = {
@@ -72,7 +76,9 @@ class Refused(ValueError):
 def dump(path: Path, data: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
-    path.write_text(text, encoding="utf-8", newline="\n")
+    tmp = path.with_name(f".{path.name}.tmp")  # never half written, even if the session dies
+    tmp.write_text(text, encoding="utf-8", newline="\n")
+    tmp.replace(path)
 
 
 def load(path: Path) -> dict:
@@ -81,8 +87,42 @@ def load(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def ledger() -> dict:
-    return load(LEDGER) if LEDGER.exists() else {}
+def entry_path(which: str, lang: str) -> Path:
+    return LEDGER / f"{which}-{lang}.json"
+
+
+def reserve(args, run_id: str, freeze_sha256: str) -> None:
+    """Claim the language and set before any test answer is read. The file is created
+    exclusively, so of two runs started together only one goes on."""
+    path = entry_path(args.set, args.lang)
+    new = {"state": "started", "run_id": run_id, "freeze_sha256": freeze_sha256, "earlier": []}
+    if args.restart and path.exists():
+        old = load(path)
+        attempt = {"run_id": old["run_id"], "restarted_because": args.restart}
+        dump(path, {**new, "earlier": [*old["earlier"], attempt]})
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with path.open("x", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps(new, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
+    except FileExistsError as e:
+        raise Refused(f"{path.stem} was started by another run") from e
+
+
+def complete(which: str, lang: str) -> None:
+    """Enter the saved result in the ledger; it must be the run that reserved it."""
+    path, result = entry_path(which, lang), OUT / f"{which}_{lang}.json"
+    entry, summary = load(path), load(result)
+    if any(entry[k] != summary[k] for k in ("run_id", "freeze_sha256")):
+        raise Refused(f"{result.name} is not the result of the run in the ledger")
+    done = {
+        "state": "finished",
+        "git_commit": summary["git_commit"],
+        "result_sha256": final.sha256_file(result),
+        "finished_at": datetime.now(UTC).isoformat(timespec="seconds"),
+    }
+    dump(path, {**entry, **done})
+    print(f"test run done: {entry['run_id']}; commit {path.name}, keep results/test private")
 
 
 # --- the systems -------------------------------------------------------------------------
@@ -209,8 +249,8 @@ def gold_records(path: Path, lang: str) -> list[Record]:
 
 
 def cmd_freeze(args) -> None:
-    if ledger():
-        raise Refused("a test run is already in the ledger: the decisions cannot change now")
+    if list(LEDGER.glob("*.json")) or list(OUT.glob("*.json")):
+        raise Refused("a test run was already started: the decisions cannot change now")
     pairs = [x.partition("=") for x in args.without]
     data = final.freeze(
         M1,
@@ -219,6 +259,13 @@ def cmd_freeze(args) -> None:
         args.gold_from,
         {name: why for name, _, why in pairs},
     )
+    data["sets"]["gold"]["sample"] = {}
+    for lang in GOLD_LANGS:  # which answers were drawn for the annotators: hashes, no content
+        key = load(ANNOTATIONS / f"gold-{lang}-key.json")
+        data["sets"]["gold"]["sample"][lang] = {
+            "items": len(key["items"]),
+            "items_sha256": key["items_sha256"],
+        }
     dump(FREEZE, data)
     print(f"wrote {FREEZE}; commit it before the test run")
 
@@ -230,15 +277,23 @@ def check_start(args, freeze: dict, git: dict, trees: dict, now: dict) -> dict:
         raise Refused(f"not the frozen setup: {', '.join(diff)}")
     if unknown := sorted(set(frozen["languages"][args.lang]["systems"]) - RUNNABLE):
         raise Refused(f"no runner for {unknown}")
+    det, models = now["detection_configs"]["detection"], frozen["setup"]["models"]
+    if "entity" in det["typed"]["verifiers"] and "ner" not in models:
+        raise Refused("the config uses IndicNER, but the val run did not record it")
     if args.rehearse:
         return frozen
     if git["dirty"]:
         raise Refused("uncommitted changes")
     if outputs := {"results/m1/test_freeze.json"} & set(git["changed_outputs"]):
         raise Refused(f"not committed: {sorted(outputs)}")
-    key = f"{args.set}-{args.lang}"
-    if key in ledger() or (OUT / f"{args.set}_{args.lang}.json").exists():
-        raise Refused(f"{key} already ran: the test split is used once")
+    path, result = entry_path(args.set, args.lang), OUT / f"{args.set}_{args.lang}.json"
+    if result.exists() or (path.exists() and load(path)["state"] == "finished"):
+        raise Refused(f"{path.stem} already ran: the test split is used once")
+    if path.exists() and not args.restart:
+        raise Refused(
+            f"{path.stem} was started before and has no result: make sure that run is not still "
+            "going, then use --restart with the reason"
+        )
     if changed := final.changed_trees(frozen, args.lang, trees):
         if not args.rehearsal:
             raise Refused(f"changed since val: {', '.join(changed)}; rehearse first (--rehearsal)")
@@ -268,21 +323,21 @@ def rehearsal_check(frozen: dict, lang: str, decided: dict[str, list[Record]]) -
     for name, records in decided.items():
         block = stored[name].get("in_sample") or stored[name]["zero_shot"]
         now = system_metrics(name, answered(records))
-        gap, where = final.largest_difference(now, {k: block[k] for k in now})
-        # counts differ by whole numbers when one borderline answer flips: rates decide
-        rates = max(
-            final.largest_difference(
-                {k: v for k, v in now[part]["pooled"].items() if isinstance(v, float)},
-                {k: v for k, v in block[part]["pooled"].items() if isinstance(v, float)},
-            )
-            for part in ("response", "spans")
-        )
-        same_n = now["response"]["pooled"]["n"] == block["response"]["pooled"]["n"]
+        old = {k: block[k] for k in now}
+        parts = {}
+        for part in now:
+            gap, where = final.largest_difference(final.rates(now[part]), final.rates(old[part]))
+            limit = TYPE_TOLERANCE if part == "spans_by_type" else TOLERANCE
+            parts[part] = {
+                "passed": gap <= limit,
+                "largest_rate_difference": gap if gap != float("inf") else None,
+                "where": where,
+            }
+        same_n = now["response"]["pooled"]["n"] == old["response"]["pooled"]["n"]
         out[name] = {
-            "passed": same_n and rates[0] <= TOLERANCE,
-            "exact": gap == 0,
-            "largest_rate_difference": rates[0] if rates[0] != float("inf") else None,
-            "where": rates[1] or where,
+            "passed": same_n and all(p["passed"] for p in parts.values()),
+            "exact": final.largest_difference(now, old)[0] == 0,
+            "parts": parts,
         }
     return out
 
@@ -303,9 +358,18 @@ def cmd_run(args) -> None:
             k: rve.load_detection_config(n) for k, n in setup["config_names"].items()
         },
         "dataset_revision": dataset.revision,
+        "refusals": protocol.refusals,
     }
     git, trees = git_info(ROOT), final.tree_hashes(ROOT)
+    waiting = entry_path(args.set, args.lang)
+    if args.final and waiting.exists() and (OUT / f"{args.set}_{args.lang}.json").exists():
+        if load(waiting)["state"] == "started":  # died between the result and the ledger
+            return complete(args.set, args.lang)
     frozen = check_start(args, freeze, git, trees, now)
+    if args.set == "gold" and args.final:  # the drawn sample, before anything is scored
+        want, records = frozen["sample"][args.lang], gold_records(args.gold, args.lang)
+        if final.gold_fingerprint(records) != want["items_sha256"]:
+            raise Refused(f"{args.gold.name} is not the drawn sample of {want['items']} answers")
     config = {
         "seed": setup["seed"],
         "set": args.set,
@@ -317,18 +381,19 @@ def cmd_run(args) -> None:
     kind = "rehearsal" if args.rehearse else "final"
     with rve.start_run(config, name=f"t71-{kind}", require_clean=not args.rehearse) as run:
         run.meta["protocol"], run.meta["trees"] = protocol.record(), trees
+        if args.final:
+            reserve(args, run.id, config["freeze_sha256"])
         ds = rve.load_indicqa(rve.verified_local_path(dataset, args.lang), args.lang)
         split = rve.split_dataset(ds)
         emb = rve.load_embedder_config(setup["embedder"])
         run.add_model("embedder", emb.model_id, revision=emb.revision, config=setup["embedder"])
         det = setup["detection_configs"]["detection"]
         stats, retrieval, ner = {}, None, None
-        if args.set == "gold" and not args.rehearse:
-            records = gold_records(args.gold, args.lang)
-        else:
+        if args.rehearse or args.set != "gold":
             pilot = freeze["sets"][args.set]["val_set"]
             if pilot == "entity":
                 ner = rve.load_ner(det)
+                run.add_model("ner", det["ner"]["model_id"], revision=det["ner"]["revision"])
             records, stats, retrieval = synthetic(ds, split, which, pilot, frozen, ner)
         print(f"{args.set} ({which.value}): {len(records)} answers", flush=True)
         decided, info, scored, nli_info = score_systems(
@@ -392,27 +457,18 @@ def cmd_run(args) -> None:
         }
         dump(run.path("summary.json"), summary)
         dump(OUT / f"{args.set}_{args.lang}.json", summary)
-        book = ledger()
-        book[f"{args.set}-{args.lang}"] = {
-            "run_id": run.id,
-            "git_commit": git["commit"],
-            "freeze_sha256": config["freeze_sha256"],
-            "result_sha256": final.sha256_file(OUT / f"{args.set}_{args.lang}.json"),
-            "finished_at": datetime.now(UTC).isoformat(timespec="seconds"),
-        }
-        dump(LEDGER, book)
-        print(f"test run done: {run.id}; commit {LEDGER.name}, keep results/test private")
+        complete(args.set, args.lang)
 
 
 def cmd_pool(args) -> None:
-    freeze, book = load(FREEZE), ledger()
+    freeze = load(FREEZE)
     langs = list(freeze["sets"][args.set]["languages"])
     found = {}
     for lang in langs:
         path = OUT / f"{args.set}_{lang}.json"
         summary = load(path)
-        entry = book.get(f"{args.set}-{lang}")
-        if entry is None or entry["result_sha256"] != final.sha256_file(path):
+        entry = load(entry_path(args.set, lang))
+        if entry.get("result_sha256") != final.sha256_file(path):
             raise Refused(f"{path.name} is not the result in the ledger")
         if summary["freeze_sha256"] != final.sha256_file(FREEZE):
             raise Refused(f"{path.name} was made with another freeze")
@@ -468,7 +524,10 @@ def cmd_pool(args) -> None:
                 if k != "pooled"  # needs every query; not used by the figures
             }
         }
-        dump(detector / "retrieval_test.json", {"label": label, **common, "embedders": embedders})
+        dump(
+            detector / f"retrieval_{args.set}.json",
+            {"label": label, **common, "embedders": embedders},
+        )
     print(f"wrote {args.set}_pooled.json and the objective 05 inputs to {OUT}; keep them private")
 
 
@@ -484,6 +543,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--set", required=True, choices=final.SETS)
     r.add_argument("--gold", type=Path, help="the adjudicated gold answers (private)")
     r.add_argument("--rehearsal", type=Path, help="folder of the passed rehearsal")
+    r.add_argument("--restart", metavar="REASON", help="after a run that died without a result")
     how = r.add_mutually_exclusive_group(required=True)
     how.add_argument("--rehearse", action="store_true", help="on val: must repeat the val numbers")
     how.add_argument("--final", action="store_true", help="on test, once")

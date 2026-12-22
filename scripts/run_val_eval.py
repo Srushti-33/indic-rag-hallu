@@ -615,9 +615,10 @@ def main(argv: list[str] | None = None) -> int:
         # 2. the val pilot set, built from val questions alone
         top = {q.qa_id: h[: args.context_passages] for q, h in zip(questions, hits, strict=True)}
         ner = None
-        if args.pilot == "entity":  # one IndicNER model for the pilot and the detector
-            ner = load_ner(det_cfg)
+        if args.pilot == "entity" or "entity" in det_cfg["typed"]["verifiers"]:
+            ner = load_ner(det_cfg)  # one IndicNER model for the pilot and the detector
             run.add_model("ner", det_cfg["ner"]["model_id"], revision=det_cfg["ner"]["revision"])
+        if args.pilot == "entity":
             sentences = candidate_sentences(ds, split, top, splits=(Split.VAL,))  # by split
             pilot, pilot_stats = build_pilot(
                 ds,

@@ -17,9 +17,11 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from indichallu.data.schema import Record, ResponseLabel
+import yaml
+
+from indichallu.data.schema import Record, ResponseLabel, record_to_json
 from indichallu.eval.detection import binary_metrics, response_prediction
-from indichallu.eval.intervals import group_bootstrap
+from indichallu.eval.intervals import CONFIG_PATH, group_bootstrap
 from indichallu.eval.spans import _chars, _token_set, gold_spans, predicted_spans
 from indichallu.runs import REPO_ROOT, _git
 
@@ -36,17 +38,22 @@ SYSTEMS = (
     "b4_ccp",
     "b5_translate_test",
 )
-# Everything that turns a question into a verdict. Reporting code may change after val.
+# Everything that turns a question into a verdict or a verdict into a number. A change after val
+# needs a passed rehearsal.
 DECIDING_PATHS = (
     "configs/data",
     "configs/dates",
     "configs/detection",
+    "configs/eval",
     "configs/generation",
     "configs/numbers",
     "configs/refusals.yaml",
     "configs/retrieval",
+    "scripts/run_test_eval.py",
+    "scripts/run_val_eval.py",
     "src/indichallu/data",
     "src/indichallu/detection",
+    "src/indichallu/eval",
     "src/indichallu/generation",
     "src/indichallu/retrieval",
     "src/indichallu/text",
@@ -102,6 +109,7 @@ def shared_setup(summary: Mapping[str, Any]) -> dict[str, Any]:
         "detection_configs": setup["detection_configs"],
         "models": setup["models"],
         "dataset_revision": summary["dataset"]["revision"],
+        "refusals": summary["protocol"]["refusals"],
     }
 
 
@@ -236,11 +244,28 @@ _METRIC_FNS = {
 }
 
 
-def intervals(records: Sequence[Record], seed: int, n_boot: int = 2000) -> dict[str, Any]:
+def rates(block: Any) -> Any:
+    """A metric block without its counts: one borderline answer changes counts by whole numbers."""
+    if isinstance(block, Mapping):
+        return {k: rates(v) for k, v in block.items() if not isinstance(v, int)}
+    return block
+
+
+def gold_fingerprint(records: Sequence[Record]) -> str:
+    """``items_sha256`` of the key file of ``scripts/sample_gold.py``, from the labelled answers:
+    equal only if they are exactly the sampled answers, with nothing but labels added."""
+    bare = (r.model_copy(update={"labels": None, "sample_id": None}) for r in records)
+    lines = [record_to_json(r) + "\n" for r in sorted(bare, key=lambda r: r.id)]
+    return hashlib.sha256("".join(lines).encode("utf-8")).hexdigest()
+
+
+def intervals(records: Sequence[Record], seed: int, n_boot: int | None = None) -> dict[str, Any]:
     """Every ``CI_METRICS`` value with its 95% interval. Questions are resampled, because the
-    answers to one question are not independent. ``[low, high]`` is None if undefined."""
+    answers to one question are not independent. ``[low, high]`` is None if undefined.
+    ``n_boot`` comes from ``configs/eval/intervals.yaml`` and is stored with each interval."""
     if not records:
         return {m: None for m in CI_METRICS}
+    n_boot = n_boot or yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8"))["n_boot"]
     rows = [_counts(r) for r in records]
     groups = [(r.lang, r.question) for r in records]
     out = {}
@@ -251,6 +276,7 @@ def intervals(records: Sequence[Record], seed: int, n_boot: int = 2000) -> dict[
             continue
         res = group_bootstrap(rows, groups, fn, n_boot=n_boot, seed=seed)
         out[m] = {k: res[k] for k in ("value", "ci", "level", "n", "groups")}
+        out[m]["n_boot"] = n_boot
     return out
 
 

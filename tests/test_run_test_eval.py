@@ -67,6 +67,10 @@ def answer(i, split="test", source="injected", response=None):
     )
 
 
+def sampled_ids(records):
+    return [{"item_id": r.id} for r in records]
+
+
 def config():
     return rve.load_detection_config("m1")
 
@@ -88,7 +92,7 @@ def val_summary(systems, pilot="typed", **changes):
         "run_id": "r-val",
         "git_commit": "c0",
         "dirty": False,
-        "protocol": {"name": "m1"},
+        "protocol": {"name": "m1", "refusals": "separate"},
         "dataset": {"lang": "hi", "revision": "d1"},
         "setup": {
             "config": {
@@ -115,8 +119,9 @@ def world(monkeypatch, tmp_path):
     for name, value in {
         "M1": m1,
         "FREEZE": m1 / "test_freeze.json",
-        "LEDGER": m1 / "test_ledger.json",
+        "LEDGER": m1 / "test_ledger",
         "OUT": test,
+        "ANNOTATIONS": tmp_path,
         "GOLD_LANGS": ("hi",),
     }.items():
         monkeypatch.setattr(rte, name, value)
@@ -174,9 +179,16 @@ def world(monkeypatch, tmp_path):
     }
     rte.dump(m1 / "val_hi.json", val_summary(systems))
     rte.dump(m1 / "val_hi_entity.json", val_summary(systems, pilot="entity"))
+    sampled = [answer(i, source="natural") for i in range(40)]
+    key = {"items": sampled_ids(sampled), "items_sha256": final.gold_fingerprint(sampled)}
+    rte.dump(tmp_path / "gold-hi-key.json", key)
     freeze = ["freeze", "--gold-from", "typed", "--langs", "hi", "--without"]
     freeze += [f"{k}={v}" for k, v in WITHOUT.items()]
     return SimpleNamespace(m1=m1, test=test, tmp=tmp_path, asked=asked, freeze=freeze)
+
+
+def ledger_of(world, key="typed-hi"):
+    return json.loads((world.m1 / "test_ledger" / f"{key}.json").read_text(encoding="utf-8"))
 
 
 def run(*args, lang="hi", which="typed"):
@@ -192,7 +204,7 @@ def test_freeze_rehearse_run_once_and_pool(world, capsys):
 
     assert run("--rehearse") == 0
     assert world.asked == [Split.VAL]  # a rehearsal never reads a test question
-    assert not world.test.exists() and not (world.m1 / "test_ledger.json").exists()
+    assert not world.test.exists() and not (world.m1 / "test_ledger").exists()
     assert "ours_c2: same" in capsys.readouterr().out
 
     assert run("--final") == 0
@@ -203,8 +215,9 @@ def test_freeze_rehearse_run_once_and_pool(world, capsys):
     f1 = result["systems"]["ours_c2"]["intervals"]["f1"]
     assert f1["value"] == result["systems"]["ours_c2"]["response"]["pooled"]["f1"]
     assert "0." not in printed  # no test number on the screen
-    ledger = json.loads((world.m1 / "test_ledger.json").read_text(encoding="utf-8"))
-    assert set(ledger["typed-hi"]) == {
+    assert set(ledger_of(world)) == {
+        "state",
+        "earlier",
         "run_id",
         "git_commit",
         "freeze_sha256",
@@ -218,7 +231,7 @@ def test_freeze_rehearse_run_once_and_pool(world, capsys):
     assert rte.main(["pool", "--set", "typed", "--runs", str(world.tmp / "runs")]) == 0
     folder = world.test / "objective05"
     detector = json.loads((folder / "detector_typed_ours_c2.json").read_text(encoding="utf-8"))
-    retrieval = json.loads((folder / "retrieval_test.json").read_text(encoding="utf-8"))
+    retrieval = json.loads((folder / "retrieval_typed.json").read_text(encoding="utf-8"))
     figures = script("retrieval_vs_halluc", "analysis")
     rates = {
         **{k: detector[k] for k in ("split", "embedder", "run_id", "git_commit", "ci")},
@@ -251,6 +264,79 @@ def test_a_result_that_is_not_the_one_in_the_ledger_is_not_pooled(world, capsys)
     path.write_text(path.read_text(encoding="utf-8").replace('"records": 80', '"records": 81'))
     assert rte.main(["pool", "--set", "typed", "--runs", str(world.tmp / "runs")]) == 2
     assert "not the result in the ledger" in capsys.readouterr().err
+
+
+def test_a_reserved_run_blocks_a_second_one_until_restarted(world, monkeypatch, capsys):
+    rte.main(world.freeze)
+    seen = []
+
+    def die(*_, **__):
+        seen.append(ledger_of(world)["state"])  # reserved before the test answers are made
+        raise RuntimeError("session ended")
+
+    with monkeypatch.context() as m:
+        m.setattr(rve, "build_pilot", die)
+        with pytest.raises(RuntimeError, match="session ended"):
+            run("--final")
+    assert seen == ["started"]
+    assert run("--final") == 2 and "use --restart" in capsys.readouterr().err
+    assert rte.main(world.freeze) == 2  # a started run closes the decisions
+    first = ledger_of(world)["run_id"]
+    assert run("--final", "--restart", "the session ended") == 0
+    entry = ledger_of(world)
+    assert entry["state"] == "finished"
+    assert entry["earlier"] == [{"run_id": first, "restarted_because": "the session ended"}]
+    assert run("--final", "--restart", "again") == 2  # never after a result
+    args = SimpleNamespace(set="typed", lang="hi", restart=None)
+    with pytest.raises(rte.Refused, match="another run"):  # both passed the first check
+        rte.reserve(args, "r2", "f")
+
+
+def test_a_saved_result_is_entered_without_scoring_again(world, monkeypatch):
+    rte.main(world.freeze)
+    with monkeypatch.context() as m:
+        m.setattr(rte, "complete", lambda *_: (_ for _ in ()).throw(RuntimeError("died")))
+        with pytest.raises(RuntimeError, match="died"):
+            run("--final")
+    assert ledger_of(world)["state"] == "started" and world.asked == [Split.TEST]
+    assert run("--final") == 0
+    assert ledger_of(world)["state"] == "finished" and world.asked == [Split.TEST]
+    assert rte.main(["pool", "--set", "typed", "--runs", str(world.tmp / "runs")]) == 0
+
+
+def test_only_the_drawn_gold_sample_is_scored(world, capsys):
+    rte.main(world.freeze)
+    path = world.tmp / "gold.jsonl"
+    write_jsonl([answer(i, source="natural") for i in range(39)], path)
+    assert run("--final", "--gold", str(path), which="gold") == 2
+    assert "not the drawn sample of 40" in capsys.readouterr().err
+    assert not (world.m1 / "test_ledger").exists()
+
+
+def test_a_changed_protocol_or_missing_ner_is_refused(world, monkeypatch, capsys):
+    rte.main(world.freeze)
+    changed = json.loads((world.m1 / "test_freeze.json").read_text(encoding="utf-8"))
+    changed["sets"]["typed"]["setup"]["refusals"] = "claims"
+    rte.dump(world.m1 / "test_freeze.json", changed)
+    assert run("--final") == 2 and "setup: refusals" in capsys.readouterr().err
+    changed["sets"]["typed"]["setup"]["refusals"] = "separate"
+    det = changed["sets"]["typed"]["setup"]["detection_configs"]["detection"]
+    det["typed"]["verifiers"] = ["entity"]
+    rte.dump(world.m1 / "test_freeze.json", changed)
+    monkeypatch.setattr(rve, "load_detection_config", lambda _: det)
+    assert run("--final") == 2 and "did not record it" in capsys.readouterr().err
+    assert world.asked == []
+
+
+def test_a_changed_error_type_fails_the_rehearsal(world, capsys):
+    path = world.m1 / "val_hi.json"
+    summary = json.loads(path.read_text(encoding="utf-8"))
+    types = summary["detection_val"]["ours_c2"]["in_sample"]["spans_by_type"]
+    types["NUMERICAL"], types["TEMPORAL"] = types["TEMPORAL"], types["NUMERICAL"]
+    rte.dump(path, summary)
+    rte.main(world.freeze)
+    assert run("--rehearse") == 2
+    assert "spans_by_type" in capsys.readouterr().out
 
 
 def test_gold_answers_are_scored_with_the_synthetic_thresholds(world):
