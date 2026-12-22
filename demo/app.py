@@ -333,7 +333,23 @@ body, gradio-app, .gradio-container {
 .gradio-container .main, .gradio-container .fillable, .app { max-width: none !important;
   padding: 0 !important; }
 footer { display: none !important; }
-.shell { gap: 0 !important; min-height: 100vh; flex-wrap: nowrap !important; }
+.shell { gap: 0 !important; height: 100vh; flex-wrap: nowrap !important; overflow: hidden; }
+html, body, .gradio-container { overflow: hidden !important; }
+.side, .res, .mid, .rail { height: 100vh !important; max-height: 100vh !important;
+  scrollbar-width: thin; scrollbar-color: #2b2e34 transparent; }
+.side, .res, .mid { flex-wrap: nowrap !important; }
+.side > *, .res > *, .mid > * { flex-shrink: 0 !important; }
+.side, .res { overflow-y: auto !important; overflow-x: hidden !important; }
+.mid { overflow-y: auto !important; overflow-x: hidden !important; scrollbar-width: none !important; }
+.mid { gap: 6px !important; padding: 14px 34px !important; }
+.mid h2 { font-size: 26px !important; margin: 0 !important; }
+.mid .card { padding: 10px 14px !important; }
+.run { display: flex; align-items: center; gap: 12px; flex-wrap: nowrap; }
+.run .lab { margin: 0 !important; flex: 0 0 auto; }
+.run .chipline { display: flex; flex-wrap: wrap; }
+.run .chipline span { margin: 2px 6px 2px 0 !important; }
+.run .runhint { display: none; }
+.mid .prose p { margin: 0 !important; }
 .side { background: #0b0c0f !important; border-right: 1px solid #1d2024 !important;
   box-shadow: 8px 0 28px rgba(0,0,0,0.5) !important; z-index: 2;
   padding: 18px 14px !important; min-width: 250px !important; max-width: 270px !important; }
@@ -465,7 +481,7 @@ button.export { background: #16181c !important; border: 1px solid #24272c !impor
   margin: 0 6px 6px 0; display: inline-block; font-size: 12px; color: #aab1c2; }
 .rail { display: none !important; background: #0b0c0f !important; border-right: 1px solid #1d2024 !important;
   min-width: 56px !important; max-width: 56px !important; padding: 14px 0 !important;
-  align-items: center !important; gap: 10px !important; min-height: 100vh; }
+  align-items: center !important; gap: 10px !important; }
 .shell.side-collapsed .rail { display: flex !important; }
 .railtop { flex-direction: column !important; align-items: center !important; gap: 8px !important;
   flex-wrap: nowrap !important; }
@@ -480,7 +496,7 @@ button.railbtn.dot { font-size: 20px !important; }
 button.railbtn.dot0 { color: #e8c547 !important; } button.railbtn.dot1 { color: #ef6b6b !important; }
 button.railbtn.dot2 { color: #4cc38a !important; } button.railbtn.dot3 { color: #8f96a3 !important; }
 button.railbottom { margin-top: auto !important; }
-.shell.side-collapsed .mid { padding: 30px 70px !important; }
+.shell.side-collapsed .mid { padding: 20px 70px !important; }
 .card label:has(input[type=checkbox]) > span { text-transform: none !important; letter-spacing: 0 !important;
   color: #b0b4bd !important; }
 .answer-card .editbtn { display: none !important; }
@@ -653,7 +669,7 @@ def last_run(seconds: dict[str, float] | None = None, commit: str | None = None)
     return (
         '<div class="run"><div class="lab" style="margin-top:0">Last run</div>'
         f'<div class="chipline">{body}</div>'
-        '<div style="color:#9a9ea8;font-size:13px;margin-top:6px">Highlights in the answer follow '
+        '<div class="runhint" style="color:#9a9ea8;font-size:13px;margin-top:6px">Highlights in the answer follow '
         'the verdict: <span style="color:#7fd9ab">green</span> supported, '
         '<span style="color:#f58a8a">red</span> not supported.</div></div>'
     )
