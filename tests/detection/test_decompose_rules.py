@@ -191,8 +191,7 @@ def test_the_hindi_list_guard_is_in_the_config():
     hi = RULESET["hi"]
     assert hi.list_guard == ("और", "तथा", "एवं")  # "and" words only, never लेकिन, परंतु, जबकि
     assert hi.list_item_tokens == 2
-    # D-070: Marathi waits for its native review (issue #147)
-    assert RULESET["mr"].list_guard == ()
+    assert RULESET["mr"].list_guard == ()  # Marathi has the verb cut instead (D-073)
 
 
 @pytest.mark.parametrize(
@@ -273,12 +272,79 @@ def test_a_known_miss_an_earlier_comma_still_makes_a_number_clause_look_like_a_l
     assert [c.text for c in decompose(answer, "hi")] == [answer.rstrip("।")]
 
 
-def test_marathi_lists_are_still_cut_until_the_native_review():
-    answer = "नागपूर शहर नाग नदी, पिवळी नदी आणि पोरा नदीने जोडले आहे."
-    assert [c.text for c in decompose(answer, "mr")] == [
-        "नागपूर शहर नाग नदी, पिवळी नदी",
-        "पोरा नदीने जोडले आहे",
-    ]
+@pytest.mark.parametrize(
+    "answer",
+    [
+        # comma lists; the first and third are real val answers, the second is the reviewer's (#160)
+        "नागपूर शहर नाग नदी, पिवळी नदी आणि पोरा नदीने जोडले आहे.",
+        "शेतकरी शेतात गहू, ज्वारी आणि बाजरी यांची लागवड करतात.",
+        "नागपुरातील शाळा मराठी, इंग्रजी व हिंदी माध्यमातून शिक्षण मिळते.",
+        # pairs without a comma, which a list guard cannot see
+        "मानवी शरीराला प्रथिने व जीवनसत्त्वे आवश्यक असतात.",
+        "लाल किल्ला हे कौशल्य आणि सामर्थ्याचे प्रतीक आहे.",
+        "राष्ट्रपती भवनात ४ मजले आणि ३४० खोल्या आहेत.",
+        # nouns that end like a verb
+        "या सभेला पक्षाचे नेते आणि त्यांचे कार्यकर्ते आले.",
+        "येथे चांगले रुंद रस्ते व मोठ्या इमारती आहेत.",
+        "या विषयावर अनेक मते आणि विविध विचार आज चर्चिले जातात.",
+        "शेतकरी आता सेंद्रिय खते आणि रासायनिक कीटकनाशके वापरतात.",
+        "त्यांनी अनेक लोकप्रिय गीते आणि जुन्या लोककथा लिहिल्या.",
+        "या कथा प्रामुख्याने महाभारतात आणि इतर प्राचीन ग्रंथांमध्ये आढळतात.",
+        "अशी वनस्पती उंच पर्वतात आणि थंड प्रदेशात वाढते.",
+        "या सभेला मोठे राष्ट्रनेते आणि अनेक सामान्य नागरिक आले.",
+        "फॉर्मवर अर्जदाराचे कायमचे पत्ते आणि संपर्क क्रमांक नमूद केले आहेत.",
+    ],
+)
+def test_marathi_lists_and_pairs_are_not_cut(answer):
+    assert [c.text for c in decompose(answer, "mr")] == [answer.rstrip(".")]
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        (  # a listed form; a real val answer
+            "राष्ट्रपती भवनात ४ मजले आहेत आणि ३४० खोल्या आहेत.",
+            ["राष्ट्रपती भवनात ४ मजले आहेत", "३४० खोल्या आहेत"],
+        ),
+        (  # an ending (फिरते), with a comma after the verb
+            "पृथ्वी सूर्याभोवती फिरते, व चंद्र पृथ्वीभोवती फिरतो.",
+            ["पृथ्वी सूर्याभोवती फिरते", "चंद्र पृथ्वीभोवती फिरतो"],
+        ),
+        (  # the verb in quotation marks
+            "त्यांनी सांगितले की “काम पूर्ण झाले” आणि सर्व लोक घरी गेले.",
+            ["त्यांनी सांगितले की “काम पूर्ण झाले”", "सर्व लोक घरी गेले"],
+        ),
+        (
+            "सरकारने नव्या योजना हाती घेतल्या आणि जुन्या योजना बंद केल्या.",
+            ["सरकारने नव्या योजना हाती घेतल्या", "जुन्या योजना बंद केल्या"],
+        ),
+        (  # "but" is not in verb_cut, so it cuts after any word
+            "तेथे मोठे कारखाने परंतु येथे फक्त शेती आहे.",
+            ["तेथे मोठे कारखाने", "येथे फक्त शेती आहे"],
+        ),
+    ],
+)
+def test_marathi_clauses_are_cut_after_a_verb(answer, expected):
+    segments = decompose(answer, "mr")
+    assert [c.text for c in segments] == expected
+    assert all(c.text == answer[c.start : c.end] for c in segments)
+
+
+def test_a_known_miss_a_past_tense_verb_that_is_not_listed():
+    """D-073: not wanted; -ली also ends nouns (दिल्ली), so only listed past forms count."""
+    answer = "ही मोठी लढाई उत्तर भारतात घडली आणि तिचे वर्णन ग्रंथात आहे."
+    assert len(decompose(answer, "mr")) == 1
+
+
+def test_only_marathi_has_a_verb_cut():
+    assert {lang for lang, rules in RULESET.items() if rules.verb_cut} == {"mr"}
+    assert RULESET["mr"].verb_cut == ("आणि", "व", "तसेच")  # never परंतु / परन्तु
+    assert RULESET["mr"].review == "pending"
+
+
+def test_decompose_takes_other_rules_to_compare():
+    answer = "मानवी शरीराला प्रथिने व जीवनसत्त्वे आवश्यक असतात."
+    assert len(decompose(answer, "mr", Rules("split", ("व",)))) == 2
 
 
 def test_a_language_missing_from_the_config_gets_whole_sentences():
@@ -299,6 +365,45 @@ def test_a_language_missing_from_the_config_gets_whole_sentences():
         ),
         ({"mode": "sentence", "list_guard": ("और",)}, "only a 'split' language"),
         ({"mode": "split", "conjunctions": ("और",), "list_item_tokens": 0}, "at least 1"),
+        ({"mode": "sentence", "verb_cut": ("व",), "verb_forms": ("आहे",)}, "has a verb cut"),
+        (
+            {"mode": "split", "conjunctions": ("व",), "verb_cut": ("आणि",), "verb_forms": ("आहे",)},
+            "verb_cut words must be",
+        ),
+        ({"mode": "split", "conjunctions": ("व",), "verb_cut": ("व",)}, "needs verb forms"),
+        ({"mode": "split", "conjunctions": ("व",), "verb_forms": ("आहे",)}, "need verb_cut"),
+        (
+            {
+                "mode": "split",
+                "conjunctions": ("व",),
+                "verb_cut": ("व",),
+                "list_guard": ("व",),
+                "verb_forms": ("आहे",),
+            },
+            "not in both",
+        ),
+        (
+            {
+                "mode": "split",
+                "conjunctions": ("व",),
+                "verb_cut": ("व",),
+                "verb_forms": ("आहे",),
+                "verb_endings": ("ते",),
+                "not_verbs": ("कला",),
+            },
+            "one of the verb endings",
+        ),
+        (
+            {
+                "mode": "split",
+                "conjunctions": ("व",),
+                "verb_cut": ("व",),
+                "verb_forms": ("होते",),
+                "verb_endings": ("ते",),
+                "not_verbs": ("होते",),
+            },
+            "in verb_forms or in not_verbs",
+        ),
     ],
 )
 def test_invalid_rules_are_rejected(kwargs, message):
@@ -319,6 +424,13 @@ def test_the_config_file_is_the_one_in_the_repository():
         ("list_guard:\n  words: और\n", "without repeats"),
         ("list_guard:\n  word: [और]\n", "only 'words' and 'max_item_tokens'"),
         ("list_guard: [और]\n", "only 'words' and 'max_item_tokens'"),
+        ("verb_cut: [और]\n", "verb_cut must hold only"),
+        ("verb_cut:\n  words: [और]\n  verbs: [है]\n", "verb_cut must hold only"),
+        ("verb_cut: {}\n", "verb_cut needs words"),
+        ("verb_cut:\n  forms: [है]\n", "verb_cut needs words"),
+        ("verb_cut:\n  words: और\n", "list of words without repeats"),
+        ("verb_cut:\n  words: [और]\n  forms: [है, है]\n", "list of words without repeats"),
+        ("verb_cut:\n  words: [और]\n  forms: [1]\n", "list of words without repeats"),
     ],
 )
 def test_a_malformed_list_guard_block_is_rejected(tmp_path, block, message):
