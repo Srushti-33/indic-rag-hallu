@@ -60,7 +60,8 @@ def test_permissions_are_review_only():
 
 def test_the_review_model_and_effort_are_fixed():
     args = action_step()["with"]["claude_args"]
-    assert "--model claude-sonnet-5-6" in args and "--effort medium" in args
+    lines = [line.strip() for line in args.splitlines()]
+    assert "--model claude-sonnet-5-6" in lines and "--effort medium" in lines
 
 
 def test_every_action_is_pinned_to_a_commit():
