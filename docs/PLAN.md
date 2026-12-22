@@ -381,7 +381,7 @@ Proposed; becomes D-028 once Yousuf approves it:
 ### M3 — final experiments (1 – 15 Mar)
 | # | Task | Owner | Dep | Target |
 |---|---|---|---|---|
-| T71 | **One** test run of every system (ours, ours+C2, ours+C3, B1–B5) on the synthetic test sets of all nine languages and the hi/mr gold set; per language, pooled, per type, macro and worst-language F1 | K | T64, T70 | 5 Mar |
+| T71 | **One** test run of every system (ours, ours+C2, ours+C3, B1–B5) on the synthetic test sets of all nine languages and the hi/mr gold set; per language, pooled, per type, macro and worst-language F1. **Protocol and script done 23 Dec (D-078):** `scripts/run_test_eval.py` freezes the val decisions in a committed file, rehearses on val, runs test once; ours+C3 is added with T63/T64 | K | T64, T70 | 5 Mar |
 | T72 | C4: gold only / gold + distractors / distractors only / gold machine-translated to English, same questions (conditions fixed in D-054, 16 Dec); hallucination rate and detector quality per condition | S | T56, T71 | 10 Mar |
 | T73 | C5: aligner trained on Hindi only, tested on mr, bn, ta, te (and the rest); drop against resource level. **Protocol and code done 16 Dec (D-056):** the T63-selected candidate trained twice with the D-053 recipe, on the Hindi pairs (`source-only`) and on a sample of every language's pairs of the same size and make-up (`size-matched`); per-language AUROC gap on RAGTruth val with a paired group bootstrap, Kendall's tau-b against resource level (descriptive); `train_aligner.py train --c5-arm` and `c5-summary` | Y | T63 | 10 Mar |
 | T74 | C6: ours vs B5 per language, with the translation-error count (translation cache added to the GPU zip) | S | T71 | 10 Mar |

@@ -1,0 +1,9 @@
+# The one test run (DECISIONS D-078, PLAN T71), fixed 2026-12-23 before any detector ran on test.
+# Used by scripts/run_test_eval.py only. Thresholds are tuned on val under m1.yaml and frozen;
+# nothing is tuned under this protocol.
+name: final
+decision: D-078
+dev_split: val
+allow_test: true
+threshold_objective: macro_response_f1   # as m1.yaml: how the frozen thresholds were tuned
+refusals: separate                       # as m1.yaml
