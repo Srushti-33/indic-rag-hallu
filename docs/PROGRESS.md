@@ -6,7 +6,7 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 ## 2026-12-21
 
-- Demo layout: three panes (left: examples, how it works, legend; middle: question, answer, Generate, Check; right: result gauge, claim cards, evidence with score rings) and a calmer, flatter dark palette. Same functions and outputs; the claims table is now cards (`render_claim_cards`) because a table does not fit the narrow panel. Not measured on any results; screenshots in `ui_mockups/` are untracked.
+- Demo redesign (UI only): three panes (left sidebar with examples, how it works and legend; middle question, answer, Generate and Check; right result gauge, claim cards and evidence with score rings); the sidebar closes to an icon rail (the logo reopens it); the sidebar and result panel scroll on their own while the middle stays fixed; a light theme (default) and a dark theme, chosen on the Settings page, which follows it; a new logo and tab icon; a live check clears the sidebar's example selection. The claims table is now cards (`render_claim_cards`) because a table does not fit the narrow panel, and the `viz.py` renderers take their colours from CSS variables. Detector, thresholds, retrieval, generation and `results/` are unchanged; a live Check, Generate and Export report were run in the new page. The figures in `docs/figures/demo/` are the old layout and need regenerating with `scripts/screenshot_demo.sh` before reuse.
 
 **Done**
 
