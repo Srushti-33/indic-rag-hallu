@@ -186,14 +186,15 @@ def correlations(rows: list[dict]) -> dict[str, dict[str, float | None]]:
 
 def label_points(ax, xs: Sequence[float], ys: Sequence[float], labels: Sequence[str]) -> None:
     """Write each label next to its point, at the first place that hits no point and no
-    earlier label (the least crowded place if none is free). Languages share a resource
-    class, so labels at a fixed offset would overprint. Call it after the layout is final."""
+    earlier label and is clearly nearest to its own point (the least crowded place if none is
+    free). Languages share a resource class, so labels at a fixed offset would overprint.
+    Call it after the layout is final."""
     renderer = ax.figure.canvas.get_renderer()
     points = ax.transData.transform(np.column_stack([xs, ys]))
     radius = 4 * ax.figure.dpi / 72
     frame = ax.get_window_extent(renderer)
     taken = []
-    for x, y, text in zip(xs, ys, labels, strict=True):
+    for i, (x, y, text) in enumerate(zip(xs, ys, labels, strict=True)):
         note = ax.annotate(
             text,
             (x, y),
@@ -209,6 +210,12 @@ def label_points(ax, xs: Sequence[float], ys: Sequence[float], labels: Sequence[
             box = note.get_window_extent(renderer)
             near = box.padded(radius)
             hits = sum(near.contains(*p) for p in points) + sum(box.overlaps(b) for b in taken)
+            # gap from the label's edge to every point: another point less than twice as far
+            # as its own would make it read as that point's label (points that coincide aside)
+            corners = np.array([[box.x0, box.y0], [box.x1, box.y1]])
+            gap = np.hypot(*np.maximum(corners[0] - points, points - corners[1]).clip(0).T)
+            other = np.hypot(*(points - points[i]).T) > radius
+            hits += bool((gap[other] < 2 * gap[i]).any())
             hits += not (frame.contains(box.x0, box.y0) and frame.contains(box.x1, box.y1))
             if best is None or hits < best[0]:
                 best = (hits, offset)
