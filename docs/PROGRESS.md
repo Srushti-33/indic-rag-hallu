@@ -8,6 +8,7 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 **Done**
 
+- **Hindi claims are cut at और / तथा / एवं only after a finite verb (D-077, T53).** It replaces the list guard, which still cut pairs without a comma. On the 312 stored val answers the rules now make 23 cuts instead of 56 (`results/m1/claim_cuts_hi.json`). Known miss: verbs that are not listed. The README's Hindi numbers are from the old rule until T64. Next: the maintainer checks `docs/claim_cuts_hi.md`.
 - **Code for three later tasks, one PR each, no new results.** Paper tables: `scripts/export_paper.py` (T77, D-074), tried on the committed val results. Objective 05 figures: `analysis/retrieval_vs_halluc.py` (T75, D-075), tested on made-up inputs only. Model card for the C3 aligner: `scripts/make_model_card.py` (T79, D-076), tested on made-up inputs only. Open question for T75: who labels the seven languages without a gold set.
 - **T61 session 1 of 3 done: Punjabi and Gujarati (D-047).** Run `20261222-125159-t61-translate-4b912590` kept 924 (pa) and 962 (gu) of 1,000 responses; every record was read back through the schema. Punjabi drops more responses with several hallucinated spans than the other languages. Translated so far: hi, mr, pa, gu. Next: the Hindi judge probe (T62), then T61 session 2 (bn, ta, ml).
 

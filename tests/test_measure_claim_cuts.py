@@ -34,7 +34,7 @@ def test_counts_and_sheet(tmp_path):
     write_run(runs, "2-t56-b-mr-val-x", [CLAUSES, PAIR])
     write_run(runs, "3-t56-b-mr-test-x", ["never read"], split="test")
     out, sheet = tmp_path / "out.json", tmp_path / "sheet.md"
-    mcc.main(["--runs", str(runs), "--out", str(out), "--review", str(sheet)])
+    mcc.main(["--lang", "mr", "--runs", str(runs), "--out", str(out), "--review", str(sheet)])
     summary = json.loads(out.read_text(encoding="utf-8"))
     assert summary["distinct_answers"] == 3
     assert summary["runs"] == ["1-t56-a-mr-val-x", "2-t56-b-mr-val-x"]
@@ -55,21 +55,40 @@ def test_counts_and_sheet(tmp_path):
 
 def test_two_sentences_are_not_a_cut():
     answer = "ही योजना राज्य सरकार चालवते. तिचा लाभ सर्वांना मिळतो."
-    assert mcc.cuts(answer, mcc.rules_for("mr")) == []
+    assert mcc.cuts(answer, mcc.rules_for("mr"), "mr") == []
 
 
 def test_a_test_split_record_or_no_run_stops_it(tmp_path):
     with pytest.raises(SystemExit, match="no T56"):
-        mcc.load_answers(tmp_path)
+        mcc.load_answers(tmp_path, "mr")
     write_run(tmp_path, "1-t56-a-mr-val-x", [LIST], split="test")
     with pytest.raises(SystemExit, match="not a mr val record"):
-        mcc.load_answers(tmp_path)
+        mcc.load_answers(tmp_path, "mr")
 
 
 def test_a_kept_cut_is_the_same_cut_when_its_demonstrative_is_dropped():
     """Without the second cut the claim after the first is longer and loses its ते."""
     answer = "राष्ट्रपती भवनात ४ मजले आहेत आणि ते मोठे पक्षी आणि इतर प्राणी पाहतात."
-    counts, found = mcc.measure([answer], mcc.rule_sets(mcc.rules_for("mr")))
+    counts, found = mcc.measure([answer], mcc.rule_sets(mcc.rules_for("mr")), "mr")
     assert (counts["verb_cut"]["cuts_removed"], counts["verb_cut"]["cuts_added"]) == (1, 0)
-    sheet = mcc.review_sheet(found, 30)
-    assert "(all 1)" in sheet and "(1 of 1, random sample)" in sheet
+    sheet = mcc.review_sheet(found, 30, "mr")
+    assert "(all 1)" in sheet and "## B. The rule no longer cuts here (all 1)" in sheet
+
+
+def test_a_very_long_sentence_is_shortened_on_the_sheet():
+    answer = "यह योजना " + "बहुत " * 100 + "अच्छी है और इसका लाभ सबको मिलता है।"
+    _, found = mcc.measure([answer], mcc.rule_sets(mcc.rules_for("hi")), "hi")
+    sheet = mcc.review_sheet(found, 30, "hi")
+    row = next(line for line in sheet.splitlines() if "**[और]**" in line)
+    assert row.startswith("| 1 | … ") and "अच्छी है **[और]** इसका लाभ" in row
+    assert len(row) < 2 * mcc.CONTEXT + 50
+    assert sheet.startswith("# Hindi claim cuts") and "(D-077)" in sheet
+
+
+def test_the_sheet_cuts_no_word_and_holds_no_invisible_character():
+    answer = "वरन\u200c " + "राजा न्याय " * 40 + "करता है और " + "प्रजा सुखी " * 40 + "रहती है।"
+    _, found = mcc.measure([answer], mcc.rule_sets(mcc.rules_for("hi")), "hi")
+    ((_, left, right),) = found["verb_cut"]
+    a, b = mcc.context(answer, mcc.sentences(answer, "hi")[0], left, right)
+    assert 0 < a and b < len(answer) and answer[a - 1] == " " and answer[b] == " "
+    assert mcc.visible("वरन\u200c दिन") == "वरन&#x200C; दिन"
