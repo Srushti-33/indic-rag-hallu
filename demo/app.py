@@ -371,8 +371,8 @@ button.newcheck { background: transparent !important; border: 1px solid #5b8def 
 .api-docs .backdrop { display: none !important; }
 .api-docs { background: transparent !important; }
 .api-docs-wrap { position: fixed !important; top: 0 !important; bottom: 0 !important;
-  left: 250px !important; right: 0 !important; width: auto !important; max-width: none !important;
-  transform: none !important; margin: 0 !important; overflow-y: auto !important;
+  left: var(--side-w, 250px) !important; right: 0 !important; width: auto !important;
+  max-width: none !important; transform: none !important; margin: 0 !important; overflow-y: auto !important;
   padding: 26px 44px 40px !important; border: 0 !important; box-shadow: none !important;
   background: radial-gradient(520px 170px at 14% 0, rgba(90,150,210,0.17), transparent 70%),
     #0a0d14 !important; }
@@ -416,12 +416,24 @@ button.newcheck { background: transparent !important; border: 1px solid #5b8def 
 .api-docs-wrap .record-button, .api-docs-wrap .run-history-button, .api-docs-wrap .storage-trigger {
   background: #11151d !important; border: 1px solid #263044 !important; color: #c3cde8 !important; }
 .api-docs-wrap .run-history-button { border-color: #5b8def !important; color: #b6caff !important; }
-body:has(.api-docs-wrap) button.settingsbtn { background: rgba(91,141,239,0.16) !important;
-  color: #fff !important; box-shadow: inset 3px 0 0 #5b8def !important; }
+button.sidetoggle { background: transparent !important; border: 1px solid #263044 !important;
+  color: #b8bfd0 !important; border-radius: 8px !important; min-width: 0 !important;
+  flex: 0 0 auto !important; padding: 4px 10px !important; box-shadow: none !important; }
+button.sidetoggle:hover, button.opensidebtn:hover { border-color: #5b8def !important; color: #fff !important; }
+.sidehead { align-items: center !important; flex-wrap: nowrap !important; gap: 6px !important; }
+button.opensidebtn { display: none !important; width: 44px !important; min-width: 44px !important;
+  flex: 0 0 auto !important; background: #151b27 !important; border: 1px solid #273044 !important;
+  color: #c3cde8 !important; border-radius: 10px !important; padding: 8px 0 !important;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.5) !important; }
+.shell.side-collapsed button.opensidebtn { display: block !important; }
+.shell.side-collapsed .side { display: none !important; }
+.mid .hide-container { overflow: visible !important; }
 button.settingsbtn { background: transparent !important; border: 0 !important;
   justify-content: flex-start !important; color: #b8bfd0 !important; padding: 8px 10px !important;
   border-radius: 8px !important; box-shadow: none !important; margin-top: 10px !important; }
 button.settingsbtn:hover { background: rgba(91,141,239,0.12) !important; color: #fff !important; }
+button.settingsbtn.on { background: rgba(91,141,239,0.16) !important; color: #fff !important;
+  box-shadow: inset 3px 0 0 #5b8def !important; }
 button.chip { background: #151b27 !important; border: 1px solid #1f2633 !important;
   color: #c3cde8 !important; border-radius: 999px !important; min-width: 0 !important;
   padding: 6px 14px !important; flex: 0 0 auto !important; }
@@ -487,6 +499,25 @@ SETTINGS_JS = """() => {
   if (b) { b.click(); } else {
     const u = new URL(window.location.href); u.searchParams.set('view', 'settings');
     window.location.href = u.toString(); }
+}"""
+
+
+# The left sidebar closes to give the page the full width and opens again; the choice is kept in
+# the browser (localStorage), so it survives a reload.
+SIDEBAR_JS = """() => {
+  const shell = document.querySelector('.shell');
+  const on = shell.classList.toggle('side-collapsed');
+  document.documentElement.style.setProperty('--side-w', on ? '0px' : '250px');
+  try { localStorage.setItem('sideCollapsed', on ? '1' : '0'); } catch (e) {}
+  setTimeout(() => window.dispatchEvent(new Event('resize')), 60);  // let text boxes re-fit
+}"""
+SIDEBAR_RESTORE_JS = """() => {
+  try { if (localStorage.getItem('sideCollapsed') === '1') {
+    document.querySelector('.shell').classList.add('side-collapsed');
+    document.documentElement.style.setProperty('--side-w', '0px'); } } catch (e) {}
+  const mark = () => { const b = document.querySelector('button.settingsbtn');
+    if (b) b.classList.toggle('on', !!document.querySelector('.api-docs-wrap')); };
+  new MutationObserver(mark).observe(document.body, {childList: true, subtree: true});
 }"""
 
 
@@ -568,7 +599,9 @@ START = initial()
 with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
     with gr.Row(elem_classes="shell", equal_height=False):
         with gr.Column(scale=0, min_width=250, elem_classes="side"):
-            gr.HTML('<div class="brand"><div class="logo">✓</div>IndicRAG-Hallu</div>')
+            with gr.Row(elem_classes="sidehead"):
+                gr.HTML('<div class="brand"><div class="logo">✓</div>IndicRAG-Hallu</div>')
+                close_side = gr.Button("«", elem_classes="sidetoggle", size="sm")
             new = gr.Button("＋ New check", elem_classes="newcheck")
             gr.HTML(label("Checked examples"))
             pick = gr.Radio(
@@ -584,13 +617,14 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
             settings = gr.Button("⚙  Settings", elem_classes="settingsbtn")
             gr.Markdown(source_note())
         with gr.Column(scale=3, elem_classes="mid"):
+            open_side = gr.Button("☰", elem_classes="opensidebtn", size="sm")
             gr.Markdown("## Does the evidence actually say that?")
             gr.Markdown(
                 "Ask a question, paste or generate an answer, and see which parts of the answer "
                 "the **retrieved evidence** supports."
             )
             with gr.Column(elem_classes="card"):
-                q = gr.Textbox(label="प्रश्न (question)", value=START[1])
+                q = gr.Textbox(label="प्रश्न (question)", lines=2, value=START[1])
             with gr.Column(elem_classes="card"):
                 a = gr.Textbox(label="उत्तर (answer to check)", lines=3, value=START[2])
                 out_answer = gr.HTML(START[5], elem_classes="rep-answer")
@@ -635,6 +669,9 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
         tab.click(None, None, None, js=tab_js(name))
     export.click(None, None, None, js=EXPORT_JS)
     settings.click(None, None, None, js=SETTINGS_JS)
+    close_side.click(None, None, None, js=SIDEBAR_JS)
+    open_side.click(None, None, None, js=SIDEBAR_JS)
+    demo.load(None, None, None, js=SIDEBAR_RESTORE_JS)
 
 
 def preload() -> float:
