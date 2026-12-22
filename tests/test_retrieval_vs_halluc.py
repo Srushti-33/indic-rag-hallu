@@ -4,6 +4,7 @@ import importlib.util
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from indichallu.languages import load_languages
@@ -265,3 +266,24 @@ def test_a_block_that_is_not_an_object_is_a_clean_error(what, key, value):
     inputs[what][key] = value
     with pytest.raises(ValueError, match="JSON object"):
         rvh.combine(**inputs, languages=LANGS)
+
+
+def test_a_label_far_from_a_crowded_point_is_joined_to_it_from_its_edge():
+    fig, ax = rvh.plt.subplots(figsize=(3, 3))
+    angles = [2 * np.pi * k / 8 for k in range(8)]
+    xs = [0.5, *(0.5 + 0.03 * np.cos(a) for a in angles), 0, 1]
+    ys = [0.5, *(0.5 + 0.03 * np.sin(a) for a in angles), 0, 1]
+    ax.scatter(xs, ys)
+    fig.canvas.draw()
+    rvh.label_points(ax, xs, ys, [f"l{i}" for i in range(11)], [[y, y] for y in ys])
+    names = {t.xy: t.get_window_extent() for t in ax.texts if t.get_text()}
+    lines = [t for t in ax.texts if not t.get_text()]
+    assert lines
+    for line in lines:
+        box = names[line.xy]
+        point = ax.transData.transform(line.xy)
+        x, y = point + np.array(line.get_position()) * fig.dpi / 72
+        assert box.x0 - 0.01 <= x <= box.x1 + 0.01 and box.y0 - 0.01 <= y <= box.y1 + 0.01
+        # on the border, not inside
+        assert min(abs(x - box.x0), abs(x - box.x1), abs(y - box.y0), abs(y - box.y1)) < 0.01
+    rvh.plt.close(fig)

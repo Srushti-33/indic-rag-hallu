@@ -341,8 +341,14 @@ def label_points(
                 break
         note.set_position(best[1])
         if best[2]:
+            # from the edge of the label nearest to the point, so that it does not cross the text
+            box = note.get_window_extent(renderer)
+            edge = np.clip(points[i], (box.x0, box.y0), (box.x1, box.y1))
+            start = (edge - points[i]) * 72 / ax.figure.dpi
             line = {"arrowstyle": "-", "color": "0.5", "linewidth": 0.6, "shrinkA": 0, "shrinkB": 0}
-            ax.annotate("", (x, y), best[1], textcoords="offset points", arrowprops=line, zorder=2)
+            ax.annotate(
+                "", (x, y), tuple(start), textcoords="offset points", arrowprops=line, zorder=2
+            )
         taken.append(note.get_window_extent(renderer))
 
 
