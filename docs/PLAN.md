@@ -69,7 +69,7 @@ Paths are relative to `src/indichallu/` unless they start with `configs/`, `scri
 | D22 | Obj 02 — create ground truth, response + span level | `data/schema.py`, `data/synth/`, `annotate/app.py`, `docs/annotation_guidelines.md` | `tests/test_schema.py`, `tests/test_agreement.py` | #annotated responses, κ/α | M0 (synthetic) / M2 (gold) |
 | D23 | Obj 03 — decompose into atomic claims, align each against evidence | `detection/decompose.py`, `detection/align.py` | `tests/detection/*` | Claim score matrix saved per record | M0 |
 | D24 | Obj 04 — evaluate per language and per error type | `eval/*`, `eval/fairness.py`, `scripts/run_eval.py` | `tests/eval/*` | Every table has per-language and per-type rows + pooled | M0 (hi) / M3 |
-| D25 | Obj 05 — retrieval quality & resource level vs hallucination rate | `analysis/retrieval_vs_halluc.ipynb` (reads `results/` only); C4 experiment config `configs/experiments/c4_*.yaml` | `tests/test_c4_conditions.py` (condition builder) | Figures from `results/`; hallucination rate per C4 condition and per resource level | M3 |
+| D25 | Obj 05 — retrieval quality & resource level vs hallucination rate | `analysis/retrieval_vs_halluc.py` (reads `results/` only); C4 experiment config `configs/experiments/c4_*.yaml` | `tests/test_c4_conditions.py` (condition builder), `tests/test_retrieval_vs_halluc.py` | Figures from `results/`; hallucination rate per C4 condition and per resource level | M3 |
 | D26 | Scope note: [INSERT LANGUAGE COUNT], [INSERT DATASET SIZE] | `scripts/corpus_stats.py`, `scripts/make_outcome_panel.py` | — | Filled from generated stats only | M3 |
 
 ### 1.3 Literature and gap (S11–S13, S24)
@@ -385,15 +385,15 @@ Proposed; becomes D-028 once Yousuf approves it:
 | T72 | C4: gold only / gold + distractors / distractors only / gold machine-translated to English, same questions (conditions fixed in D-054, 16 Dec); hallucination rate and detector quality per condition | S | T56, T71 | 10 Mar |
 | T73 | C5: aligner trained on Hindi only, tested on mr, bn, ta, te (and the rest); drop against resource level. **Protocol and code done 16 Dec (D-056):** the T63-selected candidate trained twice with the D-053 recipe, on the Hindi pairs (`source-only`) and on a sample of every language's pairs of the same size and make-up (`size-matched`); per-language AUROC gap on RAGTruth val with a paired group bootstrap, Kendall's tau-b against resource level (descriptive); `train_aligner.py train --c5-arm` and `c5-summary` | Y | T63 | 10 Mar |
 | T74 | C6: ours vs B5 per language, with the translation-error count (translation cache added to the GPU zip) | S | T71 | 10 Mar |
-| T75 | Objective 05 figures: retrieval quality and resource level vs hallucination rate (resource level from a verified, cited taxonomy filled into `configs/languages.yaml`; **filled 16 Dec, D-055:** Joshi et al. 2020 classes); `analysis/` reads `results/` only | M | T71, T72 | 13 Mar |
+| T75 | Objective 05 figures: retrieval quality and resource level vs hallucination rate (resource level from a verified, cited taxonomy filled into `configs/languages.yaml`; **filled 16 Dec, D-055:** Joshi et al. 2020 classes); `analysis/` reads `results/` only. **Code done 23 Dec (D-075);** open: test-split retrieval metrics, and who labels the seven languages without gold | M | T71, T72 | 13 Mar |
 | T76 | Stage II deck numbers and outcome panel generated from `results/` | K | T71–T75 | 15 Mar |
 
 ### M4 — paper and release (writing from 1 Feb; release by 31 Mar)
 | # | Task | Owner | Dep | Target |
 |---|---|---|---|---|
-| T77 | Paper in the **private** repo `YousufFFFF/indic-rag-hallu-paper` (D-068): ACL-format LaTeX; introduction, related work, method and data written in February; every table and figure produced by a script from `results/` of this repo | Y + all | — | draft 25 Mar |
+| T77 | Paper in the **private** repo `YousufFFFF/indic-rag-hallu-paper` (D-068): ACL-format LaTeX; introduction, related work, method and data written in February; every table and figure produced by a script from `results/` of this repo (tables: `scripts/export_paper.py`, 23 Dec, D-074) | Y + all | — | draft 25 Mar |
 | T78 | HF dataset release (IndicRAG-Hallu: synthetic sets for nine languages + hi/mr gold set) with datasheet and licence | S | T70, T71 | 28 Mar |
-| T79 | HF model release for the C3 aligner: the fine-tuned weights, tokenizer and config pushed to the Hub at a tagged revision, with a model card (training data, licence CC BY-NC 4.0 because of IndicXNLI (D-053), val/test results from `results/`) | Y | T63, T71 | 28 Mar |
+| T79 | HF model release for the C3 aligner: the fine-tuned weights, tokenizer and config pushed to the Hub at a tagged revision, with a model card (training data, licence CC BY-NC 4.0 because of IndicXNLI (D-053), val/test results from `results/`). **Card generator done 23 Dec (D-076)** | Y | T63, T71 | 28 Mar |
 | T80 | Gradio demo on HF Spaces, all enabled languages, with the evidence-overlap guard | K | T42, T65 | 28 Mar |
 | T81 | Final checks: fresh-clone reproduction, README results regenerated, `PROGRESS.md`; arXiv preprint if the guide approves | all | all | 31 Mar |
 

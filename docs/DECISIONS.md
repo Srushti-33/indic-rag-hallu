@@ -1164,3 +1164,31 @@ answers, "gold text is in the shown passages" is a stand-in for
 - **Native check.** `docs/claim_cuts_mr.md` lists all 19 remaining cuts and a seeded sample of 30 of the 94 removed. The review status stays `pending` until a Marathi speaker has filled it in.
 - **Effect on results.** No committed detection result has Marathi claims from this rule or the old one except `results/m1/guard_natural.json` (D-061). That file was already out of date, since the refusal patterns changed after it was made, so it is made again, for all languages at once, before the guard is switched on in T64.
 - **Hindi** keeps its list guard. It is verb-final too and may cut pairs the same way; that is measured separately, before Hindi is run again in T64.
+
+## D-074 · Paper tables are exported by one script, never into a tracked folder (2026-12-23, T77)
+
+- **Decision.** `scripts/export_paper.py --out <folder>` writes one booktabs `tabular` per table and the `PROVENANCE.json` that D-068 asks for. The paper owns the floats, captions and labels. Loading, system names and rounding come from `make_tables.py`, so the README and the paper cannot disagree.
+- **It refuses** any path of this public repo that git would track (asked of `git check-ignore`, and an error from git counts as a refusal). `paper/` is gitignored and works. It cannot know about another public clone elsewhere.
+- **A gap is an error.** Everything is rendered before anything is written; a missing or malformed value stops the export and names the file and the key. Only a metric that is `null` in the source prints as a dash. A system without a name in `make_tables.py` is an error too, so no system can go missing from the paper unnoticed.
+- **`--check`** fails when a table is missing, differs, or was written by this script and is no longer exported. It does not compare the commit in `PROVENANCE.json`, which moves with every commit here.
+- **Error-type tables** leave out systems that predict no type (B2 to B5) and name them in a comment, instead of showing a row of dashes that looks like a failed run.
+- **Limits.** The LaTeX has not been compiled yet. The ten-column detection table will probably need `table*`. Every number exported so far is on val and mostly synthetic; the comment on top of each file says so, and the caption must too. No table yet for pooled languages, the embedder comparison or translated RAGTruth.
+
+## D-075 · Objective 05 figures: what is plotted, and what is not claimed (2026-12-23, T75, before any test result)
+
+- **Decision.** `analysis/retrieval_vs_halluc.py`, a script and not the notebook the plan named, so that it can be tested. One point per language: hallucination rate, and the detector's AUROC and balanced accuracy, each against Recall@3, nDCG@3, MRR and the Joshi resource class (D-055).
+- **@3** because the generators see three passages (D-054).
+- **The rate comes from natural answers only.** In an injected set the share of hallucinated answers is fixed by construction. Refusals are not counted, as elsewhere (D-029).
+- **AUROC and balanced accuracy, not F1:** F1 moves with the share of hallucinated answers, which may differ between languages.
+- **Kendall's tau-b, descriptive, with no p-value** (as D-056): nine languages with many ties in the resource class support no significance claim. It is left undefined below three languages or when one side is constant.
+- **Refused:** inputs on different splits or retrievers, runs with uncommitted changes, and any missing language unless a subset is named. `--out` has no default, because test results are private (D-068).
+- **Open before it can run on test data.** (1) `run_retrieval_eval.py` supports val only. (2) T71 and T72 must write the two input files, in the format of the script's docstring. (3) **Who labels nine languages?** Human gold labels exist for Hindi and Marathi only. A nine-language rate needs one labeller for all of them, and the B3 judge is the only candidate so far; T62's probe (D-072) says whether it can be trusted. If not, the hallucination-rate figure covers the two gold languages, and only the detector figure covers all nine.
+- **Limits.** No error bars: several answers share a question, which counts alone cannot account for. Retrieval metrics cover answerable questions only, while the rate may include unanswerable ones.
+
+## D-076 · The aligner's model card is generated, and only under `models/` (2026-12-23, T79, before any training)
+
+- **Decision.** `scripts/make_model_card.py` writes the C3 card from the files the T63 scripts write: pair counts, selection, and the selected run's metrics and config. Nothing is uploaded. It stops if a file is missing, if the inputs come from different pair files or runs, if the reference run is missing, or if a model or dataset revision is not in `docs/RESOURCES.md`.
+- **Inside this repo `--out` must be under `models/`** (gitignored), so a card with private results cannot be committed by accident.
+- **Test results are optional.** Without them the card says "not reported". With them, their label must say test, and synthetic or natural; the values go into the card and are never printed. T71 has no output format yet, so this part is checked again then.
+- **Licence:** CC BY-NC 4.0, with the reason stated (IndicXNLI, D-053). RAGTruth is linked in the text and not in the `datasets:` metadata, because its source is on GitHub, not on the Hub.
+- **Stated limits.** The card names the languages without a native reviewer, read from `configs/generation/prompt_review.yaml`; the languages without translated RAGTruth pairs; and, if mDeBERTa is selected, that its IndicXNLI score is not held out.
