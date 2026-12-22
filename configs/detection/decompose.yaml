@@ -33,7 +33,8 @@ hi:
   # D-077: a cut only after a finite verb, as for Marathi (D-073); it replaces the list guard of
   # D-070. No endings: Hindi participles and nouns share them (सभ्यता, सीता). Left out: लिए (also
   # "for"), हुए (also "while doing": करते हुए). Kept although they have a second meaning: की ("of"),
-  # गया (the city), ली, आई, आया; before an and-word they are nearly always verbs (D-077).
+  # गया (the city), ली, आई, आया; before an and-word they are nearly always verbs (D-077). Left
+  # out as well: लिखा, लिखी, रखी, पड़ी (also participles), पाया, पाई (also "pillar", "pi").
   verb_cut:
     words: [और, तथा, एवं]
     forms:
@@ -105,16 +106,9 @@ hi:
       - चाहिये
       - गयीं
       - आईं
-      - लिखा
-      - लिखी
-      - लिखीं
       - कहा
       - रखा
-      - रखी
-      - पाया
-      - पाई
       - पड़ा
-      - पड़ी
       - देगा
       - देगी
       - देंगे
