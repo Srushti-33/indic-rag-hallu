@@ -83,3 +83,12 @@ def test_a_very_long_sentence_is_shortened_on_the_sheet():
     assert row.startswith("| 1 | … ") and "अच्छी है **[और]** इसका लाभ" in row
     assert len(row) < 2 * mcc.CONTEXT + 50
     assert sheet.startswith("# Hindi claim cuts") and "(D-077)" in sheet
+
+
+def test_the_sheet_cuts_no_word_and_holds_no_invisible_character():
+    answer = "वरन\u200c " + "राजा न्याय " * 40 + "करता है और " + "प्रजा सुखी " * 40 + "रहती है।"
+    _, found = mcc.measure([answer], mcc.rule_sets(mcc.rules_for("hi")), "hi")
+    ((_, left, right),) = found["verb_cut"]
+    a, b = mcc.context(answer, mcc.sentences(answer, "hi")[0], left, right)
+    assert 0 < a and b < len(answer) and answer[a - 1] == " " and answer[b] == " "
+    assert mcc.visible("वरन\u200c दिन") == "वरन&#x200C; दिन"

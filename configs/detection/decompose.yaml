@@ -32,8 +32,8 @@ hi:
   leading_demonstratives: [यह, वह, ये, वे]
   # D-077: a cut only after a finite verb, as for Marathi (D-073); it replaces the list guard of
   # D-070. No endings: Hindi participles and nouns share them (सभ्यता, सीता). Left out: लिए (also
-  # "for"), हुए (also "while doing": करते हुए). की is also "of", but before an and-word it is
-  # nearly always "did".
+  # "for"), हुए (also "while doing": करते हुए). Kept although they have a second meaning: की ("of"),
+  # गया (the city), ली, आई, आया; before an and-word they are nearly always verbs (D-077).
   verb_cut:
     words: [और, तथा, एवं]
     forms:
@@ -99,6 +99,29 @@ hi:
       - करेगा
       - करेगी
       - करेंगे
+      - हूँ
+      - हूं
+      - होंगी
+      - चाहिये
+      - गयीं
+      - आईं
+      - लिखा
+      - लिखी
+      - लिखीं
+      - कहा
+      - रखा
+      - रखी
+      - पाया
+      - पाई
+      - पड़ा
+      - पड़ी
+      - देगा
+      - देगी
+      - देंगे
+      - जाएगा
+      - जाएगी
+      - जाएंगे
+      - जाएँगे
   review: {status: approved, reviewer: maintainer, decision: D-077}
 mr:
   mode: split

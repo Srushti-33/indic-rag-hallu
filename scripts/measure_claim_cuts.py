@@ -7,8 +7,9 @@ native speaker, so ``--review`` writes a sheet for one: every cut that the verb 
 seeded sample of those it removes.
 
     python scripts/measure_claim_cuts.py --lang hi --out results/m1/claim_cuts_hi.json \
-        --review docs/claim_cuts_hi.md
+        --review docs/claim_cuts_hi.md --sample 39
 
+Hindi has 39 removed cuts, so ``--sample 39`` shows all; Marathi's sheet uses the default.
 ``--review`` overwrites the sheet: do not run it on one that somebody has started to fill in.
 """
 
@@ -18,11 +19,12 @@ import argparse
 import dataclasses
 import json
 import random
+import unicodedata
 from pathlib import Path
 
 from indichallu.detection.decompose import Rules, decompose, rules_for
 from indichallu.languages import load_languages
-from indichallu.text.sentseg import sentences
+from indichallu.text.sentseg import Segment, sentences
 
 SEED = 73
 CONTEXT = 200  # characters shown on each side of a cut; model answers can repeat endlessly
@@ -98,6 +100,23 @@ def measure(
     return counts, found
 
 
+def context(answer: str, sent: Segment, left: int, right: int) -> tuple[int, int]:
+    """The part of the sentence shown around a cut: at most ``CONTEXT`` characters on each side,
+    and no word cut in two."""
+    a, b = max(sent.start, left - CONTEXT), min(sent.end, right + CONTEXT)
+    while sent.start < a < left and not answer[a - 1].isspace():
+        a += 1
+    while right < b < sent.end and not answer[b].isspace():
+        b -= 1
+    return a, b
+
+
+def visible(text: str) -> str:
+    """Zero-width characters as HTML entities: a sheet shows them the same, and the repository
+    holds no invisible characters."""
+    return "".join(f"&#x{ord(c):04X};" if unicodedata.category(c) == "Cf" else c for c in text)
+
+
 def review_sheet(found: dict[str, list[Cut]], sample: int, lang: str) -> str:
     decision, dropped = SHEETS[lang]
     kept = found["verb_cut"]
@@ -113,11 +132,11 @@ def review_sheet(found: dict[str, list[Cut]], sample: int, lang: str) -> str:
         for i, (answer, left, right) in enumerate(items, 1):
             sent = next(s for s in sentences(answer, lang) if s.start <= left <= s.end)
             word = answer[left:right].strip()
-            a, b = max(sent.start, left - CONTEXT), min(sent.end, right + CONTEXT)
+            a, b = context(answer, sent, left, right)
             before = "… " * (a > sent.start) + answer[a:left]
             after = answer[right:b] + " …" * (b < sent.end)
             text = f"{before} **[{word}]** {after}"
-            text = " ".join(text.split()).replace("|", "\\|")
+            text = visible(" ".join(text.split()).replace("|", "\\|"))
             out.append(f"| {i} | {text} | |")
         return out
 

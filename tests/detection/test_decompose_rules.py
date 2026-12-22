@@ -386,6 +386,10 @@ def test_hindi_pairs_are_not_cut(answer):
             "अशोक ने बौद्ध धर्म की स्थापना की और शस्त्र त्याग दिए।",
             ["अशोक ने बौद्ध धर्म की स्थापना की", "शस्त्र त्याग दिए"],
         ),
+        (
+            "सरकार किसानों को बीज देगी और बैंक उन्हें ऋण देंगे।",
+            ["सरकार किसानों को बीज देगी", "बैंक उन्हें ऋण देंगे"],
+        ),
         (  # ढ़ typed as one character; the lists hold the NFC form
             "दोनों देशों के बीच तनाव ब\u095dा और युद्ध शुरू हो गया।",
             ["दोनों देशों के बीच तनाव ब\u095dा", "युद्ध शुरू हो गया"],
@@ -400,6 +404,19 @@ def test_hindi_clauses_are_cut_after_a_verb(answer, expected):
     segments = decompose(answer, "hi")
     assert [c.text for c in segments] == expected
     assert all(c.text == answer[c.start : c.end] for c in segments)
+
+
+@pytest.mark.parametrize(
+    ("answer", "first"),
+    [
+        ("यह संस्था बिहार के पटना, गया और भागलपुर क्षेत्र में काम करती है।", "गया"),  # the city
+        ("राज्य सरकार की और केंद्र सरकार की जिम्मेदारियाँ अलग हैं।", "की"),  # "of"
+    ],
+)
+def test_a_known_wrong_cut_after_a_word_that_is_also_a_verb(answer, first):
+    """D-077: not wanted; before an and-word these are nearly always verbs."""
+    claims = decompose(answer, "hi")
+    assert len(claims) == 2 and claims[0].text.endswith(first)
 
 
 def test_a_known_miss_a_hindi_verb_that_is_not_listed():
