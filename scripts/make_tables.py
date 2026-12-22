@@ -64,6 +64,13 @@ M1_SYSTEMS = {
 }
 
 
+def language_names() -> dict[str, str]:
+    """Language code -> English name, in the order of configs/languages.yaml."""
+    from indichallu.languages import load_languages
+
+    return {code: lang.name for code, lang in load_languages().items()}
+
+
 def f(x, digits=3) -> str:
     return "—" if x is None else f"{x:.{digits}f}"
 
@@ -146,10 +153,15 @@ GUARD_NOTE = (
 )
 
 
+def block_name(system: dict) -> str:
+    """Which metrics of a system are reported: k-fold CV (D-032), or zero-shot for a baseline
+    that is not tuned on our data (B2, D-035)."""
+    return "cross_validated" if system.get("cross_validated") else "zero_shot"
+
+
 def _block(system: dict) -> dict:
-    """A system's reported metrics: k-fold CV (D-032), or zero-shot for a baseline that is
-    not tuned on our data (B2, D-035)."""
-    return system.get("cross_validated") or system["zero_shot"]
+    """A system's reported metrics (:func:`block_name`)."""
+    return system[block_name(system)]
 
 
 def _cv(det: dict) -> str:
@@ -328,9 +340,7 @@ def render_retrieval(ret: dict) -> str:
     """The T55 embedder comparison (D-040): every embedder on the val questions of every
     language, the rule fixed before the run, the chosen embedder, and Recall@3 / MRR per
     language with the pooled and macro rows (CLAUDE.md §3 row 16)."""
-    from indichallu.languages import load_languages
-
-    names = {code: lang.name for code, lang in load_languages().items()}
+    names = language_names()
     emb = ret["embedders"]
     first = next(iter(emb.values()))
     lines = [
@@ -413,9 +423,7 @@ def render_ragtruth(rt: dict) -> str:
     """Translated RAGTruth per language (dataset card, T61, D-047): what was kept and
     dropped, kept share by number of spans (the multi-span bias), and the hallucinated
     share before and after the cap (the prevalence the cap changes)."""
-    from indichallu.languages import load_languages
-
-    names = {code: lang.name for code, lang in load_languages().items()}
+    names = language_names()
     order = [c for c in names if c in rt["per_language"]]
     langs = [(c, rt["per_language"][c]) for c in order]
     runs = sorted({(d["run_id"], d["git_commit"][:7]) for _, d in langs})
