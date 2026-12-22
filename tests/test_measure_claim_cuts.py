@@ -64,3 +64,12 @@ def test_a_test_split_record_or_no_run_stops_it(tmp_path):
     write_run(tmp_path, "1-t56-a-mr-val-x", [LIST], split="test")
     with pytest.raises(SystemExit, match="not a mr val record"):
         mcc.load_answers(tmp_path)
+
+
+def test_a_kept_cut_is_the_same_cut_when_its_demonstrative_is_dropped():
+    """Without the second cut the claim after the first is longer and loses its ते."""
+    answer = "राष्ट्रपती भवनात ४ मजले आहेत आणि ते मोठे पक्षी आणि इतर प्राणी पाहतात."
+    counts, found = mcc.measure([answer], mcc.rule_sets(mcc.rules_for("mr")))
+    assert (counts["verb_cut"]["cuts_removed"], counts["verb_cut"]["cuts_added"]) == (1, 0)
+    sheet = mcc.review_sheet(found, 30)
+    assert "(all 1)" in sheet and "(1 of 1, random sample)" in sheet

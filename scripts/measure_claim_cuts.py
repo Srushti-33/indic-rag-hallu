@@ -50,6 +50,14 @@ def cuts(answer: str, rules: Rules) -> list[Cut]:
     ]
 
 
+def missing(cuts_a: list[Cut], cuts_b: list[Cut]) -> list[Cut]:
+    """The cuts of ``cuts_a`` that ``cuts_b`` does not make. A cut is known by where the claim
+    before it ends: the start of the claim after it can move, because a leading demonstrative
+    is dropped only from a long enough claim (CodeRabbit on #165)."""
+    places = {(answer, left) for answer, left, _ in cuts_b}
+    return [c for c in cuts_a if c[:2] not in places]
+
+
 def load_answers(runs: Path) -> tuple[list[str], list[str]]:
     """Distinct answers of the Marathi val runs, sorted, and the run folder names."""
     folders = sorted(p for p in runs.glob(f"*-t56-*-{LANG}-val-*") if p.is_dir())
@@ -73,8 +81,8 @@ def measure(answers: list[str], sets: dict[str, Rules]) -> tuple[dict, dict[str,
             "cuts": len(found[name]),
             "claims": sum(len(decompose(a, LANG, r)) for a in answers),
             "answers_changed": sum(decompose(a, LANG, r) != before[a] for a in answers),
-            "cuts_removed": len(set(found["every_and_word"]) - set(found[name])),
-            "cuts_added": len(set(found[name]) - set(found["every_and_word"])),
+            "cuts_removed": len(missing(found["every_and_word"], found[name])),
+            "cuts_added": len(missing(found[name], found["every_and_word"])),
         }
         for name, r in sets.items()
     }
@@ -83,7 +91,7 @@ def measure(answers: list[str], sets: dict[str, Rules]) -> tuple[dict, dict[str,
 
 def review_sheet(found: dict[str, list[Cut]], sample: int) -> str:
     kept = found["verb_cut"]
-    removed = sorted(set(found["every_and_word"]) - set(kept))
+    removed = missing(found["every_and_word"], kept)
     shown = random.Random(SEED).sample(removed, min(sample, len(removed)))
 
     def rows(items: list[Cut]) -> list[str]:

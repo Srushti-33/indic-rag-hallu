@@ -286,6 +286,8 @@ def test_a_known_miss_an_earlier_comma_still_makes_a_number_clause_look_like_a_l
         # nouns that end like a verb
         "या सभेला पक्षाचे नेते आणि त्यांचे कार्यकर्ते आले.",
         "येथे चांगले रुंद रस्ते व मोठ्या इमारती आहेत.",
+        "या विषयावर अनेक मते आणि विविध विचार आज चर्चिले जातात.",
+        "फॉर्मवर अर्जदाराचे कायमचे पत्ते आणि संपर्क क्रमांक नमूद केले आहेत.",
     ],
 )
 def test_marathi_lists_and_pairs_are_not_cut(answer):
