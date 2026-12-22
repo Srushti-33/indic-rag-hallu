@@ -61,6 +61,7 @@ def label_run(tmp_path: Path, rows: list[Record], **meta) -> Path:
     meta = {"status": "completed", "run_id": "r1", "git": {"commit": "c", "dirty": False}} | meta
     (tmp_path / "meta.json").write_text(json.dumps(meta), "utf-8")
     summary = {"judge": {"judged": 146}, "dropped": {"no_verdict": 1, "unlocated": 1}}
+    (tmp_path / "dropped.jsonl").write_text("", "utf-8")
     (tmp_path / "summary.json").write_text(json.dumps(summary), "utf-8")
     return tmp_path
 
@@ -175,5 +176,47 @@ def test_every_item_must_be_labelled(tmp_path):
     key = key_of(tmp_path)
     human = checked(key)
     human.pop(key["items"][0]["item_id"])
-    with pytest.raises(ValueError, match="no label yet"):
+    with pytest.raises(ValueError, match="not labelled"):
         probe.score(key, human)
+
+
+def test_a_cell_whose_replies_were_all_dropped_still_counts_as_run(tmp_path):
+    kept, gone = [], []
+    for r in records():
+        (gone if r.id.endswith("llama31_8b-distractors_only") else kept).append(r)
+    run = label_run(tmp_path, kept)
+    lines = [json.dumps({"id": r.id, "reason": "no_verdict"}) + "\n" for r in gone]
+    (run / "dropped.jsonl").write_text("".join(lines), "utf-8")
+    assert probe.build(run, CFG)
+
+
+@pytest.mark.parametrize("n,passes", [(9, False), (10, True)])
+def test_the_minimum_of_judged_hallucinated_answers(tmp_path, n, passes):
+    key = key_of(tmp_path, n_hall=n)
+    result = probe.score(key, checked(key))
+    assert result["checks"].pop("judged_hallucinated") is passes
+    assert all(result["checks"].values()) and result["passed"] is passes
+
+
+@pytest.mark.parametrize("n,passes", [(30, True), (31, False)])
+def test_the_unreadable_limit(tmp_path, n, passes):
+    key = key_of(tmp_path) | {"judged": 150, "dropped": {"no_verdict": n, "unlocated": 0}}
+    result = probe.score(key, checked(key))
+    assert result["checks"].pop("unreadable") is passes
+    assert all(result["checks"].values()) and result["passed"] is passes
+
+
+def test_the_pass_mark_is_applied_before_rounding(tmp_path):
+    key = key_of(tmp_path) | {"judged": 100_000, "dropped": {"no_verdict": 20_001, "unlocated": 0}}
+    result = probe.score(key, checked(key))
+    assert result["unreadable_fraction"] == 0.2 and not result["checks"]["unreadable"]
+
+
+def test_a_key_from_another_sample_is_refused(tmp_path):
+    files = probe.build(label_run(tmp_path, records()), CFG)
+    (tmp_path / "items.jsonl").write_text(files["t62-probe-hi.jsonl"], "utf-8")
+    _, items = core.load_items(tmp_path / "items.jsonl")
+    probe.check_key(files["t62-probe-hi-key.json"], items)
+    other = probe.build(label_run(tmp_path, records(), run_id="r2"), CFG)
+    with pytest.raises(ValueError, match="different samples"):
+        probe.check_key(other["t62-probe-hi-key.json"], items)

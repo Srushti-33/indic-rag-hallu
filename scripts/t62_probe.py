@@ -13,6 +13,10 @@ run, before saving every item.
 ``score`` compares the person's response labels with the judge's and applies the pass mark
 fixed in the config. A person's ``refusal`` counts as "not hallucinated". Writes counts and
 rates only (no text) to ``results/m1/t62_probe_hi.json``.
+
+An item flagged without a label stops ``score``. A second Hindi speaker decides it, blind as
+well; the checker saves that label on the item (the last save counts) and runs ``score``
+again (D-072).
 """
 
 from __future__ import annotations
@@ -64,7 +68,11 @@ def load_label_run(run_dir: Path, cfg: dict) -> tuple[list[Record], dict, dict]:
     records = list(read_jsonl(run_dir / "labelled.jsonl"))
     if any(r.lang != cfg["lang"] or r.split != "train" for r in records):
         raise ValueError(f"{run_dir}: the probe is {cfg['lang']} train answers only")
-    seen = {cell(r.id, cfg) for r in records}
+    # dropped answers count as coverage: a cell whose replies were all unreadable was still
+    # run, and the pass mark's unreadable limit judges it
+    lines = (run_dir / "dropped.jsonl").read_text(encoding="utf-8").splitlines()
+    ids = [r.id for r in records] + [json.loads(x)["id"] for x in lines if x]
+    seen = {cell(i, cfg) for i in ids}
     missing = {(g, c) for g in cfg["generators"] for c in cfg["conditions"]} - seen
     if missing:  # a generation run left out would hide how the judge does on it
         raise ValueError(f"{run_dir}: no answers for {sorted(missing)}")
@@ -122,7 +130,19 @@ def build(run_dir: Path, cfg: dict) -> dict[str, str]:
 
 
 def _ratio(a: float, b: float) -> float | None:
-    return round(a / b, 4) if b else None
+    return a / b if b else None
+
+
+def _rounded(x: float | None) -> float | None:
+    return None if x is None else round(x, 4)
+
+
+def check_key(key_text: str, records: dict[str, Record]) -> None:
+    """The key must be the one the blind items were written with: item ids repeat between
+    samples, so a key from another run would join silently."""
+    sample_id = hashlib.sha256(key_text.encode("utf-8")).hexdigest()
+    if any(r.sample_id != sample_id for r in records.values()):
+        raise ValueError("the key and the item file are from different samples")
 
 
 def score(key: dict, human: dict[str, Record]) -> dict:
@@ -130,7 +150,7 @@ def score(key: dict, human: dict[str, Record]) -> dict:
     person's labelled record per item id; every item must be there."""
     missing = [r["item_id"] for r in key["items"] if r["item_id"] not in human]
     if missing:
-        raise ValueError(f"{len(missing)} items have no label yet: {missing[:5]}")
+        raise ValueError(f"{len(missing)} items not labelled, or only flagged: {missing[:5]}")
     counts = {label: Counter() for label in JUDGED}
     both, overlapping = 0, 0
     for row in key["items"]:
@@ -170,10 +190,10 @@ def score(key: dict, human: dict[str, Record]) -> dict:
         "commit": key["commit"],
         "population": key["population"],
         "checked": {label: dict(counts[label]) for label in JUDGED},
-        "precision_hallucinated": p_hall,
-        "precision_faithful": p_faith,
-        "recall_estimate": recall,
-        "unreadable_fraction": unreadable,
+        "precision_hallucinated": _rounded(p_hall),
+        "precision_faithful": _rounded(p_faith),
+        "recall_estimate": _rounded(recall),
+        "unreadable_fraction": _rounded(unreadable),
         "span_overlap": {"both_hallucinated": both, "with_overlapping_span": overlapping},
         "pass_mark": bar,
         "checks": checks,
@@ -197,12 +217,13 @@ def main(argv: list[str] | None = None) -> int:
         key = json.loads(files[f"{name}-key.json"])
         print(f"{'wrote' if wrote else 'unchanged'}: {OUT_DIR}/{name}* ({len(key['items'])} items)")
         return 0
-    key = json.loads((OUT_DIR / f"{name}-key.json").read_text(encoding="utf-8"))
+    key_text = (OUT_DIR / f"{name}-key.json").read_text(encoding="utf-8")
     if not args.saves.is_file():
         p.error(f"saves file not found: {args.saves}")
     _, records = core.load_items(OUT_DIR / f"{name}.jsonl")
     labelled = core.labelled_records(records, core.Store(args.saves).latest)
-    result = score(key, {r.id: r for r in labelled})
+    check_key(key_text, records)
+    result = score(json.loads(key_text), {r.id: r for r in labelled})
     OUT.write_text(json.dumps(result, indent=2) + "\n", "utf-8")
     print(json.dumps(result, indent=2))
     return 0

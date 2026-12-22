@@ -2,9 +2,12 @@
 
 import ast
 import json
+import shlex
 from pathlib import Path
 
 import pytest
+
+from indichallu.runs import _NAME_RE
 
 NAMES = {"BRANCH", "REPO_URL", "INDICQA_LANGS", "COMMANDS", "EXTRA_OUTPUTS", "ZIP_NAME"}
 
@@ -81,3 +84,15 @@ def test_empty_languages_allow_jobs_without_dataset_downloads(monkeypatch):
     settings = {}
     exec(compile(tree, "<notebook settings>", "exec"), settings)
     assert settings["INDICQA_LANGS"] == []
+
+
+def test_every_run_name_in_the_commands_is_accepted(monkeypatch):
+    """start_run rejects e.g. an underscore, after the session is already set up (#164)."""
+    monkeypatch.setenv("HF_HUB_DISABLE_TELEMETRY", "test")
+    settings = {}
+    exec(compile(settings_tree(), "<notebook settings>", "exec"), settings)
+    for command in settings["COMMANDS"]:
+        args = shlex.split(command)
+        if "--name" in args:
+            name = args[args.index("--name") + 1]
+            assert _NAME_RE.match(name), f"{name!r} in: {command}"
