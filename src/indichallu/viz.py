@@ -25,36 +25,37 @@ from indichallu.data.schema import Claim, Record, Verdict
 from indichallu.text.sentseg import sentences, tokens
 
 COLOURS = {
-    Verdict.SUPPORTED: "rgba(76,195,138,0.16)",
-    Verdict.UNSUPPORTED: "rgba(239,107,107,0.18)",
-    Verdict.CONTRADICTED: "rgba(240,160,80,0.18)",
+    Verdict.SUPPORTED: "var(--v-sup-bg,rgba(76,195,138,0.16))",
+    Verdict.UNSUPPORTED: "var(--v-uns-bg,rgba(239,107,107,0.18))",
+    Verdict.CONTRADICTED: "var(--v-con-bg,rgba(240,160,80,0.18))",
 }
 BORDERS = {
-    Verdict.SUPPORTED: "#4cc38a",
-    Verdict.UNSUPPORTED: "#ef6b6b",
-    Verdict.CONTRADICTED: "#f0a050",
+    Verdict.SUPPORTED: "var(--v-sup,#4cc38a)",
+    Verdict.UNSUPPORTED: "var(--v-uns,#ef6b6b)",
+    Verdict.CONTRADICTED: "var(--v-con,#f0a050)",
 }
 TEXT = {  # verdict colour for text on the dark card (lighter than BORDERS)
-    Verdict.SUPPORTED: "#7fd9ab",
-    Verdict.UNSUPPORTED: "#f58a8a",
-    Verdict.CONTRADICTED: "#f5b878",
+    Verdict.SUPPORTED: "var(--v-sup-tx,#7fd9ab)",
+    Verdict.UNSUPPORTED: "var(--v-uns-tx,#f58a8a)",
+    Verdict.CONTRADICTED: "var(--v-con-tx,#f5b878)",
 }
 MARKS = {
     Verdict.SUPPORTED: "✓",
     Verdict.UNSUPPORTED: "?",
     Verdict.CONTRADICTED: "✗",
 }
-INK = "#e4e6ea"  # text on the dark card and on the highlight colours
-MUTED = "#9a9ea8"
-TYPED_INK = "#f58a8a"
-LINE = "#24272c"
-FAINT = "rgba(255,255,255,0.05)"
-GOLD = "#e8c547"
-ACCENT = "#8fb0ff"
-RING = "#7fd1a5"
+INK = "var(--ink,#e4e6ea)"  # text on the dark card and on the highlight colours
+MUTED = "var(--muted,#9a9ea8)"
+TYPED_INK = "var(--v-uns-tx,#f58a8a)"
+LINE = "var(--line,#24272c)"
+FAINT = "var(--faint,rgba(255,255,255,0.05))"
+GOLD = "var(--gold,#e8c547)"
+ACCENT = "var(--accent,#8fb0ff)"
+RING = "var(--ring,#7fd1a5)"
 CARD = (
-    f"background:#16181c;color:{INK};border:1px solid #24272c;border-radius:12px;"
-    "padding:12px 14px;box-shadow:0 8px 22px rgba(0,0,0,0.45),inset 0 1px 0 rgba(255,255,255,0.04)"
+    f"background:var(--card,#16181c);color:{INK};border:1px solid {LINE};border-radius:12px;"
+    "padding:12px 14px;box-shadow:var(--card-shadow,"
+    "0 8px 22px rgba(0,0,0,0.45),inset 0 1px 0 rgba(255,255,255,0.04))"
 )
 
 
@@ -66,7 +67,7 @@ def _gauge(frac: float, colour: str, label: str) -> str:
         '<div style="text-align:center;min-width:170px">'
         '<svg viewBox="0 0 128 76" width="170" height="101" role="img" '
         f'aria-label="{pct:.0f}% {escape(label)}">'
-        f'<path {arc} stroke="#2b2e34" stroke-linecap="round"/>'
+        f'<path {arc} style="stroke:var(--track,#2b2e34)" stroke-linecap="round"/>'
         f'<path {arc} stroke="{colour}" stroke-linecap="round" '
         f'style="filter:drop-shadow(0 0 4px {colour})" '
         f'stroke-dasharray="{pct:.1f} 100"/>'
@@ -83,7 +84,8 @@ def _ring(frac: float | None, colour: str = RING) -> str:
     return (
         '<svg viewBox="0 0 48 48" width="52" height="52" role="img" '
         f'aria-label="retrieval score {text}" style="flex:0 0 52px">'
-        f'<circle cx="24" cy="24" r="20" fill="none" stroke="#2b2e34" stroke-width="3"/>'
+        '<circle cx="24" cy="24" r="20" fill="none" stroke-width="3" '
+        'style="stroke:var(--track,#2b2e34)"/>'
         f'<circle cx="24" cy="24" r="20" fill="none" stroke="{colour}" stroke-width="3" '
         f'stroke-linecap="round" pathLength="100" stroke-dasharray="{pct:.1f} 100" '
         f'transform="rotate(-90 24 24)" style="filter:drop-shadow(0 0 3px {colour})"/>'
@@ -201,7 +203,7 @@ def render_summary(record: Record) -> str:
         else ""
     )
     return (
-        f'<div style="{CARD};background:color-mix(in srgb,{colour} 9%,#16181c);'
+        f'<div style="{CARD};background:color-mix(in srgb,{colour} 9%,var(--card,#16181c));'
         f"border-color:color-mix(in srgb,{colour} 45%,transparent);display:flex;"
         f'align-items:center;gap:18px;flex-wrap:wrap;padding:16px 18px">{gauge}'
         f'<div style="flex:1;min-width:180px">'
@@ -265,10 +267,11 @@ def _snippet(text: str, marks: dict[tuple[int, int], list[int]]) -> str:
             out.append(f"<span style='color:{MUTED}'>… </span>")
         tag = ", ".join(map(str, claims))
         out.append(
-            f'<span style="background:rgba(232,197,71,0.22);color:{INK};border-radius:3px;'
+            f'<span style="background:var(--gold-bg2,rgba(232,197,71,0.22));color:{INK};'
+            "border-radius:3px;"
             'padding:1px 2px">'
             f"{escape(text[start:end].strip())}</span>"
-            f'<sup style="color:#8fb0ff;font-weight:700"> claim {escape(tag)}</sup> '
+            f'<sup style="color:{ACCENT};font-weight:700"> claim {escape(tag)}</sup> '
         )
         pos = end
     if pos < len(text):
@@ -308,12 +311,12 @@ def render_passages(record: Record) -> str:
                 if short != p.text
                 else ""
             )
-        gold = _badge("gold", "rgba(232,197,71,0.14)", GOLD) if p.is_gold else ""
+        gold = _badge("gold", "var(--gold-bg,rgba(232,197,71,0.14))", GOLD) if p.is_gold else ""
         used = (
             _badge(
                 f"evidence for claim {', '.join(map(str, uses[p.passage_id]))}",
-                "rgba(143,176,255,0.14)",
-                "#b6caff",
+                "var(--acc-bg,rgba(143,176,255,0.14))",
+                "var(--acc-tx,#b6caff)",
             )
             if p.passage_id in uses
             else ""
@@ -359,7 +362,7 @@ def render_claim_cards(record: Record) -> str:
         border = BORDERS[c.verdict] if bad else LINE
         cards.append(
             f'<div class="claim-card" style="{CARD};margin-bottom:10px;border-color:{border};'
-            f'background:{COLOURS[c.verdict] if bad else "#16181c"}">'
+            f'background:{COLOURS[c.verdict] if bad else "var(--card,#16181c)"}">'
             '<div style="display:flex;gap:10px;align-items:flex-start">'
             f"<span style='color:{MUTED};padding-top:3px'>{i}</span>"
             f'<span style="color:{INK};line-height:1.7;flex:1">{_claim_body(record, c)}</span>'
@@ -413,7 +416,7 @@ def render_pipeline() -> str:
     """The detector's stages (deck slide 16) as a row of boxes."""
     boxes = [
         f'<div style="flex:1 1 150px;{CARD};padding:10px">'
-        f'<div style="font-weight:700;color:#8fb0ff">{i}. {escape(name)}</div>'
+        f'<div style="font-weight:700;color:{ACCENT}">{i}. {escape(name)}</div>'
         f'<div style="font-size:0.85em;color:{MUTED}">{escape(what)}</div></div>'
         for i, (name, what) in enumerate(STAGES, 1)
     ]

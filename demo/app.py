@@ -587,6 +587,107 @@ LOGO_CSS = (
     "button.logobtn:hover { background-color: rgba(255,255,255,0.07) !important; }\n"
 )
 
+LIGHT_LOGO_URI = "data:image/svg+xml," + quote(
+    LOGO.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ').replace("#e4e6ea", "#2a2d3a")
+)
+LIGHT_CSS = (
+    """
+.shell.light { --card: #fff; --line: #e6e5ef; --ink: #1f2330; --muted: #6b7080; --track: #e8e7f0;
+  --faint: rgba(0,0,0,0.04); --gold: #b8892f; --accent: #4f58c9; --ring: #58a68a;
+  --v-sup: #3f9a72; --v-uns: #d86b6b; --v-con: #cf9338;
+  --v-sup-bg: rgba(76,195,138,0.2); --v-uns-bg: rgba(239,107,107,0.14);
+  --v-con-bg: rgba(240,160,80,0.18);
+  --v-sup-tx: #2e8a63; --v-uns-tx: #c25555; --v-con-tx: #a8741f;
+  --gold-bg: rgba(200,150,30,0.14); --gold-bg2: rgba(232,197,71,0.3);
+  --acc-bg: rgba(90,100,210,0.1); --acc-tx: #4f58c9;
+  --card-shadow: 0 2px 12px rgba(50,50,100,0.07);
+  --body-text-color: #1f2330; --body-text-color-subdued: #6b7080;
+  --input-background-fill: #f6f6fa; --input-border-color: #e6e5ef;
+  --block-label-text-color: #7a7e90; --block-title-text-color: #7a7e90;
+  --checkbox-background-color: #fff; --checkbox-border-color: #c9c8d8;
+  --border-color-primary: #e6e5ef; --background-fill-secondary: #fff;
+  --button-primary-background-fill: #5b57d6; --button-primary-background-fill-hover: #6c68e0;
+  --button-primary-text-color: #fff;
+  background: linear-gradient(135deg, #f4f3fb 0%, #fbfbfe 55%, #f6f7fc 100%) !important;
+  color: #1f2330; }
+.shell.light .side, .shell.light .rail { background: #f7f6fb !important;
+  border-right: 1px solid #eae9f2 !important; box-shadow: none !important; }
+.shell.light .res { background: radial-gradient(520px 170px at 20% 0, rgba(110,200,160,0.16),
+  transparent 70%), #fff !important; border-left: 1px solid #dddcea !important;
+  border-top-left-radius: 22px; box-shadow: -4px 0 24px rgba(60,60,120,0.05) !important; }
+.shell.light h1, .shell.light h2, .shell.light h3,
+.shell.light .brand { color: #1f2330 !important; }
+.shell.light .prose, .shell.light .prose * { color: #5d6272; }
+.shell.light .prose strong { color: #1f2330; }
+.shell.light .lab { color: #8a8ea0; }
+.shell.light .card { background: #fff !important; border: 1px solid #e6e5ef !important;
+  box-shadow: 0 2px 12px rgba(50,50,100,0.07) !important; }
+.shell.light .card label > span, .shell.light .card .block-title { color: #7a7e90 !important; }
+.shell.light .card label:has(input[type=checkbox]) > span { color: #3a3f50 !important; }
+.shell.light textarea, .shell.light input[type=text] { color: #1f2330 !important;
+  background: #f6f6fa !important; border: 1px solid #e6e5ef !important; }
+.shell.light .rep-answer > div { background: #f6f6fa !important;
+  border: 1px solid #e6e5ef !important; }
+.shell.light .answer-card:has(.rep-answer p):not(.editing)::before { color: #7a7e90; }
+.shell.light .answer-card .editbtn, .shell.light .answer-card:has(.rep-answer p) .editbtn {
+  color: #7a7e90 !important; }
+.shell.light button.primary { background: #5b57d6 !important; color: #fff !important; }
+.shell.light button.primary:hover { background: #6c68e0 !important; }
+.shell.light button.newcheck { border-color: #5b57d6 !important; color: #5b57d6 !important; }
+.shell.light button.chip, .shell.light button.export { background: #fff !important;
+  border: 1px solid #e1e0ec !important; color: #3a3f50 !important; }
+.shell.light button.chip:hover { border-color: #5b57d6 !important; }
+.shell.light button.chip.on { background: #5b52d6 !important; border-color: #5b52d6 !important;
+  color: #fff !important; }
+.shell.light button.tabbtn { background: #fff !important; border: 1px solid #dddcea !important;
+  color: #3a3f50 !important; }
+.shell.light button.tabbtn.on { background: #eceafc !important; border-color: #b9b5ef !important;
+  color: #4a44c4 !important; }
+.shell.light .examples label { color: #3a3f50 !important; }
+.shell.light .examples label.selected { background: #ecebfa !important; color: #1f2330 !important; }
+.shell.light button.sidetoggle { border-color: #dddcea !important; color: #5d6272 !important; }
+.shell.light button.sidetoggle:hover { color: #1f2330 !important; }
+.shell.light button.settingsbtn { color: #5d6272 !important; }
+.shell.light button.settingsbtn:hover, .shell.light button.settingsbtn.on {
+  background: #eceaf8 !important; color: #1f2330 !important; box-shadow: none !important; }
+.shell.light button.railbtn { color: #6b7080 !important; }
+.shell.light button.railbtn:hover { background: #eceaf8 !important; color: #1f2330 !important; }
+.shell.light button.railbtn.round { border-color: #dddcea !important; }
+.shell.light button.railbtn.dot0 { color: #e8b84a !important; }
+.shell.light button.railbtn.dot1 { color: #ef7b7b !important; }
+.shell.light button.railbtn.dot2 { color: #52b98c !important; }
+.shell.light button.railbtn.dot3 { color: #9aa0b4 !important; }
+.shell.light .howit div { color: #3a3f50 !important; }
+.shell.light .howit div span { color: #4f58c9 !important; border-color: #cfcee0 !important; }
+.shell.light .side div[style*="color:#b8bfd0"], .shell.light .side div[style*="#c3cde8"] {
+  color: #3a3f50 !important; }
+.shell.light .run .chipline span { background: #efeff5; color: #5d6272; }
+.shell.light .logo svg g { stroke: #2a2d3a !important; }
+.shell.light button.logobtn { background-image: url('"""
+    + LIGHT_LOGO_URI
+    + """') !important; }
+.shell.light button.logobtn:hover { background-color: #eceaf8 !important; }
+"""
+)
+
+
+THEME_JS = """() => {
+  const sh = document.querySelector('.shell');
+  const light = sh.classList.toggle('light');
+  try { localStorage.setItem('theme', light ? 'light' : 'dark'); } catch (e) {}
+}"""
+THEME_RESTORE_JS = """() => {
+  try { if (localStorage.getItem('theme') === 'dark') {
+    document.querySelector('.shell').classList.remove('light'); } } catch (e) {}
+  const sync = () => {
+    const sel = [...document.querySelectorAll('.examples label')].findIndex(
+      l => l.classList.contains('selected'));
+    document.querySelectorAll('button.chip').forEach((b, i) =>
+      b.classList.toggle('on', i === sel));
+  };
+  sync(); setInterval(sync, 400);
+}"""
+
 
 def go_js(selector: str) -> str:
     """Opens the sidebar if it is closed, then scrolls to ``selector`` inside it."""
@@ -669,7 +770,8 @@ def last_run(seconds: dict[str, float] | None = None, commit: str | None = None)
     return (
         '<div class="run"><div class="lab" style="margin-top:0">Last run</div>'
         f'<div class="chipline">{body}</div>'
-        '<div class="runhint" style="color:#9a9ea8;font-size:13px;margin-top:6px">Highlights in the answer follow '
+        '<div class="runhint" style="color:#9a9ea8;font-size:13px;margin-top:6px">'
+        "Highlights in the answer follow "
         'the verdict: <span style="color:#7fd9ab">green</span> supported, '
         '<span style="color:#f58a8a">red</span> not supported.</div></div>'
     )
@@ -683,7 +785,7 @@ def example_run() -> str:
 START = initial()
 
 with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
-    with gr.Row(elem_classes="shell", equal_height=False):
+    with gr.Row(elem_classes="shell light", equal_height=False):
         with gr.Column(scale=0, min_width=56, elem_classes="rail"):
             with gr.Row(elem_classes="railtop"):
                 open_side = gr.Button("", elem_classes="railbtn logobtn", size="sm")
@@ -694,7 +796,8 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
             ]
             info_r = gr.Button("ⓘ", elem_classes="railbtn", size="sm")
             legend_r = gr.Button("⚑", elem_classes="railbtn", size="sm")
-            settings_r = gr.Button("⚙", elem_classes="railbtn railbottom", size="sm")
+            theme_r = gr.Button("◐", elem_classes="railbtn railbottom", size="sm")
+            settings_r = gr.Button("⚙", elem_classes="railbtn", size="sm")
         with gr.Column(scale=0, min_width=250, elem_classes="side"):
             with gr.Row(elem_classes="sidehead"):
                 gr.HTML(f'<div class="brand"><div class="logo">{LOGO}</div>IndicRAG-Hallu</div>')
@@ -711,6 +814,7 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
             gr.HTML('<div class="howit">' + label("How it works") + pipeline_steps() + "</div>")
             gr.HTML('<div class="legendbox">' + label("Legend") + render_legend() + "</div>")
             gr.HTML(footer())
+            theme = gr.Button("◐  Light / dark", elem_classes="settingsbtn")
             settings = gr.Button("⚙  Settings", elem_classes="settingsbtn")
             gr.Markdown(source_note())
         with gr.Column(scale=3, elem_classes="mid"):
@@ -777,7 +881,10 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
     info_r.click(None, None, None, js=go_js(".howit"))
     legend_r.click(None, None, None, js=go_js(".legendbox"))
     settings_r.click(None, None, None, js=SETTINGS_JS)
+    theme.click(None, None, None, js=THEME_JS)
+    theme_r.click(None, None, None, js=THEME_JS)
     demo.load(None, None, None, js=SIDEBAR_RESTORE_JS)
+    demo.load(None, None, None, js=THEME_RESTORE_JS)
 
 
 def preload() -> float:
@@ -800,7 +907,7 @@ if __name__ == "__main__":
         server_name="0.0.0.0",
         server_port=7860,
         theme=THEME,
-        css=CSS + LOGO_CSS,
+        css=CSS + LOGO_CSS + LIGHT_CSS,
         head=FONTS + f'<link rel="icon" type="image/svg+xml" href="{ICON_URI}">',
         favicon_path=str(Path(__file__).with_name("logo.svg")),
     )
