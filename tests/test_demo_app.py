@@ -100,7 +100,7 @@ def test_check_fills_the_page_in_stages(monkeypatch):
     first_answer = next(i for i, st in enumerate(stages) if "राज्य सरकार" in st[1])
     assert first_passages < first_answer < len(stages) - 1
     assert all(st[2] == "" for st in stages[:-1])  # no verdicts until the last yield
-    summary, answer, claims, passages, run, editor = stages[-1]
+    summary, answer, claims, passages, run, editor, pick, note = stages[-1]
     assert "Worked for" in summary and "retrieve" in summary and "generate" not in summary
     assert "claim-card" in claims and "retrieval score" in passages
 
@@ -246,10 +246,21 @@ def test_short_names_for_the_sidebar_and_example_chips():
     assert n[1] == "" and "nothing checked yet" in n[-1]
 
 
-def test_a_live_check_clears_the_example_selection():
-    """After a live check the page no longer shows a checked example, so the sidebar selection
-    and its note are emptied."""
-    assert load_app().clear_example() == (None, "")
+def test_a_live_check_resets_the_example_state_as_it_starts(monkeypatch):
+    """The first thing a live check shows also clears the example selection, its note and the
+    last-run box, so a check that fails later leaves none of an old example beside the new
+    answer; later stages leave them alone, and a rejected check shows (and resets) nothing."""
+    import pytest
+
+    app = load_app()
+    stub_pipeline(app, monkeypatch)
+    stages = list(app.check(QUESTION, ANSWER, False))
+    first = stages[0]
+    assert first[6] is None and first[7] == "" and "nothing checked yet" in first[4]
+    for later in stages[1:]:
+        assert later[6] == app.gr.skip() and later[7] == app.gr.skip()
+    with pytest.raises(app.gr.Error):
+        next(app.check("  ", "उत्तर", False))
 
 
 def test_a_generated_answer_is_sent_to_the_editor(monkeypatch):
@@ -268,8 +279,8 @@ def test_a_generated_answer_is_sent_to_the_editor(monkeypatch):
             return Generation(text=ANSWER, raw="", seconds=1.0), False
 
     monkeypatch.setattr(app, "Generator", FakeGenerator)
-    assert list(app.check(QUESTION, "", True))[-1][-1] == ANSWER
-    assert list(app.check(QUESTION, ANSWER, False))[-1][-1] == app.gr.skip()
+    assert list(app.check(QUESTION, "", True))[-1][5] == ANSWER
+    assert list(app.check(QUESTION, ANSWER, False))[-1][5] == app.gr.skip()
 
 
 def test_the_editor_gets_a_generated_answer_before_detection_runs(monkeypatch):
@@ -288,7 +299,7 @@ def test_the_editor_gets_a_generated_answer_before_detection_runs(monkeypatch):
 
     monkeypatch.setattr(app, "Generator", FakeGenerator)
     ready = next(st for st in app.check(QUESTION, "", True) if "Answer ready" in st[0])
-    assert ready[-1] == ANSWER
+    assert ready[5] == ANSWER
 
 
 def test_chip_names_come_from_each_examples_own_label():
@@ -317,7 +328,20 @@ def test_the_page_makes_no_request_to_an_outside_font_service():
     assert "themes.GoogleFont" not in source
 
 
-def test_the_data_label_and_the_question_are_in_the_exported_report():
+def test_the_report_has_the_checked_question_and_the_label_only_for_examples():
     app = load_app()
-    assert "datanote" in app.EXPORT_JS and ".mid .card textarea" in app.EXPORT_JS
-    assert "synthetic injected errors" in app.source_note() or not app.SOURCE
+    js = app.EXPORT_JS
+    assert ".rep-answer .rep-q" in js  # the question the shown result belongs to
+    assert ".mid .card textarea" not in js  # not whatever the question box holds now
+    assert "isExample" in js and "datanote" in js  # the label only for a checked example
+    record = app.CHECKED[0]["record"] if app.CHECKED else None
+    if record:
+        shown = app.show(record)
+        assert 'class="rep-q" hidden' in shown[1]
+        assert "scorematrix" in shown[2]
+
+
+def test_edit_answer_can_be_cancelled_back_to_the_checked_answer():
+    app = load_app()
+    assert "dataset.orig" in app.EDIT_JS and "Cancel edit" in app.EDIT_JS
+    assert "Edit answer" in app.LEAVE_EDIT_JS  # leaving edit mode resets the button text

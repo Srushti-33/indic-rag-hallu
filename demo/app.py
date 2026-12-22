@@ -51,6 +51,7 @@ from indichallu.viz import (
     render_legend,
     render_passages,
     render_plain_answer,
+    render_score_matrix,
     render_summary,
 )
 
@@ -106,10 +107,13 @@ def make_detector(nli=None) -> Detector:
 
 
 def show(record: Record):
+    # the question the shown result belongs to rides along, hidden, in the answer HTML, so
+    # the exported report names it even if the question box was edited afterwards
+    question = f'<div class="rep-q" hidden>{escape(record.question)}</div>'
     return (
         render_summary(record),
-        render_answer(record),
-        render_claim_cards(record),
+        question + render_answer(record),
+        render_claim_cards(record) + render_score_matrix(record),
         render_passages(record),
     )
 
@@ -167,15 +171,24 @@ def check(question: str, answer: str, generate: bool):
     notes: dict[str, str] = {}
     t_all = time.perf_counter()
 
+    fresh = [True]
+
     def view(message: str, answer_html: str = "", passages_html: str = "", editor=None):
         total = time.perf_counter() - t_all
+        # the first thing shown resets what belonged to a checked example (selection, its note,
+        # the last-run box), so a check that fails later leaves none of it beside the new
+        # answer; a check rejected above, before anything is shown, resets nothing
+        reset = (None, "", last_run()) if fresh[0] else (gr.skip(), gr.skip(), gr.skip())
+        fresh[0] = False
         return (
             status(f"{message} · total {total:.0f} s"),
             answer_html,
             "",
             passages_html,
-            gr.skip(),
+            reset[2],
             gr.skip() if editor is None else editor,
+            reset[0],
+            reset[1],
         )
 
     t0 = time.perf_counter()
@@ -248,6 +261,8 @@ def check(question: str, answer: str, generate: bool):
         passages,
         last_run(seconds),
         editor,  # the editor shows the generated answer
+        gr.skip(),
+        gr.skip(),
     )
 
 
@@ -272,12 +287,6 @@ def choose(i: int):
 def new_check():
     """Clears the question, the answer and every result."""
     return (None, "", "", "", "", "", "", "", last_run())
-
-
-def clear_example():
-    """After a live check the answer on the page is no longer a checked example's, so the
-    sidebar selection and its note are cleared."""
-    return None, ""
 
 
 def initial() -> list:
@@ -518,8 +527,14 @@ button.export { background: #16181c !important; border: 1px solid #24272c !impor
 .examples label:nth-of-type(3) { --dot: #4cc38a; }
 .examples label:nth-of-type(4) { --dot: #8fa3c0; }
 .examples .wrap { gap: 2px !important; }
-#res-panel[data-tab=evidence] .sec-claims, #res-panel[data-tab=scores] .sec-claims,
-#res-panel[data-tab=scores] .sec-evidence { display: none !important; }
+.scorematrix { display: none; }
+.scorematrix table, .scorematrix thead, .scorematrix tbody, .scorematrix tr, .scorematrix th,
+.scorematrix td { border: 0 !important; box-shadow: none !important; outline: 0 !important; }
+.scorematrix tbody tr + tr td { border-top: 1px solid var(--line,#24272c) !important; }
+#res-panel[data-tab=evidence] .sec-claims, #res-panel[data-tab=scores] .sec-evidence {
+  display: none !important; }
+#res-panel[data-tab=scores] .claim-card { display: none !important; }
+#res-panel[data-tab=scores] .scorematrix { display: block; }
 .run .chipline span { background: #1d2024; border-radius: 6px; padding: 3px 9px;
   margin: 0 6px 6px 0; display: inline-block; font-size: 12px; color: #aab1c2; }
 .rail { display: none !important; background: #0b0c0f !important; border-right: 1px solid #1d2024 !important;
@@ -568,8 +583,6 @@ button.railbottom { margin-top: auto !important; }
 }
 """  # noqa: E501
 
-_SHOW = {"claims": "all", "evidence": "evidence", "scores": "scores"}
-
 
 def tab_js(name: str) -> str:
     return (
@@ -581,18 +594,28 @@ def tab_js(name: str) -> str:
 
 
 EXPORT_JS = """() => {
-  const take = s => Array.from(document.querySelectorAll(s)).map(e => e.innerHTML).join('');
+  const take = s => Array.from(document.querySelectorAll(s)).map(e => {
+    const c = e.cloneNode(true);
+    c.querySelectorAll('.rep-q').forEach(n => n.remove());
+    return c.innerHTML;
+  }).join('');
   const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const q = document.querySelector('.mid .card textarea');
-  const note = document.querySelector('.datanote');
+  // the question the shown result was made for (not whatever the question box holds now)
+  const rq = document.querySelector('.rep-answer .rep-q');
+  const question = rq ? rq.textContent : '';
+  // the provenance note describes the checked examples, so only an example's report gets it
+  const isExample = !!document.querySelector('.examples label.selected');
+  const note = isExample ? document.querySelector('.datanote') : null;
   const small = 'color:#9a9ea8;font-size:12px;letter-spacing:.06em;text-transform:uppercase';
   const html = '<!doctype html><meta charset="utf-8"><title>IndicRAG-Hallu report</title>' +
     '<body style="background:#0e0f12;color:#e4e6ea;font-family:sans-serif;max-width:780px;' +
     'margin:24px auto;padding:0 16px"><h2 style="font-weight:600">IndicRAG-Hallu report</h2>' +
     (note ? '<p style="border-left:3px solid #e8c547;padding-left:10px;color:#9a9ea8;' +
-      'font-size:13px">' + esc(note.innerText) + '</p>' : '') +
-    '<div style="' + small + '">Question</div>' +
-    '<p style="font-size:17px;margin:4px 0 18px">' + esc(q ? q.value : '') + '</p>' +
+      'font-size:13px">' + esc(note.innerText) + '</p>' :
+      '<p style="color:#9a9ea8;font-size:13px">Live check of the question and answer typed ' +
+      'or generated in the demo; not one of the checked examples.</p>') +
+    (question ? '<div style="' + small + '">Question</div>' +
+      '<p style="font-size:17px;margin:4px 0 18px">' + esc(question) + '</p>' : '') +
     take('.rep-answer') + take('.rep-part') + '</body>';
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([html], {type: 'text/html'}));
@@ -608,7 +631,13 @@ SETTINGS_JS = """() => {
   if (b) { b.click();
     setTimeout(() => { let m = 'light';
       try { m = localStorage.getItem('theme') || 'light'; } catch (e) {}
-      window.markTheme && window.markTheme(m); }, 250);
+      window.markTheme && window.markTheme(m);
+      // on a phone the page is one column, so Settings takes the whole width (a CSS rule
+      // for this inside the media query is not applied to Gradio's panel)
+      const w = document.querySelector('.api-docs-wrap');
+      if (w && window.innerWidth <= 900) {
+        w.style.setProperty('left', '0', 'important');
+        w.style.setProperty('padding', '16px 14px 32px', 'important'); } }, 250);
   } else {
     const u = new URL(window.location.href); u.searchParams.set('view', 'settings');
     window.location.href = u.toString(); }
@@ -820,14 +849,33 @@ def go_js(selector: str) -> str:
 
 
 EDIT_JS = """() => {
-  document.querySelector('.answer-card').classList.toggle('editing');
+  const c = document.querySelector('.answer-card');
+  const ta = c.querySelector('textarea');
+  const b = c.querySelector('.editbtn');
+  if (c.classList.contains('editing')) {
+    // cancel: back to the answer that was checked, so the shown result and the box agree
+    if (ta.dataset.orig !== undefined && ta.value !== ta.dataset.orig) {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')
+        .set.call(ta, ta.dataset.orig);
+      ta.dispatchEvent(new Event('input', {bubbles: true}));
+    }
+    c.classList.remove('editing');
+    if (b) b.textContent = '✎ Edit answer';
+  } else {
+    ta.dataset.orig = ta.value;
+    c.classList.add('editing');
+    if (b) b.textContent = '↩ Cancel edit';
+  }
   setTimeout(() => window.dispatchEvent(new Event('resize')), 60);
 }"""
 
 
 LEAVE_EDIT_JS = """() => {
   const c = document.querySelector('.answer-card');
-  if (c) c.classList.remove('editing');
+  if (!c) return;
+  c.classList.remove('editing');
+  const b = c.querySelector('.editbtn');
+  if (b) b.textContent = '✎ Edit answer';
 }"""
 
 
@@ -840,6 +888,8 @@ LEAVE_EDIT_IF_VALID_JS = """() => {
   const g = c && c.querySelector('input[type=checkbox]');
   if (!q || !q.value.trim() || !((a && a.value.trim()) || (g && g.checked))) return;
   c.classList.remove('editing');
+  const b = c.querySelector('.editbtn');
+  if (b) b.textContent = '✎ Edit answer';
 }"""
 
 
@@ -1009,9 +1059,7 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
         """A new result is shown, so the answer card leaves edit mode."""
         return event.then(None, None, None, js=LEAVE_EDIT_JS)
 
-    leave_edit(
-        btn.click(check, [q, a, g], [*outputs, a]).success(clear_example, None, [pick, note])
-    )
+    leave_edit(btn.click(check, [q, a, g], [*outputs, a, pick, note]))
     btn.click(None, None, None, js=LEAVE_EDIT_IF_VALID_JS)
     leave_edit(pick.input(open_example, [pick], [q, a, note, *outputs]))
     for i, chip in enumerate(chips):

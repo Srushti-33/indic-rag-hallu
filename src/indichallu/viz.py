@@ -356,7 +356,12 @@ def render_claim_cards(record: Record) -> str:
             )
             facts.append(f"numbers {mark}")
         if c.typed_checks.temporal:
-            facts.append(f"dates {escape(c.typed_checks.temporal)}")
+            mark = (
+                f"<b style='color:{TYPED_INK}'>mismatch</b>"
+                if (c.typed_checks.temporal == "mismatch")
+                else escape(c.typed_checks.temporal)
+            )
+            facts.append(f"dates {mark}")
         if c.type and bad:
             facts.append(f"type {escape(c.type.value)}")
         border = BORDERS[c.verdict] if bad else LINE
@@ -373,6 +378,67 @@ def render_claim_cards(record: Record) -> str:
             "</div></div>"
         )
     return "<div>" + "".join(cards) + "</div>"
+
+
+def _score_cell(p: float, colour: str, bold: bool = False) -> str:
+    """A probability with a bar behind it, as wide as the probability."""
+    pct = f"{p * 100:.0f}"
+    weight = "font-weight:700;" if bold else ""
+    return (
+        f'<td style="{weight}padding:4px 8px;color:{INK};text-align:right;'
+        f'background:linear-gradient(90deg,{colour} {pct}%,transparent {pct}%)">{p:.2f}</td>'
+    )
+
+
+def render_score_matrix(record: Record) -> str:
+    """The Scores view: for every claim, its NLI scores against every retrieved passage (the
+    claim x passage matrix), next to the passage's retrieval score, with the passage the
+    verdict used marked. Shown only on the page's Scores tab (the page's CSS hides it
+    elsewhere); a report that includes it shows it whole."""
+    by_id = {p.passage_id: p for p in record.retrieved}
+    blocks = []
+    for i, c in enumerate(record.claims, 1):
+        rows = [(r.passage_id, r.entail, r.neutral, r.contradict) for r in c.passage_scores]
+        if not rows and c.scores and c.best_passage_id:
+            rows = [(c.best_passage_id, c.scores.entail, c.scores.neutral, c.scores.contradict)]
+        body = []
+        for pid, ent, neu, con in rows:
+            passage = by_id.get(pid)
+            used = pid == c.best_passage_id
+            name = f"[{passage.rank}]" if passage else escape(pid)
+            retr = f"{passage.score:.2f}" if passage else "—"
+            body.append(
+                f'<tr><td style="padding:4px 8px;color:{INK};white-space:nowrap">'
+                f"{name}{' ★' if used else ''}</td>"
+                f'<td style="padding:4px 8px;color:{MUTED};text-align:right">{retr}</td>'
+                f"{_score_cell(ent, COLOURS[Verdict.SUPPORTED], used)}"
+                f"{_score_cell(neu, FAINT, used)}"
+                f"{_score_cell(con, COLOURS[Verdict.CONTRADICTED], used)}</tr>"
+            )
+        head = "".join(
+            f'<th style="color:{MUTED};font-weight:500;font-size:0.8em;text-align:right;'
+            f'padding:2px 8px">{h}</th>'
+            for h in ("evidence", "retrieval", "entail", "neutral", "contradict")
+        )
+        text = c.text if len(c.text) <= 90 else c.text[:89] + "…"
+        blocks.append(
+            f'<div style="{CARD};margin-bottom:10px">'
+            f'<div style="color:{INK};line-height:1.6;margin-bottom:6px">'
+            f'<span style="color:{MUTED}">{i}</span> {escape(text)} '
+            f'<span style="color:{MUTED};font-size:0.8em">· {escape(c.verdict.value)}</span></div>'
+            f'<table style="width:100%;border-collapse:collapse;font-size:0.9em"><thead><tr>'
+            f"{head}</tr></thead><tbody>{''.join(body)}</tbody></table>"
+            f'<div style="color:{MUTED};font-size:0.8em;margin-top:4px">★ the passage the '
+            "verdict used</div></div>"
+        )
+    if not blocks:
+        return ""
+    return (
+        '<div class="scorematrix">'
+        f'<div style="color:{MUTED};font-size:0.85em;margin-bottom:8px">Each claim scored '
+        "against every retrieved passage: NLI probabilities (they sum to 1) and the "
+        f"passage's retrieval score.</div>{''.join(blocks)}</div>"
+    )
 
 
 def render_claims_table(record: Record) -> str:

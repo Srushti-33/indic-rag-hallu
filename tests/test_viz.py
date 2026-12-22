@@ -14,6 +14,7 @@ from indichallu.viz import (
     render_legend,
     render_passages,
     render_pipeline,
+    render_score_matrix,
     render_summary,
 )
 
@@ -228,3 +229,29 @@ def test_claim_cards_show_verdict_evidence_and_the_typed_mismatch():
     html = render_claim_cards(typed_rec())
     assert html.count("claim-card") == len(typed_rec().claims)
     assert "UNSUPPORTED" in html and "mismatch" in html and "evidence [" in html
+
+
+def test_a_date_mismatch_is_marked_like_a_number_mismatch():
+    r = rec().model_dump()
+    r["claims"][1]["typed_checks"] = {"temporal": "mismatch"}
+    html = render_claim_cards(Record.model_validate(r))
+    assert "dates <b" in html and "mismatch</b>" in html
+
+
+def test_score_matrix_lists_every_passage_for_every_claim_and_marks_the_used_one():
+    r = rec().model_dump()
+    r["claims"][0]["passage_scores"] = [
+        {"passage_id": "p1", "entail": 0.79, "neutral": 0.2, "contradict": 0.01},
+        {"passage_id": "p2", "entail": 0.1, "neutral": 0.8, "contradict": 0.1},
+    ]
+    html = render_score_matrix(Record.model_validate(r))
+    # a header row per claim, and one row per passage for claim 1 (claim 2 has no scores)
+    assert html.count("<tr>") == 2 + 2
+    assert "0.79" in html and "0.10" in html and "★" in html and "scorematrix" in html
+    assert "0.80" in html  # the retrieval score of p1 is shown next to its NLI scores
+
+
+def test_score_matrix_is_empty_without_claims():
+    r = rec().model_dump()
+    r["claims"] = []
+    assert render_score_matrix(Record.model_validate(r)) == ""
