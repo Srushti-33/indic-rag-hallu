@@ -50,10 +50,13 @@ def record(qid: str, generator: str, condition: str, response: str) -> Record:
     )
 
 
-def records(n_hall: int = 30, n_faith: int = 114) -> list[Record]:
+def records(n_hall: int = 30) -> list[Record]:
+    """150 answers: 25 questions in each of the six cells, 6 of them refusals."""
     cells = [(g, c) for g in CFG["generators"] for c in CFG["conditions"]]
-    kinds = ["hallucinated"] * n_hall + ["faithful"] * n_faith + ["refusal"] * 6
-    return [record(f"hi-q{i}", *cells[i % len(cells)], k) for i, k in enumerate(kinds)]
+    kinds = ["hallucinated"] * n_hall + ["faithful"] * (144 - n_hall) + ["refusal"] * 6
+    return [
+        record(f"hi-q{i // len(cells)}", *cells[i % len(cells)], k) for i, k in enumerate(kinds)
+    ]
 
 
 def label_run(tmp_path: Path, rows: list[Record], **meta) -> Path:
@@ -67,7 +70,7 @@ def label_run(tmp_path: Path, rows: list[Record], **meta) -> Path:
 
 
 def test_the_pass_mark_is_fixed():
-    assert CFG["per_judge_label"] == 20
+    assert CFG["per_judge_label"] == 20 and CFG["questions_per_cell"] == 25
     assert CFG["conditions"] == ["gold_distractors", "distractors_only"]
     assert CFG["pass"] == {
         "min_judged_hallucinated": 10,
@@ -166,7 +169,7 @@ def test_false_alarms_fail(tmp_path):
 
 
 def test_a_judge_that_says_no_to_everything_fails(tmp_path):
-    key = key_of(tmp_path, n_hall=0, n_faith=144)
+    key = key_of(tmp_path, n_hall=0)
     result = probe.score(key, checked(key))
     assert result["precision_hallucinated"] is None and result["recall_estimate"] is None
     assert not result["passed"]
@@ -220,3 +223,37 @@ def test_a_key_from_another_sample_is_refused(tmp_path):
     other = probe.build(label_run(tmp_path, records(), run_id="r2"), CFG)
     with pytest.raises(ValueError, match="different samples"):
         probe.check_key(other["t62-probe-hi-key.json"], items)
+
+
+@pytest.mark.parametrize("change", ["fewer", "other_question", "twice"])
+def test_a_run_of_another_design_is_refused(tmp_path, change):
+    rows = records()
+    if change == "fewer":
+        rows = rows[:-6]
+    elif change == "other_question":
+        rows[0] = record("hi-q999", "m0_hf", "gold_distractors", "hallucinated")
+    else:
+        rows.append(rows[0])
+    with pytest.raises(ValueError, match="same 25 questions"):
+        probe.build(label_run(tmp_path, rows), CFG)
+
+
+def test_the_cli_records_which_human_labels_it_scored(tmp_path, monkeypatch):
+    monkeypatch.setattr(probe, "OUT_DIR", tmp_path / "private")
+    monkeypatch.setattr(probe, "OUT", tmp_path / "out.json")
+    run = tmp_path / "run"
+    run.mkdir()
+    assert probe.main(["sample", "--labelled", str(label_run(run, records()))]) == 0
+    items, _ = core.load_items(tmp_path / "private" / "t62-probe-hi.jsonl")
+    saves = tmp_path / "private" / "t62-probe-hi.a1.jsonl"
+    store = core.Store(saves)
+    for n, item in enumerate(items):
+        store.save(core.make_annotation(item, "a1", "faithful", [], flagged=n == 0, note="why"))
+    assert probe.main(["score", "--saves", str(saves)]) == 0
+    text = (tmp_path / "out.json").read_text("utf-8")
+    result = json.loads(text)
+    assert not result["passed"] and result["precision_hallucinated"] == 0.0
+    human = result["human_labels"]
+    assert human["annotators"] == ["a1"] and human["flagged_items"] == 1
+    assert human["sample_id"] == items[0].sample_id
+    assert ANSWER not in text

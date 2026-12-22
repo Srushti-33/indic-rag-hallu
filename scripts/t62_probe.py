@@ -72,10 +72,21 @@ def load_label_run(run_dir: Path, cfg: dict) -> tuple[list[Record], dict, dict]:
     # run, and the pass mark's unreadable limit judges it
     lines = (run_dir / "dropped.jsonl").read_text(encoding="utf-8").splitlines()
     ids = [r.id for r in records] + [json.loads(x)["id"] for x in lines if x]
-    seen = {cell(i, cfg) for i in ids}
-    missing = {(g, c) for g in cfg["generators"] for c in cfg["conditions"]} - seen
-    if missing:  # a generation run left out would hide how the judge does on it
-        raise ValueError(f"{run_dir}: no answers for {sorted(missing)}")
+    questions = {(g, c): set() for g in cfg["generators"] for c in cfg["conditions"]}
+    for i in ids:
+        g, c = cell(i, cfg)
+        questions[g, c].add(i.removesuffix(f"-{g}-{c}"))
+    if missing := sorted(k for k, q in questions.items() if not q):
+        raise ValueError(f"{run_dir}: no answers for {missing}")
+    # the pass mark has an absolute count, so it holds only for the size fixed in D-072
+    n = cfg["questions_per_cell"]
+    first = next(iter(questions.values()))
+    if (
+        len(first) != n
+        or any(q != first for q in questions.values())
+        or len(ids) != n * len(questions)
+    ):
+        raise ValueError(f"{run_dir}: every cell must have the same {n} questions, once each")
     return records, summary, meta
 
 
@@ -221,9 +232,17 @@ def main(argv: list[str] | None = None) -> int:
     if not args.saves.is_file():
         p.error(f"saves file not found: {args.saves}")
     _, records = core.load_items(OUT_DIR / f"{name}.jsonl")
-    labelled = core.labelled_records(records, core.Store(args.saves).latest)
+    saves = core.Store(args.saves).latest
+    labelled = core.labelled_records(records, saves)
     check_key(key_text, records)
     result = score(json.loads(key_text), {r.id: r for r in labelled})
+    # which human labels the result came from: the saves and the key stay private
+    result["human_labels"] = {
+        "sample_id": hashlib.sha256(key_text.encode("utf-8")).hexdigest(),
+        "saves_sha256": hashlib.sha256(args.saves.read_bytes()).hexdigest(),
+        "annotators": sorted({a.annotator for a in saves.values()}),  # pseudonyms
+        "flagged_items": sum(a.flagged for a in saves.values()),
+    }
     OUT.write_text(json.dumps(result, indent=2) + "\n", "utf-8")
     print(json.dumps(result, indent=2))
     return 0
