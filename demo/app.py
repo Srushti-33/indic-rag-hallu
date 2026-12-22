@@ -258,6 +258,12 @@ def new_check():
     return (None, "", "", "", "", "", "", "", last_run())
 
 
+def clear_example():
+    """After a live check the answer on the page is no longer a checked example's, so the
+    sidebar selection and its note are cleared."""
+    return None, ""
+
+
 def initial() -> list:
     """Starting values: checked example ``DEMO_EXAMPLE`` (1-based) when set, so the page
     opens with it already shown (presentations, screenshots); otherwise empty."""
@@ -929,7 +935,7 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
                 gr.HTML(label("Retrieved evidence"))
                 out_passages = gr.HTML(START[7], elem_classes="rep-part")
     outputs = [out_summary, out_answer, out_claims, out_passages, out_run]
-    btn.click(check, [q, a, g], outputs)
+    btn.click(check, [q, a, g], outputs).success(clear_example, None, [pick, note])
     pick.input(open_example, [pick], [q, a, note, *outputs])
     for i, chip in enumerate(chips):
         chip.click(partial(choose, i), None, [pick, q, a, note, *outputs])

@@ -244,3 +244,9 @@ def test_short_names_for_the_sidebar_and_example_chips():
     assert app.short_label("3. Faithful answer: every claim supported") == "Faithful answer"
     n = app.new_check()
     assert n[1] == "" and "nothing checked yet" in n[-1]
+
+
+def test_a_live_check_clears_the_example_selection():
+    """After a live check the page no longer shows a checked example, so the sidebar selection
+    and its note are emptied."""
+    assert load_app().clear_example() == (None, "")
