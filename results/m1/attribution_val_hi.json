@@ -4,8 +4,11 @@
   "git_commit": "9bc02b5de5ed269217c425a03da59c14bb31d023",
   "system": "ours_c2",
   "lang": "hi",
-  "entail_thresholds": [
+  "entail_thresholds_by_fold": [
     0.1,
+    0.15,
+    0.15,
+    0.15,
     0.15
   ],
   "faithful_records": 86,
@@ -13,10 +16,7 @@
   "supported": 127,
   "at_gold": 90,
   "elsewhere_verbatim": 0,
-  "wrong": 37,
-  "wrong_longer_than_gold": 22,
-  "wrong_gold_below": {
-    "0.10": 0,
-    "0.15": 1
-  }
+  "elsewhere_without_claim": 37,
+  "without_claim_longer_than_gold": 22,
+  "without_claim_gold_below": 1
 }

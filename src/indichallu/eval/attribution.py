@@ -4,12 +4,13 @@ points back at the passage that supports it, CLAUDE.md §1.)
 On a pilot set (:mod:`data.synth.pilot`) a faithful answer is a sentence copied verbatim from
 the gold passage, so the right passage is known. ``best_passage_id`` is the passage with the
 highest NLI entailment (:func:`detection.aggregate.decide`); this module counts how often that
-is a passage that does not even contain the claim. It only reads stored scores.
+is a passage that does not contain the claim word for word. Such a passage could still
+state the same fact in other words; that is not measured. It only reads stored scores.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 from indichallu.data.schema import Record, Verdict
 
@@ -18,14 +19,14 @@ def _squash(text: str) -> str:
     return " ".join(text.split())
 
 
-def attribution(records: Sequence[Record], thresholds: Sequence[float]) -> dict:
+def attribution(records: Sequence[Record], threshold_of: Callable[[Record], float]) -> dict:
     """Counts over the SUPPORTED claims of faithful records.
 
     ``at_gold``: the best passage is the gold one. ``elsewhere_verbatim``: another passage that
-    also holds the claim word for word (a correct attribution). ``wrong``: another passage that
-    does not. For the wrong ones: ``wrong_longer_than_gold`` and, per threshold in
-    ``thresholds``, ``wrong_gold_below``: the gold passage's own entailment is under it, so the
-    claim passes only because of the unrelated passage.
+    also holds the claim word for word. ``elsewhere_without_claim``: another passage that does
+    not. For those: ``without_claim_longer_than_gold`` and ``without_claim_gold_below``, where
+    the gold passage's own entailment is under the record's entail threshold
+    (``threshold_of``), so the claim is SUPPORTED only because of the other passage.
     """
     out = {
         "faithful_records": 0,
@@ -33,9 +34,9 @@ def attribution(records: Sequence[Record], thresholds: Sequence[float]) -> dict:
         "supported": 0,
         "at_gold": 0,
         "elsewhere_verbatim": 0,
-        "wrong": 0,
-        "wrong_longer_than_gold": 0,
-        "wrong_gold_below": {f"{t:.2f}": 0 for t in thresholds},
+        "elsewhere_without_claim": 0,
+        "without_claim_longer_than_gold": 0,
+        "without_claim_gold_below": 0,
     }
     for r in records:
         if r.labels.response != "faithful":
@@ -55,10 +56,9 @@ def attribution(records: Sequence[Record], thresholds: Sequence[float]) -> dict:
             elif _squash(c.text) in text[c.best_passage_id]:
                 out["elsewhere_verbatim"] += 1
             else:
-                out["wrong"] += 1
+                out["elsewhere_without_claim"] += 1
                 best = text[c.best_passage_id]
-                out["wrong_longer_than_gold"] += len(best) > len(text[gold[0].passage_id])
+                out["without_claim_longer_than_gold"] += len(best) > len(text[gold[0].passage_id])
                 entail = {s.passage_id: s.entail for s in c.passage_scores}[gold[0].passage_id]
-                for t in thresholds:
-                    out["wrong_gold_below"][f"{t:.2f}"] += entail < t
+                out["without_claim_gold_below"] += entail < threshold_of(r)
     return out

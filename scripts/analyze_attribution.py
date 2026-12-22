@@ -10,10 +10,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 from indichallu.data.schema import Record, Split
 from indichallu.eval.attribution import attribution
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from run_val_eval import fold_of  # noqa: E402
 
 SYSTEM = "ours_c2"
 
@@ -32,15 +36,19 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit(f"one language per run, found {langs}")
     summary = json.loads((args.run / "summary.json").read_text("utf-8"))
     folds = summary["detection_val"][SYSTEM]["cross_validated"]["folds"]
-    thresholds = sorted({f["thresholds"]["entail"] for f in folds})
+    entail = {f["fold"]: f["thresholds"]["entail"] for f in folds}
+    k = len(folds)
+    sizes = {f["fold"]: f["n_held_out"] for f in folds}
+    if sizes != {i: sum(fold_of(r, k) == i for r in records) for i in range(k)}:
+        raise SystemExit("the records do not split into the run's folds")
     result = {
         "label": "val, synthetic pilot set: faithful answers are verbatim gold-passage sentences",
         "run_id": summary["run_id"],
         "git_commit": summary["git_commit"],
         "system": SYSTEM,
         "lang": langs[0],
-        "entail_thresholds": thresholds,
-        **attribution(records, thresholds),
+        "entail_thresholds_by_fold": [entail[i] for i in range(k)],
+        **attribution(records, lambda r: entail[fold_of(r, k)]),
     }
     args.out.mkdir(parents=True, exist_ok=True)
     out = args.out / f"attribution_val_{langs[0]}.json"

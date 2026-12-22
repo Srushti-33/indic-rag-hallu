@@ -1,3 +1,6 @@
+import importlib.util
+from pathlib import Path
+
 import pytest
 
 from indichallu.data.schema import Record
@@ -47,22 +50,18 @@ def record(best: str, verdict="SUPPORTED", other=OTHER, gold_entail=0.12, respon
 
 
 def test_counts_where_a_supported_claim_points():
-    out = attribution(
-        [record("g"), record("o"), record("o", other=GOLD + " और भी।")], thresholds=[0.1, 0.15]
-    )
-    assert (out["supported"], out["at_gold"], out["elsewhere_verbatim"], out["wrong"]) == (
-        3,
-        1,
-        1,
-        1,
-    )
-    assert out["wrong_longer_than_gold"] == 1
-    assert out["wrong_gold_below"] == {"0.10": 0, "0.15": 1}
+    records = [record("g"), record("o"), record("o", other=GOLD + " और भी।")]
+    out = attribution(records, lambda r: 0.15)
+    assert (out["supported"], out["at_gold"], out["elsewhere_verbatim"]) == (3, 1, 1)
+    assert out["elsewhere_without_claim"] == 1
+    assert out["without_claim_longer_than_gold"] == 1
+    assert out["without_claim_gold_below"] == 1  # gold entails 0.12 < 0.15
+    assert attribution(records, lambda r: 0.10)["without_claim_gold_below"] == 0
 
 
 def test_unsupported_claims_and_hallucinated_records_are_not_counted():
     out = attribution(
-        [record("o", verdict="UNSUPPORTED"), record("o", response="hallucinated")], [0.1]
+        [record("o", verdict="UNSUPPORTED"), record("o", response="hallucinated")], lambda r: 0.1
     )
     assert (out["faithful_records"], out["claims"], out["supported"]) == (1, 1, 0)
 
@@ -71,4 +70,16 @@ def test_a_record_without_one_gold_passage_is_refused():
     r = record("g")
     r = r.model_copy(update={"retrieved": [r.retrieved[1]]})
     with pytest.raises(ValueError, match="one gold passage"):
-        attribution([r], [0.1])
+        attribution([r], lambda r: 0.1)
+
+
+def test_the_script_refuses_a_test_run(tmp_path):
+    path = Path(__file__).parents[2] / "scripts/analyze_attribution.py"
+    spec = importlib.util.spec_from_file_location("analyze_attribution", path)
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    test_record = record("g").model_copy(update={"split": "test"})
+    (tmp_path / "ours_c2.val.cv.jsonl").write_text(test_record.model_dump_json() + "\n", "utf-8")
+    with pytest.raises(SystemExit):
+        script.main(["--run", str(tmp_path), "--out", str(tmp_path / "out")])
+    assert not (tmp_path / "out").exists()
