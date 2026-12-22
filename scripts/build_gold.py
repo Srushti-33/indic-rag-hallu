@@ -13,15 +13,17 @@ release). The names are those of ``sample_gold.py`` and the annotation tool: the
 
 * ``adjudicate`` needs both annotators to be finished. It writes the answers that need a final
   decision as a blind item file for the annotation tool, and ``gold-<lang>-adjudication.md``
-  with both labelings of each. An answer needs one if the two annotators label it differently,
-  or if anyone flagged it.
+  with the labels and notes given. An answer needs one if the two annotators label it
+  differently, or if anyone flagged it. ``gold-<lang>-adjudication.json`` keeps the hashes of the
+  save files, so a label changed afterwards is noticed.
 * ``build`` writes ``gold-<lang>-labelled.jsonl``: every sampled answer with one label. An
   adjudicated answer has the adjudicator's label, any other the annotators'. It stops while a
   label is missing, because the test run takes only the complete sample (D-078).
 * ``agreement`` compares the two annotators on the answers both labelled, **before**
   adjudication (D-052), with 95% intervals that resample questions.
 
-No step replaces a file with different content.
+No step replaces a file with different content or writes to a save file. Close the annotation tool
+first.
 """
 
 from __future__ import annotations
@@ -35,7 +37,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from indichallu.annotate import core
-from indichallu.annotate.compare import comparison_markdown, differences
+from indichallu.annotate.compare import _labels, comparison_markdown, differences
 from indichallu.data.download import REPO_ROOT
 from indichallu.data.schema import Record, record_to_json
 from indichallu.eval.agreement import (
@@ -49,6 +51,7 @@ from indichallu.eval.intervals import group_bootstrap
 FOLDER = REPO_ROOT / "data" / "annotations"
 LANGS = ("hi", "mr")
 SEED = 70
+N_BOOT = 2000
 
 
 @dataclass(frozen=True)
@@ -59,27 +62,42 @@ class Side:
     items: dict[str, Record]
     saves: dict[str, core.Annotation]
     path: Path
+    sha256: str  # of the bytes the saves were read from
 
     def labelled(self) -> dict[str, Record]:
         return {r.id: r for r in core.labelled_records(self.items, self.saves)}
 
 
-def load_side(items_path: Path, finished: bool = True) -> Side:
+def read_saves(path: Path) -> tuple[dict[str, core.Annotation], str]:
+    """The latest save per item, and the hash of exactly what was read. Unlike ``core.Store``
+    this never repairs the file: the annotation tool may still be writing to it."""
+    data = path.read_bytes()
+    if data and not data.endswith(b"\n"):
+        raise ValueError(f"{path.name}: the last save is cut off; reopen it in the annotation tool")
+    latest = {}
+    for line in data.decode("utf-8").split("\n"):
+        if line.strip():
+            ann = core.Annotation.model_validate_json(line)
+            latest[ann.item_id] = ann
+    return latest, hashlib.sha256(data).hexdigest()
+
+
+def load_side(items_path: Path) -> Side:
     """The one save file of an item file; the saves must be one annotator's and complete."""
     _, items = core.load_items(items_path)
     found = sorted(items_path.parent.glob(f"{items_path.stem}.*.jsonl"))
     if len(found) != 1:
         names = [p.name for p in found]
         raise ValueError(f"{items_path.name}: needs exactly one save file, found {names}")
-    saves = core.Store(found[0]).latest
+    saves, digest = read_saves(found[0])
     names = sorted({a.annotator for a in saves.values()})
     if len(names) != 1:
         raise ValueError(f"{found[0].name}: expected one annotator's saves, found {names}")
     if unknown := sorted(set(saves) - set(items)):
         raise ValueError(f"{found[0].name}: not in the item file: {unknown[:5]}")
-    if finished and (missing := sorted(set(items) - set(saves))):
+    if missing := sorted(set(items) - set(saves)):
         raise ValueError(f"{found[0].name}: {len(missing)} answers not saved yet: {missing[:5]}")
-    return Side(names[0], items, saves, found[0])
+    return Side(names[0], items, saves, found[0], digest)
 
 
 def load_sides(folder: Path, lang: str) -> tuple[Side, Side]:
@@ -104,77 +122,92 @@ def to_adjudicate(a: Side, b: Side) -> dict[str, list[str]]:
 
 
 def write_new(files: dict[Path, str]) -> None:
-    """All files or none; an existing file must already hold the same text."""
+    """Write the files in order. Each is complete in a temporary file before the first gets its
+    name, so the last name means that all are there. An existing file must hold the same text."""
     if changed := [
         p.name for p, t in files.items() if p.exists() and p.read_text(encoding="utf-8") != t
     ]:
         raise ValueError(f"{changed} exist with other content; look at them and move them away")
-    for path, text in files.items():
-        if not path.exists():
-            tmp = path.with_name(f".{path.name}.tmp")
-            tmp.write_text(text, encoding="utf-8", newline="\n")
+    staged = {p: p.with_name(f".{p.name}.tmp") for p in files if not p.exists()}
+    try:
+        for path, tmp in staged.items():
+            tmp.write_text(files[path], encoding="utf-8", newline="\n")
+        for path, tmp in staged.items():
             tmp.replace(path)
+    finally:
+        for tmp in staged.values():
+            tmp.unlink(missing_ok=True)
 
 
 def jsonl(records) -> str:
     return "".join(record_to_json(r) + "\n" for r in records)
 
 
+def snapshot(needed: dict[str, list[str]], a: Side, b: Side) -> str:
+    """What the decisions are based on: ``build`` refuses if a save file changed since."""
+    data = {"saves_sha256": {x.path.name: x.sha256 for x in (a, b)}, "to_adjudicate": needed}
+    return json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+
+
 def adjudication_files(folder: Path, lang: str, a: Side, b: Side) -> dict[Path, str]:
+    """The item file comes last: once the tool can open it, the sheet is there as well."""
     needed = to_adjudicate(a, b)
+    base = f"gold-{lang}-adjudication"
+    files = {folder / f"{base}.json": snapshot(needed, a, b)}
+    if not needed:
+        return files
     blind = {**a.items, **b.items}
     both = {i: a.items[i] for i in needed if i in a.items and i in b.items}
-    sides = [{i: s.saves[i] for i in both} for s in (a, b)]
-    labelled = [{i: r for i, r in s.labelled().items() if i in both} for s in (a, b)]
-    text, _ = comparison_markdown(both, tuple(labelled), tuple(sides), (a.name, b.name))
-    single = [i for i in needed if i not in both]
+    saves = tuple({i: s.saves[i] for i in both} for s in (a, b))
+    labelled = tuple({i: r for i, r in s.labelled().items() if i in both} for s in (a, b))
+    text, _ = comparison_markdown(both, labelled, saves, (a.name, b.name))
     lines = [text, "# Flagged by the only annotator", ""]
-    for i in single:
-        note = next(s.saves[i].note for s in (a, b) if i in s.items)
-        lines.append(f"- {i}: {' '.join(note.split())}")
-    return {
-        folder / f"gold-{lang}-adjudication.jsonl": jsonl(blind[i] for i in needed),
-        folder / f"gold-{lang}-adjudication.md": "\n".join(lines) + ("\n" if single else "none\n"),
-    }
+    for side in (a, b):
+        given = side.labelled()
+        for i in (i for i in needed if i in side.items and i not in both):
+            lines += [f"## {i}", "", *_labels(side.name, given.get(i), side.saves[i]), ""]
+    files[folder / f"{base}.md"] = "\n".join(lines) + "\n"
+    files[folder / f"{base}.jsonl"] = jsonl(blind[i] for i in needed)
+    return files
 
 
 def cmd_adjudicate(folder: Path, lang: str) -> None:
     a, b = load_sides(folder, lang)
-    if not (needed := to_adjudicate(a, b)):
-        print(f"{lang}: nothing to adjudicate; go on with build")
-        return
     write_new(adjudication_files(folder, lang, a, b))
-    print(f"{lang}: {len(needed)} of {len({*a.items, *b.items})} answers need a final decision")
+    n, total = len(to_adjudicate(a, b)), len({*a.items, *b.items})
+    print(f"{lang}: {n} of {total} answers need a final decision")
 
 
 def final_labels(folder: Path, lang: str) -> tuple[dict[str, core.Annotation], dict]:
     """Every answer's deciding save, and what the build used."""
     a, b = load_sides(folder, lang)
     needed = to_adjudicate(a, b)
+    base = folder / f"gold-{lang}-adjudication.json"
+    if not base.is_file():
+        raise ValueError(f"{lang}: run adjudicate first")
+    if base.read_text(encoding="utf-8") != snapshot(needed, a, b):
+        raise ValueError(f"{lang}: the annotators' saves changed since adjudicate ran")
     chosen = {**b.saves, **a.saves}  # not adjudicated: both annotators' labels are the same
     used = [a, b]
     if needed:
         c = load_side(folder / f"gold-{lang}-adjudication.jsonl")
         if set(c.items) != set(needed):
-            raise ValueError(f"{lang}: the annotators' saves changed since adjudicate ran")
+            raise ValueError(f"{lang}: the adjudication items are not the disputed answers")
         if c.name in (a.name, b.name):
             raise ValueError(
                 f"{lang}: the final decisions need their own pseudonym, not {c.name!r}"
             )
-        if open_ := sorted(i for i, s in c.saves.items() if s.labels is None):
-            raise ValueError(f"{lang}: {len(open_)} adjudicated answers have no label: {open_[:5]}")
+        if open_ := sorted(i for i, x in c.saves.items() if x.labels is None or x.flagged):
+            raise ValueError(f"{lang}: {len(open_)} final decisions are still open: {open_[:5]}")
         chosen |= c.saves
         used.append(c)
-    versions = sorted({s.guidelines for side in used for s in side.saves.values()})
+    versions = sorted({x.guidelines for side in used for x in side.saves.values()})
+    reasons = Counter(w.split(" by ")[0] for why in needed.values() for w in why)
     return chosen, {
-        "saves_sha256": {
-            s.path.name: hashlib.sha256(s.path.read_bytes()).hexdigest() for s in used
-        },
+        "saves_sha256": {x.path.name: x.sha256 for x in used},
         "guidelines": versions,
         "adjudicated": len(needed),
-        "adjudicated_because": dict(
-            sorted(Counter(w.split(" by ")[0] for why in needed.values() for w in why).items())
-        ),
+        "adjudicated_because": dict(sorted(reasons.items())),
     }
 
 
@@ -203,8 +236,8 @@ def cmd_build(folder: Path, lang: str) -> None:
     }
     write_new(
         {
-            folder / f"gold-{lang}-labelled.jsonl": text,
             folder / f"gold-{lang}-labelled.report.json": json.dumps(report, indent=2) + "\n",
+            folder / f"gold-{lang}-labelled.jsonl": text,  # last: it never exists without a report
         }
     )
     print(f"{lang}: {len(records)} labelled answers, {info['adjudicated']} adjudicated")
@@ -234,7 +267,7 @@ def with_intervals(pairs, n_boot: int) -> dict:
     }
 
 
-def agreement_report(folder: Path, langs: list[str], n_boot: int) -> dict:
+def agreement_report(folder: Path, langs: list[str], n_boot: int = N_BOOT) -> dict:
     left, right, unlabelled = [], [], {}
     for lang in langs:
         a, b = load_sides(folder, lang)
@@ -245,6 +278,9 @@ def agreement_report(folder: Path, langs: list[str], n_boot: int) -> dict:
         left += [la[i] for i in both]
         right += [lb[i] for i in both]
     pairs = list(zip(left, right, strict=True))
+    measures = agreement(left, right)
+    for lang in langs:  # a language without one comparable answer is shown, not dropped
+        measures["per_language"].setdefault(lang, agreement([], [])["pooled"])
     return {
         "decision": "D-079",
         "label": "agreement of two annotators per language, before adjudication",
@@ -256,12 +292,12 @@ def agreement_report(folder: Path, langs: list[str], n_boot: int) -> dict:
                 x: with_intervals([p for p in pairs if p[0].lang == x], n_boot) for x in langs
             },
         },
-        **agreement(left, right),
+        **measures,
     }
 
 
-def cmd_agreement(folder: Path, langs: list[str], n_boot: int) -> None:
-    report = agreement_report(folder, langs, n_boot)
+def cmd_agreement(folder: Path, langs: list[str]) -> None:
+    report = agreement_report(folder, langs)
     path = folder / f"gold-agreement-{'-'.join(langs)}.json"
     write_new({path: json.dumps(report, ensure_ascii=False, indent=2) + "\n"})
     print(f"wrote {path.name}: {report['pooled']['items_both']} answers labelled by both")
@@ -274,11 +310,10 @@ def main(argv: list[str] | None = None) -> int:
         sub.add_parser(name).add_argument("--lang", required=True, choices=LANGS)
     g = sub.add_parser("agreement")
     g.add_argument("--langs", nargs="+", default=list(LANGS), choices=LANGS)
-    g.add_argument("--n-boot", type=int, default=2000)
     args = p.parse_args(argv)
     try:
         if args.command == "agreement":
-            cmd_agreement(FOLDER, args.langs, args.n_boot)
+            cmd_agreement(FOLDER, args.langs)
         else:
             {"adjudicate": cmd_adjudicate, "build": cmd_build}[args.command](FOLDER, args.lang)
     except (OSError, ValueError) as err:

@@ -109,7 +109,7 @@ Flag the item, with a note, when you cannot label it as instructed:
 - you cannot read a passage;
 - the answer mixes so many errors that span boundaries are arbitrary.
 
-Flagged items go to adjudication and are not double-counted.
+Flagged items go to adjudication and are not double-counted. There every one gets a label; none is dropped.
 
 ## 9. Worked examples
 

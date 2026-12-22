@@ -86,7 +86,7 @@ def test_disagreements_and_flags_are_adjudicated_and_the_gold_set_is_complete(fo
     assert [r.id for r in items] == ["hi-g001", "hi-g003", "hi-g005"]
     assert {r.generator.model for r in items} == {"blind"} and not any(r.labels for r in items)
     sheet = (folder / "gold-hi-adjudication.md").read_text(encoding="utf-8")
-    assert "## hi-g001" in sheet and "- hi-g005: क्यों" in sheet
+    assert "## hi-g001" in sheet and "## hi-g005\n\n- **a1**: no label" in sheet and "क्यों" in sheet
 
     assert bg.main(["build", "--lang", "hi"]) == 2  # no decisions yet
     assert "exactly one save file" in capsys.readouterr().err
@@ -95,7 +95,7 @@ def test_disagreements_and_flags_are_adjudicated_and_the_gold_set_is_complete(fo
     assert "1 answers not saved yet" in capsys.readouterr().err
     save(folder, "gold-hi-adjudication", "adj", {5: "flag"})
     assert bg.main(["build", "--lang", "hi"]) == 2
-    assert "have no label" in capsys.readouterr().err
+    assert "still open" in capsys.readouterr().err
     save(folder, "gold-hi-adjudication", "adj", {5: "faithful"})
     assert bg.main(["build", "--lang", "hi"]) == 0
 
@@ -114,8 +114,8 @@ def test_disagreements_and_flags_are_adjudicated_and_the_gold_set_is_complete(fo
 def test_without_disagreement_there_is_nothing_to_adjudicate(folder, capsys):
     annotate(folder)
     assert bg.main(["adjudicate", "--lang", "hi"]) == 0
-    assert "nothing to adjudicate" in capsys.readouterr().out
-    assert not list(folder.glob("*adjudication*"))
+    assert "0 of 10" in capsys.readouterr().out
+    assert [p.name for p in folder.glob("*adjudication*")] == ["gold-hi-adjudication.json"]
     assert bg.main(["build", "--lang", "hi"]) == 0
     assert bg.main(["build", "--lang", "hi"]) == 0  # the same result again is fine
 
@@ -157,3 +157,58 @@ def test_agreement_uses_the_labels_before_adjudication(folder):
     assert headline["value"] == report["pooled"]["response"]["kappa"] == pytest.approx(-0.5)
     alpha = report["headline"]["per_language"]["hi"]["span_alpha_token"]["value"]
     assert alpha == report["per_language"]["hi"]["spans"]["alpha_token"]
+
+
+def test_a_label_changed_after_adjudication_stops_the_build(folder, capsys):
+    """The same answers stay disputed, or none is any more: both are noticed (CodeRabbit, #173)."""
+    annotate(folder, a={1: "faithful"})
+    assert bg.main(["build", "--lang", "hi"]) == 2
+    assert "run adjudicate first" in capsys.readouterr().err
+    assert bg.main(["adjudicate", "--lang", "hi"]) == 0
+    save(folder, "gold-hi-adjudication", "adj", {1: "faithful"})
+    for late in ("refusal", "faithful"):
+        save(folder, "gold-hi-set2", "a2", {1: late})
+        capsys.readouterr()
+        assert bg.main(["build", "--lang", "hi"]) == 2
+        assert "changed since adjudicate ran" in capsys.readouterr().err
+
+
+def test_a_flagged_final_decision_is_not_final(folder, capsys):
+    annotate(folder, a={1: "faithful"})
+    bg.main(["adjudicate", "--lang", "hi"])
+    items, _ = core.load_items(folder / "gold-hi-adjudication.jsonl")
+    store = core.Store(folder / "gold-hi-adjudication.adj.jsonl")
+    store.save(core.make_annotation(items[0], "adj", "faithful", [], True, "not sure"))
+    assert bg.main(["build", "--lang", "hi"]) == 2
+    assert "still open" in capsys.readouterr().err
+    assert not (folder / "gold-hi-labelled.jsonl").exists()
+
+
+def test_a_cut_off_save_is_reported_and_never_repaired(folder, capsys):
+    annotate(folder)
+    path = folder / "gold-hi-set1.a1.jsonl"
+    cut = path.read_bytes()[:-20]
+    path.write_bytes(cut)
+    assert bg.main(["adjudicate", "--lang", "hi"]) == 2
+    assert "cut off" in capsys.readouterr().err and path.read_bytes() == cut
+
+
+def test_a_failed_write_leaves_no_file(folder, monkeypatch):
+    write = Path.write_text
+
+    def fail_on_the_second(self, *args, **kwargs):
+        if self.name == ".b.tmp":
+            raise OSError("disk full")
+        return write(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", fail_on_the_second)
+    with pytest.raises(OSError, match="disk full"):
+        bg.write_new({folder / "a": "x", folder / "b": "y"})
+    assert not [p for p in folder.iterdir() if p.name in ("a", "b", ".a.tmp", ".b.tmp")]
+
+
+def test_a_language_without_comparable_answers_is_shown(folder):
+    annotate(folder, a=dict.fromkeys(range(4), "flag"))
+    report = bg.agreement_report(folder, ["hi"], n_boot=5)
+    assert report["per_language"]["hi"]["items_both"] == 0
+    assert report["headline"]["per_language"]["hi"]["response_kappa"] is None
