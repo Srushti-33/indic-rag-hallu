@@ -8,6 +8,7 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 **Done**
 
+- **Marathi claim-splitting native review (#147, D-044, T53).** Reviewed all 14 supplied examples: 4 right, 7 wrong and 3 unsure. Reviewed the included and excluded conjunctions and recommended retaining the leading हा in row 12. Checked six additional AI-assisted, native-speaker-validated Marathi sentences in Docker. Added four regression tests for correctly handled examples; the two incorrect cuts are to be documented in the PR. The Marathi review status remains `pending`. No changes to the decomposition rules, algorithm or `results/`.
 - **GPU runner ready for T61 session 1 of 3 (pa, gu).** `notebooks/gpu_runner.ipynb` now runs the IndicTrans2 environment, the RAGTruth download and `translate_ragtruth.py run --langs pa gu --require-clean` (about 7-9 h by the D-047 estimate). The Hindi val commands are kept as comments, marked done. Sessions 2 (bn ta ml) and 3 (te kn) are commented lines; commit each session's `ragtruth_translation.json` summary to `main` before starting the next, because the run merges it per language. Next: start session 1 on Kaggle.
 
 ---
