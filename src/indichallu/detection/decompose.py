@@ -15,8 +15,8 @@ A rule-based splitter (DECISIONS D-024, per language D-044) with rules in
    a number ("1,000") is not a list comma. Without this, a list is cut in two and the first
    half ("… गेंहू, जौ, राई, मटर") is a fragment that no passage supports. A conjunction
    listed in ``verb_cut`` IS a cut point only when the last word before it is a finite verb
-   (Marathi, D-073: "… केली आणि …", not "गंगा डॉल्फिन आणि इरावाडी डॉल्फिन"), found by a list of
-   forms and a few word endings, not by a parser;
+   (Marathi D-073, Hindi D-077: "… केली आणि …", not "शिव और वरुण"), found by a list of forms and, in
+   Marathi, a few word endings, not by a parser;
 3. each piece is trimmed of whitespace, sentence-final punctuation and a leading
    demonstrative (Hindi यह / वह / ये / वे) when enough of the claim remains;
 4. a piece with no letter, combining mark or number (a lone quotation mark after a sentence end,

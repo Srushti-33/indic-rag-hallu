@@ -1164,3 +1164,21 @@ answers, "gold text is in the shown passages" is a stand-in for
 - **Native check.** `docs/claim_cuts_mr.md` lists all 19 remaining cuts and a seeded sample of 30 of the 94 removed. The review status stays `pending` until a Marathi speaker has filled it in.
 - **Effect on results.** No committed detection result has Marathi claims from this rule or the old one except `results/m1/guard_natural.json` (D-061). That file was already out of date, since the refusal patterns changed after it was made, so it is made again, for all languages at once, before the guard is switched on in T64.
 - **Hindi** keeps its list guard. It is verb-final too and may cut pairs the same way; that is measured separately, before Hindi is run again in T64.
+
+## D-077 · Hindi: cut at "और / तथा / एवं" only after a finite verb (2026-12-23, T53, after reading the val cuts; replaces the list guard of D-070)
+
+(D-074 to D-076 belong to the paper-table, objective 05 and model-card work of the same day.)
+
+- **Found.** After D-073 the same question was asked of Hindi. The list guard (D-070) keeps comma lists whole, but pairs without a comma are still cut: "ब्राह्मण धर्म में शिव | वरुण की पूजा …", "… मई | नवम्बर 1995 के बीच …".
+- **Measured** (`scripts/measure_claim_cuts.py --lang hi`, `results/m1/claim_cuts_hi.json`; 312 distinct T56 val answers, no model run). Cuts inside a sentence, `;` and "but" words included:
+  - every and-word cuts (before D-070): 62 cuts, 465 claims;
+  - list guard: 56 cuts, 459 claims;
+  - verb cut: 23 cuts, 426 claims.
+- **Which cuts are right is a rough note** until the maintainer, who reviews the Hindi rules, has filled in the sheet: the labels are not in the repository. Of the list guard's 44 cuts at an and-word, 11 looked like two separate facts, and 9 of the other 33 come from one answer that repeats itself. The verb cut keeps those 11 and no other and-word cut. The word list was written after reading these answers, and बढ़ा was added because one of the 11 needs it, so this is not an estimate for new answers.
+- **Decision.** Hindi gets a `verb_cut` block like Marathi's: the copula, a few future forms, चाहिए, नहीं, and the past forms of common verbs. The maintainer approved the switch on 23 Dec. "But" words and `;` cut as before.
+- **No endings, unlike Marathi.** Hindi participles and nouns share the verb endings (सभ्यता, सीता, महिला), and a present-tense verb is followed by है anyway.
+- **Words checked in the Hindi IndicQA passages** (a reading of the text before and-words, no script): लिए is left out because it is also "for", and हुए because it is also "while doing" (करते हुए). की is kept: it also means "of", but each of the 23 cases read before an and-word was "did".
+- **What it misses.** A verb that is not listed ("चुनाव जीता और …") leaves two facts in one claim, with the cost described in D-070 and D-073. Two facts that share one verb stay one claim.
+- **The list guard stays in the code** although no language uses it, because the script compares with it.
+- **Effect on results.** Hindi claims change, so the README's Hindi M1 numbers are from the old rule until T64 runs Hindi again, which it had to do anyway (D-065). `guard_natural.json` is made again before then as well (D-073).
+- **Check.** `docs/claim_cuts_hi.md` lists all 23 cuts and all 39 removed ones. The review status stays `approved`, since the maintainer chose the rule; a wrong row there changes the word list.

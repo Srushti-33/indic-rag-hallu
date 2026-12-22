@@ -187,11 +187,17 @@ def test_an_answer_with_no_letter_or_digit_has_no_claims(answer):
     assert decompose(answer, "hi") == []
 
 
-def test_the_hindi_list_guard_is_in_the_config():
-    hi = RULESET["hi"]
-    assert hi.list_guard == ("और", "तथा", "एवं")  # "and" words only, never लेकिन, परंतु, जबकि
-    assert hi.list_item_tokens == 2
-    assert RULESET["mr"].list_guard == ()  # Marathi has the verb cut instead (D-073)
+# D-070's list guard, which no language uses since D-077; measure_claim_cuts.py compares with it
+LIST_GUARD = Rules(
+    "split",
+    RULESET["hi"].conjunctions,
+    RULESET["hi"].leading_demonstratives,
+    list_guard=("और", "तथा", "एवं"),
+)
+
+
+def test_no_language_uses_the_list_guard():
+    assert not any(rules.list_guard for rules in RULESET.values())
 
 
 @pytest.mark.parametrize(
@@ -212,7 +218,9 @@ def test_the_hindi_list_guard_is_in_the_config():
     ],
 )
 def test_a_list_before_and_is_not_cut_in_hindi(answer):
-    assert [c.text for c in decompose(answer, "hi")] == [answer.rstrip("।")]
+    whole = [answer.rstrip("।")]
+    assert [c.text for c in decompose(answer, "hi", LIST_GUARD)] == whole
+    assert [c.text for c in decompose(answer, "hi")] == whole  # the verb cut keeps it too
 
 
 @pytest.mark.parametrize(
@@ -239,7 +247,7 @@ def test_a_list_before_and_is_not_cut_in_hindi(answer):
     ],
 )
 def test_the_list_guard_leaves_clauses_alone(answer, expected):
-    assert [c.text for c in decompose(answer, "hi")] == expected
+    assert [c.text for c in decompose(answer, "hi", LIST_GUARD)] == expected
 
 
 @pytest.mark.parametrize(
@@ -257,19 +265,19 @@ def test_the_list_guard_leaves_clauses_alone(answer, expected):
     ],
 )
 def test_a_comma_inside_a_number_is_not_a_list(answer, expected):
-    assert [c.text for c in decompose(answer, "hi")] == expected
+    assert [c.text for c in decompose(answer, "hi", LIST_GUARD)] == expected
 
 
 def test_a_known_miss_a_two_word_clause_after_the_comma_looks_like_a_list_item():
     """D-070: not wanted, but a rule that cannot see verbs cannot tell it from a list."""
     answer = "योजना शुरू हुई, सरकार देगी और आवेदक की आयु 21 वर्ष होनी चाहिए।"
-    assert [c.text for c in decompose(answer, "hi")] == [answer.rstrip("।")]
+    assert [c.text for c in decompose(answer, "hi", LIST_GUARD)] == [answer.rstrip("।")]
 
 
 def test_a_known_miss_an_earlier_comma_still_makes_a_number_clause_look_like_a_list_item():
     """D-070: the rule skips the comma in 1,000, but the comma before it counts."""
     answer = "आवेदन शुल्क, राशि 1,000 और आवेदक की आयु 21 वर्ष होनी चाहिए।"
-    assert [c.text for c in decompose(answer, "hi")] == [answer.rstrip("।")]
+    assert [c.text for c in decompose(answer, "hi", LIST_GUARD)] == [answer.rstrip("।")]
 
 
 @pytest.mark.parametrize(
@@ -336,10 +344,68 @@ def test_a_known_miss_a_past_tense_verb_that_is_not_listed():
     assert len(decompose(answer, "mr")) == 1
 
 
-def test_only_marathi_has_a_verb_cut():
-    assert {lang for lang, rules in RULESET.items() if rules.verb_cut} == {"mr"}
+def test_the_verb_cut_languages():
+    assert {lang for lang, rules in RULESET.items() if rules.verb_cut} == {"hi", "mr"}
     assert RULESET["mr"].verb_cut == ("आणि", "व", "तसेच")  # never परंतु / परन्तु
+    assert RULESET["hi"].verb_cut == ("और", "तथा", "एवं")  # never लेकिन, परंतु, किंतु, जबकि
     assert RULESET["mr"].review == "pending"
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        # real val answers that the list guard still cut: pairs without a comma
+        "ब्राह्मण धर्म में शिव और वरुण की पूजा अधिक प्रचलित थी।",
+        "प्रणव मुखर्जी ने सार्क मन्त्रिपरिषद सम्मेलन की अध्यक्षता मई और नवम्बर 1995 के बीच की थी।",
+        "इनके अलावा तिल और सरसों भी उपजाते थे।",
+        # words that look like a verb and are not in the list: "for", "while doing"
+        "यह योजना गरीब किसानों के लिए और छोटे व्यापारियों के लिए है।",
+        "वे खेतों में काम करते हुए और गीत गाते हुए घर लौटे।",
+    ],
+)
+def test_hindi_pairs_are_not_cut(answer):
+    assert len(decompose(answer, "hi")) == 1
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        (  # real val answers
+            "हर्षवर्धन ने शशांक के खिलाफ युद्ध किया और उन्हें पराजित कर लिया।",
+            ["हर्षवर्धन ने शशांक के खिलाफ युद्ध किया", "उन्हें पराजित कर लिया"],
+        ),
+        (
+            "मेगस्थनीज के अनुसार राजा नहीं सोता था और दिनभर न्याय और शासन के अन्य कार्यों के लिए "
+            "दरबार में रहता था।",
+            [
+                "मेगस्थनीज के अनुसार राजा नहीं सोता था",
+                "दिनभर न्याय और शासन के अन्य कार्यों के लिए दरबार में रहता था",
+            ],
+        ),
+        (  # की as "did"
+            "अशोक ने बौद्ध धर्म की स्थापना की और शस्त्र त्याग दिए।",
+            ["अशोक ने बौद्ध धर्म की स्थापना की", "शस्त्र त्याग दिए"],
+        ),
+        (  # ढ़ typed as one character; the lists hold the NFC form
+            "दोनों देशों के बीच तनाव ब\u095dा और युद्ध शुरू हो गया।",
+            ["दोनों देशों के बीच तनाव ब\u095dा", "युद्ध शुरू हो गया"],
+        ),
+        (  # "but" words cut after any word
+            "यहाँ बड़े बड़े कारखाने लेकिन वहाँ सिर्फ खेती है।",
+            ["यहाँ बड़े बड़े कारखाने", "वहाँ सिर्फ खेती है"],
+        ),
+    ],
+)
+def test_hindi_clauses_are_cut_after_a_verb(answer, expected):
+    segments = decompose(answer, "hi")
+    assert [c.text for c in segments] == expected
+    assert all(c.text == answer[c.start : c.end] for c in segments)
+
+
+def test_a_known_miss_a_hindi_verb_that_is_not_listed():
+    """D-077: not wanted; the lists hold common verbs only."""
+    answer = "उन्होंने उस साल चुनाव जीता और वे प्रधानमंत्री बने।"
+    assert len(decompose(answer, "hi")) == 1
 
 
 def test_decompose_takes_other_rules_to_compare():

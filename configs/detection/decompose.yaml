@@ -12,7 +12,8 @@
 #                         the clause before it ends in the last item of a comma-separated list
 #                         ("A, B और C": the words after the last comma are at most max_item_tokens).
 #                         By convention only "and" words: "but" words never join list items
-#                         (checked in review, not by the loader). D-070.
+#                         (checked in review, not by the loader). D-070. No language uses it since
+#                         D-077; scripts/measure_claim_cuts.py still compares with it.
 # verb_cut                {words, forms, endings, not_verbs}: a listed conjunction is a cut point only
 #                         when the last word before it is a finite verb: one of the forms, or a longer
 #                         word with one of the endings that is not in not_verbs. For verb-final
@@ -29,8 +30,76 @@ hi:
   mode: split
   conjunctions: [और, तथा, एवं, लेकिन, परंतु, परन्तु, किंतु, किन्तु, जबकि]
   leading_demonstratives: [यह, वह, ये, वे]
-  list_guard: {words: [और, तथा, एवं], max_item_tokens: 2}  # D-070
-  review: {status: approved, reviewer: maintainer, decision: D-024}
+  # D-077: a cut only after a finite verb, as for Marathi (D-073); it replaces the list guard of
+  # D-070. No endings: Hindi participles and nouns share them (सभ्यता, सीता). Left out: लिए (also
+  # "for"), हुए (also "while doing": करते हुए). की is also "of", but before an and-word it is
+  # nearly always "did".
+  verb_cut:
+    words: [और, तथा, एवं]
+    forms:
+      - है
+      - हैं
+      - था
+      - थी
+      - थे
+      - थीं
+      - होगा
+      - होगी
+      - होंगे
+      - चाहिए
+      - नहीं
+      - हुआ
+      - हुई
+      - हुईं
+      - गया
+      - गई
+      - गयी
+      - गए
+      - गये
+      - गईं
+      - किया
+      - की
+      - कीं
+      - किए
+      - किये
+      - दिया
+      - दी
+      - दिए
+      - दिये
+      - दीं
+      - लिया
+      - ली
+      - लीं
+      - रहा
+      - रही
+      - रहे
+      - आया
+      - आई
+      - आए
+      - आये
+      - बनाया
+      - बनाई
+      - बनाए
+      - चला
+      - चली
+      - चले
+      - बढ़ा
+      - बढ़ी
+      - बढ़े
+      - मिला
+      - मिली
+      - मिले
+      - लगा
+      - लगी
+      - लगे
+      - बना
+      - बनी
+      - बने
+      - खाया
+      - करेगा
+      - करेगी
+      - करेंगे
+  review: {status: approved, reviewer: maintainer, decision: D-077}
 mr:
   mode: split
   # and, and (formal), as well as, but, but (variant spelling). Left out: पण (also means
