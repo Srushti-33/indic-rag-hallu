@@ -1,0 +1,22 @@
+{
+  "label": "val, synthetic pilot set: faithful answers are verbatim gold-passage sentences",
+  "run_id": "20261220-152639-m1-val-937c94ff",
+  "git_commit": "9bc02b5de5ed269217c425a03da59c14bb31d023",
+  "system": "ours_c2",
+  "lang": "hi",
+  "entail_thresholds": [
+    0.1,
+    0.15
+  ],
+  "faithful_records": 86,
+  "claims": 129,
+  "supported": 127,
+  "at_gold": 90,
+  "elsewhere_verbatim": 0,
+  "wrong": 37,
+  "wrong_longer_than_gold": 22,
+  "wrong_gold_below": {
+    "0.10": 0,
+    "0.15": 1
+  }
+}
