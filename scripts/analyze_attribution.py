@@ -42,6 +42,7 @@ def main(argv: list[str] | None = None) -> int:
         "entail_thresholds": thresholds,
         **attribution(records, thresholds),
     }
+    args.out.mkdir(parents=True, exist_ok=True)
     out = args.out / f"attribution_val_{langs[0]}.json"
     out.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", "utf-8")
     print(json.dumps(result, ensure_ascii=False, indent=2))
