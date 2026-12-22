@@ -269,4 +269,23 @@ def test_a_generated_answer_is_sent_to_the_editor(monkeypatch):
 
     monkeypatch.setattr(app, "Generator", FakeGenerator)
     assert list(app.check(QUESTION, "", True))[-1][-1] == ANSWER
-    assert not isinstance(list(app.check(QUESTION, ANSWER, False))[-1][-1], str)
+    assert list(app.check(QUESTION, ANSWER, False))[-1][-1] == app.gr.skip()
+
+
+def test_the_editor_gets_a_generated_answer_before_detection_runs(monkeypatch):
+    """If detection fails after generation, the editor already holds the generated answer."""
+    from indichallu.generation.backends import Generation
+
+    app = load_app()
+    stub_pipeline(app, monkeypatch)
+
+    class FakeGenerator:
+        def __init__(self, cfg):
+            pass
+
+        def generate(self, prompt):
+            return Generation(text=ANSWER, raw="", seconds=1.0), False
+
+    monkeypatch.setattr(app, "Generator", FakeGenerator)
+    ready = next(st for st in app.check(QUESTION, "", True) if "Answer ready" in st[0])
+    assert ready[-1] == ANSWER

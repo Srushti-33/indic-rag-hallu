@@ -167,7 +167,7 @@ def check(question: str, answer: str, generate: bool):
     notes: dict[str, str] = {}
     t_all = time.perf_counter()
 
-    def view(message: str, answer_html: str = "", passages_html: str = ""):
+    def view(message: str, answer_html: str = "", passages_html: str = "", editor=None):
         total = time.perf_counter() - t_all
         return (
             status(f"{message} · total {total:.0f} s"),
@@ -175,7 +175,7 @@ def check(question: str, answer: str, generate: bool):
             "",
             passages_html,
             gr.skip(),
-            gr.skip(),
+            gr.skip() if editor is None else editor,
         )
 
     t0 = time.perf_counter()
@@ -219,7 +219,9 @@ def check(question: str, answer: str, generate: bool):
     if not (answer or "").strip():
         raise gr.Error("उत्तर लिखें या 'Generate' चुनें / enter an answer or choose Generate")
     spent = f" in {seconds['generate']:.1f} s" if "generate" in seconds else ""
-    yield view(f"Answer ready{spent}", render_plain_answer(answer.strip()), passages_html)
+    # the editor gets a generated answer now, so it is not stale if the check fails later
+    editor = answer.strip() if generate else gr.skip()
+    yield view(f"Answer ready{spent}", render_plain_answer(answer.strip()), passages_html, editor)
 
     t0 = time.perf_counter()
     record = Record(
@@ -245,7 +247,7 @@ def check(question: str, answer: str, generate: bool):
         claims,
         passages,
         last_run(seconds),
-        answer.strip() if generate else gr.skip(),  # the editor shows the generated answer
+        editor,  # the editor shows the generated answer
     )
 
 
@@ -816,6 +818,15 @@ LEAVE_EDIT_JS = """() => {
 }"""
 
 
+# a check that is rejected (no question, or no answer and no Generate) keeps edit mode, so the
+# draft in the editor stays in view
+LEAVE_EDIT_IF_VALID_JS = """(q, a, g) => {
+  if (!(q || '').trim() || !((a || '').trim() || g)) return;
+  const c = document.querySelector('.answer-card');
+  if (c) c.classList.remove('editing');
+}"""
+
+
 def short_label(label: str) -> str:
     """The example's short name for the sidebar: ``"2. Changed number caught by the typed
     check"`` -> ``"Changed number caught"``."""
@@ -976,7 +987,7 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
     leave_edit(
         btn.click(check, [q, a, g], [*outputs, a]).success(clear_example, None, [pick, note])
     )
-    btn.click(None, None, None, js=LEAVE_EDIT_JS)
+    btn.click(None, [q, a, g], None, js=LEAVE_EDIT_IF_VALID_JS)
     leave_edit(pick.input(open_example, [pick], [q, a, note, *outputs]))
     for i, chip in enumerate(chips):
         leave_edit(chip.click(partial(choose, i), None, [pick, q, a, note, *outputs]))
