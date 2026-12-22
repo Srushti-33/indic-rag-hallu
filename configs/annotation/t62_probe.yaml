@@ -1,0 +1,14 @@
+# T62 judge probe (PLAN T62, DECISIONS D-072): does the B3 judge label answers made under
+# degraded retrieval well enough to scale up? Fixed before the probe's first generation; the
+# pass mark does not move after the answers exist.
+lang: hi
+seed: 62
+generators: [m0_hf, qwen25_7b, llama31_8b]
+conditions: [gold_distractors, distractors_only]
+per_judge_label: 20            # answers checked by a person, from each of the two judge labels
+pass:                          # all five must hold
+  min_judged_hallucinated: 10  # of all the probe's answers
+  min_precision_hallucinated: 0.80
+  min_precision_faithful: 0.80
+  min_recall: 0.50             # estimated from the two checked strata, weighted by their sizes
+  max_unreadable_fraction: 0.20  # judged answers dropped: no verdict or no located span
