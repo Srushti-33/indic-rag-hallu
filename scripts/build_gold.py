@@ -149,6 +149,14 @@ def snapshot(needed: dict[str, list[str]], a: Side, b: Side) -> str:
     return json.dumps(data, ensure_ascii=False, indent=2) + "\n"
 
 
+def unchanged(folder: Path, lang: str, a: Side, b: Side) -> bool | None:
+    """Whether the saves are those of the last ``adjudicate``; None if it has not run."""
+    path = folder / f"gold-{lang}-adjudication.json"
+    if not path.is_file():
+        return None
+    return path.read_text(encoding="utf-8") == snapshot(to_adjudicate(a, b), a, b)
+
+
 def adjudication_files(folder: Path, lang: str, a: Side, b: Side) -> dict[Path, str]:
     """The item file comes last: once the tool can open it, the sheet is there as well."""
     needed = to_adjudicate(a, b)
@@ -173,6 +181,13 @@ def adjudication_files(folder: Path, lang: str, a: Side, b: Side) -> dict[Path, 
 
 def cmd_adjudicate(folder: Path, lang: str) -> None:
     a, b = load_sides(folder, lang)
+    if not unchanged(folder, lang, a, b):
+        # decisions made on other labels would still fit the new item file, unseen
+        if old := sorted(p.name for p in folder.glob(f"gold-{lang}-adjudication.*.jsonl")):
+            raise ValueError(
+                f"{lang}: {old} holds decisions on earlier labels; move it away with the other "
+                f"gold-{lang}-adjudication files, and decide again"
+            )
     write_new(adjudication_files(folder, lang, a, b))
     n, total = len(to_adjudicate(a, b)), len({*a.items, *b.items})
     print(f"{lang}: {n} of {total} answers need a final decision")
@@ -182,10 +197,10 @@ def final_labels(folder: Path, lang: str) -> tuple[dict[str, core.Annotation], d
     """Every answer's deciding save, and what the build used."""
     a, b = load_sides(folder, lang)
     needed = to_adjudicate(a, b)
-    base = folder / f"gold-{lang}-adjudication.json"
-    if not base.is_file():
+    same = unchanged(folder, lang, a, b)
+    if same is None:
         raise ValueError(f"{lang}: run adjudicate first")
-    if base.read_text(encoding="utf-8") != snapshot(needed, a, b):
+    if not same:
         raise ValueError(f"{lang}: the annotators' saves changed since adjudicate ran")
     chosen = {**b.saves, **a.saves}  # not adjudicated: both annotators' labels are the same
     used = [a, b]
@@ -268,9 +283,12 @@ def with_intervals(pairs, n_boot: int) -> dict:
 
 
 def agreement_report(folder: Path, langs: list[str], n_boot: int = N_BOOT) -> dict:
-    left, right, unlabelled = [], [], {}
+    left, right, unlabelled, hashes = [], [], {}, {}
     for lang in langs:
         a, b = load_sides(folder, lang)
+        if unchanged(folder, lang, a, b) is False:  # not "before adjudication" any more
+            raise ValueError(f"{lang}: the annotators' saves changed since adjudicate ran")
+        hashes |= {x.path.name: x.sha256 for x in (a, b)}
         double = sorted(set(a.items) & set(b.items))
         la, lb = a.labelled(), b.labelled()
         both = [i for i in double if i in la and i in lb]
@@ -285,6 +303,7 @@ def agreement_report(folder: Path, langs: list[str], n_boot: int = N_BOOT) -> di
         "decision": "D-079",
         "label": "agreement of two annotators per language, before adjudication",
         "langs": langs,
+        "saves_sha256": hashes,
         "double_without_both_labels": unlabelled,  # flagged without a label: cannot be compared
         "headline": {
             "pooled": with_intervals(pairs, n_boot),

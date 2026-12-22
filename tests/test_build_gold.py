@@ -133,7 +133,7 @@ def test_unfinished_or_changed_annotation_stops(folder, capsys):
     assert bg.main(["build", "--lang", "hi"]) == 2
     assert "changed since adjudicate ran" in capsys.readouterr().err
     assert bg.main(["adjudicate", "--lang", "hi"]) == 2  # the old sheet is not replaced
-    assert "move them away" in capsys.readouterr().err
+    assert "decisions on earlier labels" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(("second", "adjudicator"), [("a1", "adj"), ("a2", "a2")])
@@ -212,3 +212,26 @@ def test_a_language_without_comparable_answers_is_shown(folder):
     report = bg.agreement_report(folder, ["hi"], n_boot=5)
     assert report["per_language"]["hi"]["items_both"] == 0
     assert report["headline"]["per_language"]["hi"]["response_kappa"] is None
+
+
+def test_after_a_late_change_the_old_decision_is_not_used_again(folder, capsys):
+    """Moving only the files that the first error names must not be enough (Claude, #173)."""
+    annotate(folder, a={1: "faithful"})
+    bg.main(["adjudicate", "--lang", "hi"])
+    save(folder, "gold-hi-adjudication", "adj", {1: "faithful"})
+    save(folder, "gold-hi-set2", "a2", {1: "refusal"})
+    with pytest.raises(ValueError, match="changed since adjudicate ran"):
+        bg.agreement_report(folder, ["hi"], n_boot=5)
+    capsys.readouterr()
+    for name in ("gold-hi-adjudication.json", "gold-hi-adjudication.md"):
+        assert bg.main(["adjudicate", "--lang", "hi"]) == 2
+        assert "gold-hi-adjudication.adj.jsonl" in capsys.readouterr().err
+        (folder / name).unlink()
+    assert bg.main(["adjudicate", "--lang", "hi"]) == 2
+    (folder / "gold-hi-adjudication.adj.jsonl").unlink()
+    assert bg.main(["adjudicate", "--lang", "hi"]) == 0
+    assert bg.main(["build", "--lang", "hi"]) == 2  # a new decision is needed
+    save(folder, "gold-hi-adjudication", "adj", {1: "faithful"})
+    assert bg.main(["build", "--lang", "hi"]) == 0
+    assert bg.main(["adjudicate", "--lang", "hi"]) == 0  # nothing changed: allowed
+    assert len(bg.agreement_report(folder, ["hi"], n_boot=5)["saves_sha256"]) == 2
