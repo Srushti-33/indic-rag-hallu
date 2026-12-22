@@ -281,17 +281,23 @@ def detection(src: Source, labels: dict[str, str], required: tuple[str, ...]) ->
 def span_types(
     src: Source, labels: dict[str, str], required: tuple[str, ...], types: tuple[str, ...]
 ) -> Tabular:
-    """Span F1 by error type, for the systems that predict a type."""
+    """Span F1 by error type, for the systems that predict a type (all but ``UNTYPED``)."""
     rows, untyped = [], []
     found, notes = systems(src, labels, required)
     for key, short, block in found:
         at = ("detection_val", key, block, "spans_by_type")
-        if set(src.table(*at)) == {"ALL"}:
+        if (set(src.table(*at)) == {"ALL"}) != (key in UNTYPED):
+            raise ExportError(
+                f"{src.name}: {' > '.join(at)} does not fit: {key} should "
+                f"{'have no' if key in UNTYPED else 'have scores by'} error type"
+            )
+        if key in UNTYPED:
             untyped.append(short)
             continue
         rows.append([short, *(src.metric(*at, t, "span_f1") for t in types)])
     if untyped:
         notes.append(f"Left out, they predict no error type: {', '.join(untyped)}.")
+    notes.append(GUESSED_TYPES)
     return Tabular("l" + "r" * len(types), ["System", *types], [rows], notes, setup(src))
 
 
@@ -315,6 +321,20 @@ def injection_coverage(src: Source) -> Tabular:
         ["NUMERICAL, TEMPORAL, Either = answer sentences that injection can change."],
     )
 
+
+# Systems that predict no error type; any other system must have scores by type
+UNTYPED = {
+    "b2_lettucedetect",
+    "b3_judge",
+    "b4_max_token_entropy",
+    "b4_ccp",
+    "b5_translate_test",
+}
+GUESSED_TYPES = (  # detection.aggregate.guess_type
+    "Without a typed check the type is only guessed: TEMPORAL from a year, month or era word, "
+    "NUMERICAL from other digits. So Ours and B1 can never predict ENTITY or LOCATION, and a "
+    "zero there means that they cannot, not that they tried and failed."
+)
 
 # What a detection table must hold, so that a system that did not run is an error, not a gap
 VAL_HI = {

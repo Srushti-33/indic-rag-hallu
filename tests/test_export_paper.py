@@ -284,3 +284,20 @@ def test_refuses_a_linked_worktree_but_not_another_repository(tmp_path, monkeypa
     (linked / ".git").write_text("gitdir: C:/nowhere\n", "utf-8")
     with pytest.raises(ep.ExportError, match="cannot say which repository"):
         ep.refuse_tracked(linked.resolve(), ["a.tex"])
+
+
+def test_the_zeros_of_systems_that_only_guess_a_type_are_explained():
+    assert "Ours and B1 can never predict ENTITY or LOCATION" in rendered(
+        "span_types_val_hi_entity"
+    )
+
+
+def test_a_system_that_lost_its_error_types_stops_the_export(tmp_path):
+    data = json.loads(ep.mt.M1_ENTITY.read_text(encoding="utf-8"))
+    system = data["detection_val"]["ours_c2"]
+    block = system[ep.mt.block_name(system)]
+    block["spans_by_type"] = {"ALL": block["spans_by_type"]["ALL"]}
+    path = tmp_path / "entity.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ep.ExportError, match="ours_c2 should have scores by error type"):
+        ep.span_types(ep.Source(path), **ep.VAL_HI_ENTITY, types=("ENTITY",))
