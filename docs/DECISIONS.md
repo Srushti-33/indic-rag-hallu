@@ -697,6 +697,10 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
   - **Available counts.** The run's "available" counts (train 1,540 hallucinated of 4,872) are 20 responses fewer than the prevalence figures above (1,546 of 4,892). The 20 train responses that already contain square brackets (6 of them hallucinated) are skipped before selection and before counting, as fixed before the pilot. RAGTruth test is unaffected (160 of 875 in both).
   - **Time:** 1.97 h (hi) and 2.12 h (mr) for 14,336 texts each, 0.50 and 0.53 s per text: 11.9 and 14.5 times the pilot's time for the same language. Scaling the other seven languages' pilot times (5,938 s together) by that range gives **about 20–24 GPU-hours** for bn, ta, te, kn, ml, gu and pa, so at least two sessions under Kaggle's 12-hour limit.
 
+- **Session 1 of 3: pa and gu (2026-12-22).** Run `20261222-125159-t61-translate-4b912590`, commit 3b96ec9 (clean), Kaggle T4; same summary file, hi and mr entries unchanged.
+  - **Kept:** pa 924 of 1,000 responses (71 dropped for broken markers, 3 cut at the length limit, 2 for a sentence mixing both relations); gu 962 (34, 1 and 3). Hallucinated responses kept: pa 208 of 250 in train and 126 of 160 in val; gu 223 and 150.
+  - **Punjabi loses the most multi-span responses so far.** Kept share by number of spans: pa 100% (0 spans), 89.5% (1), 73.9% (2), 54.5% (3+); gu 99.8%, 95.9%, 86.4%, 74.5%. So the Punjabi data under-represents responses with many hallucinated spans more than the others do, and its val split has fewer hallucinated responses (126 against 144 to 150). The rule is not changed for it: nothing is realigned by guessing.
+  - **Time:** 2.97 h (pa) and 1.85 h (gu), 7.8 and 8.0 times the pilot's time for the same language, less than the 11.9 to 14.5 seen for hi and mr. By that whole range, session 2 (bn, ta, ml) takes about 5 to 10 GPU-hours and session 3 (te, kn) about 3 to 5. All five together could pass the 12-hour limit, so they stay two sessions.
 
 ## D-048 · Baseline B3: Gemma 3 12B as judge, prompt and decision rule (2026-12-15, T58, before any evaluation)
 

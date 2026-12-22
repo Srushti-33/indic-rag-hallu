@@ -4,6 +4,14 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 ---
 
+## 2026-12-23
+
+**Done**
+
+- **T61 session 1 of 3 done: Punjabi and Gujarati (D-047).** Run `20261222-125159-t61-translate-4b912590` kept 924 (pa) and 962 (gu) of 1,000 responses; every record was read back through the schema. Punjabi drops more responses with several hallucinated spans than the other languages. Translated so far: hi, mr, pa, gu. Next: the Hindi judge probe (T62), then T61 session 2 (bn, ta, ml).
+
+---
+
 ## 2026-12-22
 
 **Done**
