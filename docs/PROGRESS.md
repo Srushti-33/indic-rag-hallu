@@ -4,6 +4,14 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 ---
 
+## 2026-12-22
+
+**Done**
+
+- `@claude` reviews are set to `claude-sonnet-5-6` at medium effort (`claude.yml`, D-045). The workflow runs from `main`, so it takes effect after the merge; check the model in the log of the first review after that.
+
+---
+
 ## 2026-12-21
 
 **Done**
