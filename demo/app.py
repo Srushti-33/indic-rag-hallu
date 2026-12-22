@@ -350,10 +350,10 @@ h3 { font-size: 24px !important; }
 .side .prose, .res .prose { overflow-wrap: anywhere; }
 .lab { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #9a9ea8;
   margin: 6px 0 2px; }
-.brand { display: flex; align-items: center; gap: 10px; font-family: 'Libre Baskerville', serif;
-  font-size: 17px; font-weight: 400; color: #e4e6ea; white-space: nowrap; }
-.logo { width: 28px; height: 28px; border-radius: 8px; background: #5b8def; color: #fff;
-  display: grid; place-items: center; font-size: 15px; font-family: 'DM Sans', sans-serif; }
+.brand { display: flex; align-items: center; gap: 8px; font-family: 'Libre Baskerville', serif;
+  font-size: 16px; font-weight: 400; color: #e4e6ea; white-space: nowrap; }
+.logo { width: 34px; height: 34px; display: grid; place-items: center; }
+.logo svg { width: 34px; height: 34px; display: block; }
 .card { background: #16181c !important; border: 1px solid #24272c !important;
   box-shadow: 0 8px 22px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.04) !important;
   border-radius: 14px !important; padding: 16px !important; }
@@ -549,6 +549,17 @@ SIDEBAR_RESTORE_JS = """() => {
 }"""
 
 
+LOGO = (
+    '<svg viewBox="0 0 64 64" aria-label="IndicRAG-Hallu"><g stroke="#e4e6ea" stroke-width="6" '
+    'stroke-linecap="round">'
+    + "".join(
+        f'<line x1="32" y1="5" x2="32" y2="20" transform="rotate({a} 32 32)"/>'
+        for a in range(0, 360, 72)
+    )
+    + '</g><circle cx="32" cy="32" r="8.5" fill="#4cc38a"/></svg>'
+)  # five rays converge on one claim
+
+
 def go_js(selector: str) -> str:
     """Opens the sidebar if it is closed, then scrolls to ``selector`` inside it."""
     return (
@@ -647,7 +658,7 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
     with gr.Row(elem_classes="shell", equal_height=False):
         with gr.Column(scale=0, min_width=56, elem_classes="rail"):
             with gr.Row(elem_classes="railtop"):
-                gr.HTML('<div class="logo">✓</div>')
+                gr.HTML(f'<div class="logo">{LOGO}</div>')
                 open_side = gr.Button("⇥", elem_classes="railbtn", size="sm")
             new_r = gr.Button("＋", elem_classes="railbtn round", size="sm")
             dots = [
@@ -659,7 +670,7 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
             settings_r = gr.Button("⚙", elem_classes="railbtn railbottom", size="sm")
         with gr.Column(scale=0, min_width=250, elem_classes="side"):
             with gr.Row(elem_classes="sidehead"):
-                gr.HTML('<div class="brand"><div class="logo">✓</div>IndicRAG-Hallu</div>')
+                gr.HTML(f'<div class="brand"><div class="logo">{LOGO}</div>IndicRAG-Hallu</div>')
                 close_side = gr.Button("«", elem_classes="sidetoggle", size="sm")
             new = gr.Button("＋ New check", elem_classes="newcheck")
             gr.HTML(label("Checked examples"))
@@ -758,4 +769,11 @@ def preload() -> float:
 if __name__ == "__main__":
     if os.environ.get("DEMO_PRELOAD", "1") != "0":  # DEMO_PRELOAD=0 starts instantly
         print(f"Models ready in {preload():.0f} s", flush=True)
-    demo.launch(server_name="0.0.0.0", server_port=7860, theme=THEME, css=CSS, head=FONTS)
+    demo.launch(
+        server_name="0.0.0.0",
+        server_port=7860,
+        theme=THEME,
+        css=CSS,
+        head=FONTS,
+        favicon_path=str(Path(__file__).with_name("logo.svg")),
+    )
