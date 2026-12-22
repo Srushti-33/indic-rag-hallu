@@ -8,17 +8,20 @@ Nothing is uploaded. The card is written from the files the T63 scripts write:
 * ``results/m1/aligner_data.json`` (``build_aligner_data.py``): pair counts and sources;
 * ``results/m1/aligner_selection.json`` (``train_aligner.py select``): candidates, rule and
   the reference row;
-* the selected run's folder (``train_aligner.py train``): ``metrics.json`` for the val scores
-  and ``config.yaml`` for the recipe it really used.
+* the selected run's folder (``train_aligner.py train``): ``metrics.json`` for the val scores,
+  ``config.yaml`` for the recipe it really used and ``meta.json`` for its commit, which must
+  be clean.
 
 Model and dataset IDs, revisions and licences come from the pinned configs and must be in
 ``docs/RESOURCES.md``. A missing file or field, or inputs of different builds or runs, stop
 the script with an error; no number is ever filled in.
 
-Test results are optional: ``--test-results`` names a summary file and each ``--test-block``
-the dotted path of a :func:`indichallu.eval.fairness.by_language` block in it. They are private
-until release: they go into the card and are never printed. So that no card is committed by
-accident, ``--out`` inside the repository must be under ``models/`` (gitignored).
+So that no card is committed by accident, ``--out`` inside the repository must be under
+``models/`` (gitignored).
+
+The card has no test-set results yet. T71's output format is not fixed; before the results are
+added here, it must carry the split ``test`` and the aligner's run id or checkpoint hash, so
+that they are tied to this checkpoint.
 """
 
 from __future__ import annotations
@@ -41,13 +44,15 @@ from indichallu.data.download import (
     load_pinned_dataset,
 )
 from indichallu.detection.align import LABELS
-from indichallu.languages import load_languages
+from indichallu.detection.aligner_train import TIE_DECIMALS
+from indichallu.languages import DEFAULT_LANGUAGES_PATH, load_languages
 
 DATA_SUMMARY = REPO_ROOT / "results" / "m1" / "aligner_data.json"
 SELECTION = REPO_ROOT / "results" / "m1" / "aligner_selection.json"
 RUNS = REPO_ROOT / "results" / "runs"
 RESOURCES = REPO_ROOT / "docs" / "RESOURCES.md"
 REVIEW = REPO_ROOT / "configs" / "generation" / "prompt_review.yaml"
+TRAIN_CONFIG = REPO_ROOT / "configs" / "aligner" / "train.yaml"
 TRANSLATION = REPO_ROOT / "configs" / "data" / "translate_ragtruth.yaml"
 CODE_URL = "https://github.com/YousufFFFF/indic-rag-hallu"
 LICENCE = "cc-by-nc-4.0"  # D-053: IndicXNLI's stricter terms
@@ -92,8 +97,11 @@ class Doc:
         self.path = Path(path)
         if not self.path.is_file():
             raise CardError(f"missing input file: {self.path}")
-        text = self.path.read_text(encoding="utf-8")
-        self.data = json.loads(text) if self.path.suffix == ".json" else yaml.safe_load(text)
+        parse = json.loads if self.path.suffix == ".json" else yaml.safe_load
+        try:
+            self.data = parse(self.path.read_text(encoding="utf-8"))
+        except (ValueError, yaml.YAMLError):  # the parser's message can quote the content
+            raise CardError(f"cannot parse input file: {self.path}") from None
 
     def get(self, *keys: str) -> Any:
         node = self.data
@@ -118,6 +126,11 @@ class Doc:
         return "n/a" if self.get(*keys) is None else f"{self.number(*keys):.{digits}f}"
 
 
+def pinned_dataset(path: Path):
+    Doc(path)  # a missing or broken file is reported by its path
+    return load_pinned_dataset(path)
+
+
 def table(header: list[str], rows: list[list[str]]) -> str:
     lines = [header, ["---"] * len(header), *rows]
     return "\n".join("| " + " | ".join(str(c) for c in row) + " |" for row in lines)
@@ -138,8 +151,9 @@ def check_out(out: Path, root: Path = REPO_ROOT) -> None:
         raise CardError(f"{out}: a card inside the repository must be under models/ (gitignored)")
 
 
-def check_same_run(data: Doc, selection: Doc, metrics: Doc, config: Doc) -> None:
-    """The run is the selected one, and all inputs come from the same pair files."""
+def check_same_run(data: Doc, selection: Doc, metrics: Doc, config: Doc, meta: Doc) -> None:
+    """The run is the selected one, finished on a clean commit, and every input comes from the
+    same pair files."""
     name = selection.get("selected")
     files = {
         n: {k: data.get("files", n, k) for k in ("pairs", "sha256")}
@@ -163,6 +177,12 @@ def check_same_run(data: Doc, selection: Doc, metrics: Doc, config: Doc) -> None
     for field, value in same.items():
         if chosen.get(field) != value:
             raise CardError(f"{metrics.path}: {field} differs from {name!r} in {selection.path}")
+    if meta.get("run_id") != metrics.get("run_id") or meta.get("status") != "completed":
+        raise CardError(f"{meta.path}: not the completed run {metrics.get('run_id')}")
+    if meta.get("git", "dirty") is not False:
+        raise CardError(f"{meta.path}: the run was made with uncommitted changes")
+    if meta.get("git", "commit") != chosen.get("commit"):
+        raise CardError(f"{meta.path}: its commit differs from {selection.path}")
 
 
 def data_section(data: Doc, names: dict[str, str], resources: str) -> tuple[str, list[str]]:
@@ -170,9 +190,9 @@ def data_section(data: Doc, names: dict[str, str], resources: str) -> tuple[str,
     langs = data.get("langs")
     cfg = {k: data.number("config", k) for k in ("window_sentences", "window_stride")}
     pinned = {
-        "indicxnli": load_pinned_dataset(INDICXNLI_CONFIG),
-        "indicqa": load_pinned_dataset(INDICQA_CONFIG),
-        "ragtruth": load_pinned_dataset(RAGTRUTH_CONFIG),
+        "indicxnli": pinned_dataset(INDICXNLI_CONFIG),
+        "indicqa": pinned_dataset(INDICQA_CONFIG),
+        "ragtruth": pinned_dataset(RAGTRUTH_CONFIG),
     }
     for key in ("indicxnli", "indicqa"):
         if data.get("sources", key) != f"{pinned[key].repo}@{pinned[key].revision}":
@@ -265,7 +285,21 @@ def recipe_section(selection: Doc, metrics: Doc, config: Doc) -> str:
         raise CardError(f"{selection.path}: no reference run; the card needs that row (D-053)")
     value = selection.score("reference", "selection", "value", digits=4)
     rows.append([f"`{ref['model_id']}` without fine-tuning (reference)", "-", value])
-    gap = "" if margin is None else f" The margin over the runner-up is {margin:.4f}."
+    ranking = selection.get("ranking")
+    if margin is None:
+        gap = ""
+    elif ranking[0]["rounded"] == ranking[1]["rounded"]:
+        gap = f" The first two are a tie at {TIE_DECIMALS} decimals, so the one with fewer "
+        gap += "parameters was selected."
+    else:
+        gap = f" The margin over the runner-up is {margin:.4f}."
+    absent = [
+        f"`{c['model_id']}`"
+        for c in Doc(TRAIN_CONFIG).get("candidates")
+        if c["name"] not in selection.get("candidates")
+    ]
+    if absent:
+        gap += f" **Planned candidates that are not in this selection:** {', '.join(absent)}."
     return f"""## Training recipe
 
 - Base model: `{c["model_id"]}` at revision `{c["revision"]}` ({c["licence"]}). {head}
@@ -329,37 +363,12 @@ def evaluation_section(metrics: Doc, names: dict[str, str]) -> str:
     return "\n\n".join(parts)
 
 
-def held_out_section(path: Path | None, blocks: list[str], names: dict[str, str]) -> str:
-    """The test tables, each a ``by_language`` block of ``path``; no value reaches an error."""
-    title = "### Test split\n\n"
-    if path is None:
-        return title + "Test-set results: **not reported**."
-    doc = Doc(path)
-    label = doc.get("label")
-    words = set(re.findall(r"[a-z]+", str(label).lower()))
-    if "test" not in words or "smoke" in words or not words & {"synthetic", "natural"}:
-        raise CardError(
-            f"{path}: its label must say that it is a test result, and synthetic or natural"
-        )
-    if doc.data.get("dirty"):  # pool_val.py refuses such runs itself and writes no field
-        raise CardError(f"{path}: made with uncommitted changes")
-    parts = [f"{title}Label of the results: {label}."]
-    for block in blocks:
-        keys = block.split(".")
-        cols = sorted(doc.get(*keys, "macro"))
-        if not cols:
-            raise CardError(f"{path}: {block} holds no metric")
-        langs = list(doc.get(*keys, "per_language"))
-        rows = [[names[x], *(doc.score(*keys, "per_language", x, c) for c in cols)] for x in langs]
-        for name, part in (("**Pooled**", "pooled"), ("**Macro**", "macro")):
-            rows.append([name, *(doc.score(*keys, part, c) for c in cols)])
-        parts.append(f"`{block}`:\n\n" + table(["Language", *cols], rows))
-    return "\n\n".join(parts)
-
-
 def limitations_section(data: Doc, names: dict[str, str]) -> str:
     langs, review = data.get("langs"), Doc(REVIEW)
-    unreviewed = [names[x] for x in langs if review.get(x, "status") == "unreviewed"]
+    by_status = {
+        status: ", ".join(names[x] for x in langs if review.get(x, "status") == status)
+        for status in ("unreviewed", "pending")
+    }
     no_rt = [names[x] for x in langs if x not in data.get("ragtruth_langs")]
     items = [
         "It judges support by the given text only. A false claim that the passage states is "
@@ -372,11 +381,21 @@ def limitations_section(data: Doc, names: dict[str, str]) -> str:
         "the model does on natural answers in these languages.",
         "No decision threshold is part of the model. Tune one on validation data of your own.",
     ]
-    if unreviewed:
+    if by_status["unreviewed"]:
         items.append(
-            f"**No native reviewer:** {', '.join(unreviewed)}. The project had no native speaker "
-            "for these languages, so treat their results with extra care."
+            f"**No native reviewer:** {by_status['unreviewed']}. The project had no native speaker "
+            "to review its prompt templates in these languages."
         )
+    if by_status["pending"]:
+        items.append(
+            f"**Native review pending:** {by_status['pending']}. The prompt templates in these "
+            "languages were still waiting for their native reviewer when this card was written."
+        )
+    items.append(
+        "The project's review record covers the prompt templates of its answer generator only. "
+        "It says nothing about this model: no language has a recorded native review of the "
+        "aligner's training data or outputs."
+    )
     if no_rt:
         items.append(
             f"No translated RAGTruth pairs were used for {', '.join(no_rt)}: selection did not "
@@ -385,7 +404,7 @@ def limitations_section(data: Doc, names: dict[str, str]) -> str:
     return "## Limitations\n\n" + "\n".join(f"- {x}" for x in items)
 
 
-def usage_section(repo_id: str, revision: str, metrics: Doc, config: Doc) -> str:
+def usage_section(repo_id: str, revision: str, data: Doc, metrics: Doc, config: Doc) -> str:
     max_length = config.number("recipe", "max_length")
     ascii_digits = config.get("normalize", "ascii_digits")
     order = (
@@ -423,8 +442,11 @@ claim = "आवेदक की आयु 21 वर्ष होनी चाह
 entail, neutral, contradict = nli.predict([(norm(premise), norm(claim))])[0]
 ```
 
-For whole passages, use `indichallu.detection.align.Aligner`: it scores a claim against every \
-window of every passage and keeps the most entailing window."""
+For whole passages, use `indichallu.detection.align.Aligner`. It scores a claim against every \
+window of a passage and gives each passage the scores of its most entailing window. Pass \
+`window_sentences={data.number("config", "window_sentences")}` and \
+`window_stride={data.number("config", "window_stride")}`, the windows of the training pairs; \
+do not rely on the class defaults, which can differ."""
 
 
 def make_card(args: argparse.Namespace) -> str:
@@ -433,10 +455,11 @@ def make_card(args: argparse.Namespace) -> str:
     run_id = selection.get("candidates", selected, "run_id")
     run_dir = Path(args.run_dir) if args.run_dir else RUNS / run_id
     metrics, config = Doc(run_dir / "metrics.json"), Doc(run_dir / "config.yaml")
-    check_same_run(data, selection, metrics, config)
+    check_same_run(data, selection, metrics, config, Doc(run_dir / "meta.json"))
     resources = RESOURCES.read_text(encoding="utf-8")
     base = metrics.get("candidate")
     check_recorded(base["model_id"], base["revision"], resources)
+    Doc(DEFAULT_LANGUAGES_PATH)  # a missing or broken file is reported by its path
     names = {code: lang.name for code, lang in load_languages().items()}
     langs = data.get("langs")
     training, dataset_ids = data_section(data, names, resources)
@@ -468,11 +491,11 @@ any commercial use (see the licence below)."""
     parts = [
         "---\n" + yaml.safe_dump(front, sort_keys=False, allow_unicode=True) + "---",
         intro,
-        usage_section(args.repo_id, args.revision, metrics, config),
+        usage_section(args.repo_id, args.revision, data, metrics, config),
         training,
         recipe_section(selection, metrics, config),
         evaluation_section(metrics, names),
-        held_out_section(args.test_results, args.test_block, names),
+        "### Test split\n\nTest-set results: **not reported**.",
         limitations_section(data, names),
     ]
     return "\n\n".join(parts) + "\n"
@@ -486,15 +509,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--data-summary", type=Path, default=DATA_SUMMARY)
     p.add_argument("--selection", type=Path, default=SELECTION)
     p.add_argument("--run-dir", type=Path, help="default: results/runs/<selected run>")
-    p.add_argument("--test-results", type=Path, help="a test summary (private until release)")
-    p.add_argument("--test-block", action="append", default=[], help="by_language block in it")
     args = p.parse_args(argv)
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", args.repo_id):
         p.error("--repo-id must be owner/name")
     if not re.fullmatch(r"[\w.-]+", args.revision):
         p.error("--revision must be a tag or a commit")
-    if bool(args.test_results) != bool(args.test_block):
-        p.error("--test-results and --test-block go together")
     try:
         check_out(args.out)
         card = make_card(args)
@@ -504,8 +523,6 @@ def main(argv: list[str] | None = None) -> int:
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(card, encoding="utf-8")
     print(f"wrote {args.out}")
-    if args.test_results:
-        print("it holds test-set results: keep it private until release")
     return 0
 
 

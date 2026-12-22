@@ -16,7 +16,6 @@ import yaml
 from indichallu.data.download import INDICQA_CONFIG, INDICXNLI_CONFIG, load_pinned_dataset
 from indichallu.data.synth.aligner_pairs import LABELS, NLIPair, counts
 from indichallu.detection.aligner_train import breakdown, selection_score
-from indichallu.eval.fairness import summarize_languages
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -109,7 +108,8 @@ def inputs(tmp_path):
         folder = tmp_path / f"run-{i}"
         dump(folder / "metrics.json", m)
         dump(folder / "config.yaml", run_cfg)
-        dump(folder / "meta.json", {"status": "completed", "git": {"commit": "c" * 40}})
+        git = {"commit": "c" * 40, "dirty": False}
+        dump(folder / "meta.json", {"run_id": f"run-{i}", "status": "completed", "git": git})
         runs.append(folder)
     ta.select_runs(runs, tmp_path / "selection.json")
     return tmp_path
@@ -145,6 +145,12 @@ def test_card_from_the_trainers_own_files(inputs):
     assert "4,321 optimizer steps" in text and "learning rate 2e-05" in text
     assert "entailment, neutral, contradiction (0, 1, 2)" in text
     assert "not truth in the world" in text
+    assert "it says nothing about this model" in text.lower()
+    assert "window_sentences=3" in text and "window_stride=2" in text
+    # the fixture's selection leaves out two candidates of configs/aligner/train.yaml
+    absent = "`jhu-clsp/mmBERT-base`, `FacebookAI/xlm-roberta-large`"
+    assert f"**Planned candidates that are not in this selection:** {absent}." in text
+    assert "The margin over the runner-up is" in text
     assert "Test-set results: **not reported**" in text
     assert "**No native reviewer:** Bengali, Kannada." in text
     assert "No translated RAGTruth pairs were used for Bengali, Kannada" in text
@@ -197,6 +203,11 @@ def test_missing_or_mismatched_inputs_stop_with_their_name(inputs, capsys):
         fails(message)
         path.write_text(before, encoding="utf-8")
 
+    meta = inputs / "run-0" / "meta.json"
+    restoring(meta, lambda x: x["git"].update(dirty=True), "made with uncommitted changes")
+    restoring(meta, lambda x: x["git"].pop("dirty"), "missing field git.dirty")
+    restoring(meta, lambda x: x["git"].update(commit="d" * 40), "its commit differs")
+    restoring(meta, lambda x: x.update(run_id="other"), "not the completed run")
     m, d, s = inputs / "run-0" / "metrics.json", inputs / "data.json", inputs / "selection.json"
     restoring(
         m,
@@ -210,34 +221,40 @@ def test_missing_or_mismatched_inputs_stop_with_their_name(inputs, capsys):
         d, lambda x: x["train"]["labels"]["kn"].pop("indicqa"), "do not add up to files.train"
     )
     restoring(s, lambda x: x.update(reference=None), "no reference run")
-    for path in (m, d, s, inputs / "run-0" / "config.yaml"):
+    for path in (m, d, s, meta, inputs / "run-0" / "config.yaml"):
         kept = path.read_text("utf-8")
         path.unlink()
         fails(f"missing input file: {path}")
+        path.write_text('{"private": 0.7654321, : [', encoding="utf-8")
+        assert run(inputs) == 1
+        out = capsys.readouterr()
+        assert out.err == f"error: cannot parse input file: {path}\n" and not out.out
         path.write_text(kept, encoding="utf-8")
     assert run(inputs) == 0
 
 
-def test_test_results_are_optional_labelled_and_never_printed(inputs, capsys):
-    value = 0.7654321
-    block = summarize_languages({"hi": {"f1": value, "n": 5}}, {"f1": value, "n": 5})
-    path = inputs / "test.json"
-    extra = ["--test-results", str(path), "--test-block", "ours.response"]
-    dump(path, {"label": "test, natural answers", "ours": {"response": block}})
-    assert run(inputs, *extra) == 0
-    out = capsys.readouterr()
-    assert "0.765" not in out.out + out.err and "keep it private" in out.out
-    text = card(inputs)
-    assert "test, natural answers" in text and "| Hindi | 0.765 |" in text
-    assert "not reported" not in text
+def test_a_tie_is_called_a_tie_not_a_negative_margin(inputs):
+    def tie(sel):
+        first, second = sel["ranking"][:2]
+        second["rounded"] = first["rounded"]
+        sel["margin_over_runner_up"] = -0.0004
 
-    for label in ("val, synthetic", "test", "SMOKE RUN, test, synthetic"):
-        dump(path, {"label": label, "ours": {"response": block}})
-        assert run(inputs, *extra) == 1
-        out = capsys.readouterr()
-        assert "label must say" in out.err and "0.765" not in out.out + out.err
-    with pytest.raises(SystemExit):
-        run(inputs, "--test-results", str(path))
+    edit(inputs / "selection.json", tie)
+    assert run(inputs) == 0
+    text = card(inputs)
+    assert "a tie at 3 decimals, so the one with fewer parameters" in text
+    assert "margin over the runner-up" not in text and "-0.0004" not in text
+
+
+def test_pending_and_unreviewed_prompts_are_listed_apart(inputs, monkeypatch):
+    review = inputs / "review.yaml"
+    dump(review, {x: {"status": s} for x, s in
+                  (("hi", "approved"), ("bn", "unreviewed"), ("kn", "pending"))})  # fmt: skip
+    monkeypatch.setattr(mc, "REVIEW", review)
+    assert run(inputs) == 0
+    text = card(inputs)
+    assert "**No native reviewer:** Bengali." in text
+    assert "**Native review pending:** Kannada." in text
 
 
 def test_card_cannot_be_written_where_git_would_see_it(tmp_path):
