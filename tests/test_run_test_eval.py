@@ -287,9 +287,68 @@ def test_a_reserved_run_blocks_a_second_one_until_restarted(world, monkeypatch, 
     assert entry["state"] == "finished"
     assert entry["earlier"] == [{"run_id": first, "restarted_because": "the session ended"}]
     assert run("--final", "--restart", "again") == 2  # never after a result
-    args = SimpleNamespace(set="typed", lang="hi", restart=None)
-    with pytest.raises(rte.Refused, match="another run"):  # both passed the first check
-        rte.reserve(args, "r2", "f")
+    args = SimpleNamespace(set="typed", lang="hi", restart="x")
+    for dead in (None, {"run_id": first, "earlier": []}):  # two that passed the check together
+        with pytest.raises(rte.Refused, match="another run"):
+            rte.reserve(args, "r2", "f", dead)
+    assert ledger_of(world) == entry
+
+
+def test_a_run_that_was_replaced_does_not_save_its_result(world, monkeypatch, capsys):
+    rte.main(world.freeze)
+    build = rve.build_pilot
+
+    def replaced_meanwhile(*args, **kwargs):
+        path = world.m1 / "test_ledger" / "typed-hi.json"
+        rte.dump(path, {**ledger_of(world), "run_id": "another"})
+        return build(*args, **kwargs)
+
+    monkeypatch.setattr(rve, "build_pilot", replaced_meanwhile)
+    assert run("--final") == 2 and "restarted by another run" in capsys.readouterr().err
+    assert not (world.test / "typed_hi.json").exists()
+
+
+def test_the_entity_set_is_rehearsed_and_run(world, monkeypatch):
+    """The real entity config: IndicNER builds the set and checks the claims (Claude on #172)."""
+    det = rve.load_detection_config("m1_entity")
+
+    class NoNames:
+        def predict(self, texts):
+            return [[] for _ in texts]
+
+    monkeypatch.setattr(rve, "load_ner", lambda _: NoNames())
+    monkeypatch.setattr(rve, "candidate_sentences", lambda *_, **__: [])
+    monkeypatch.setattr(rve, "entity_injector", lambda *_: None)
+    path = world.m1 / "val_hi_entity.json"
+    summary = json.loads(path.read_text(encoding="utf-8"))
+    setup = summary["setup"]
+    setup["config"]["detection"] = "m1_entity"
+    setup["detection_configs"]["detection"] = det
+    setup["models"]["nli"] = {"id": det["nli"]["model_id"], "revision": det["nli"]["revision"]}
+    setup["models"]["ner"] = {"id": det["ner"]["model_id"], "revision": det["ner"]["revision"]}
+    records = [answer(i, "val") for i in range(80)]
+    c2 = rve.Detector.from_config(
+        det, "hi", nli=EvenNumbersEntailed(), refusals="separate", ner=NoNames()
+    )
+    decided = [rve.redecide(c2.detect(r), Thresholds(**TH)) for r in records]
+    summary["detection_val"]["ours_c2"]["in_sample"] = {"thresholds": TH, **rve.metrics(decided)}
+    rte.dump(path, summary)
+    assert rte.main(world.freeze) == 0
+    assert run("--rehearse", which="entity") == 0
+    assert run("--final", which="entity") == 0
+    result = json.loads((world.test / "entity_hi.json").read_text(encoding="utf-8"))
+    assert set(result["models"]) == {"embedder", "nli", "ner"}
+
+
+def test_one_borderline_answer_passes_the_rehearsal_and_more_do_not():
+    def block(f1, n):
+        return {"pooled": {"n": n, "f1": f1, "tp": 1}, "per_language": {"hi": {"n": n, "f1": f1}}}
+
+    check = partial(final.rate_check, tolerance=0.005, borderline=2)
+    assert check(block(0.70, 10), block(0.63, 10))["passed"]
+    assert not check(block(0.70, 100), block(0.63, 100))["passed"]
+    assert not check(block(None, 10), block(0.63, 10))["passed"]
+    assert check(block(0.70, 1000), block(0.704, 1000))["difference"] == pytest.approx(0.004)
 
 
 def test_a_saved_result_is_entered_without_scoring_again(world, monkeypatch):

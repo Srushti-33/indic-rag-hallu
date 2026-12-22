@@ -37,6 +37,8 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
+import yaml
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import run_val_eval as rve  # noqa: E402
@@ -55,8 +57,6 @@ LEDGER = M1 / "test_ledger"  # one file per set and language, so two sessions ne
 OUT = ROOT / "results" / "test"  # gitignored
 ANNOTATIONS = ROOT / "data" / "annotations"  # gitignored
 GOLD_LANGS = ("hi", "mr")  # D-037, D-058
-TOLERANCE = 0.005  # a rehearsal on another GPU may round a score differently
-TYPE_TOLERANCE = 0.05  # per error type: few spans, so one borderline answer moves it more
 NLI_SYSTEMS = ("ours_c2", "ours_c2_guard", "ours", "b1_sentence_nli")
 # ours_c3 has no runner yet: it comes with the trained aligner (T63) and its val run (T64)
 RUNNABLE = {
@@ -91,22 +91,29 @@ def entry_path(which: str, lang: str) -> Path:
     return LEDGER / f"{which}-{lang}.json"
 
 
-def reserve(args, run_id: str, freeze_sha256: str) -> None:
-    """Claim the language and set before any test answer is read. The file is created
-    exclusively, so of two runs started together only one goes on."""
+def reserve(args, run_id: str, freeze_sha256: str, dead: dict | None) -> None:
+    """Claim the language and set before any test answer is scored. Every claim is a file that is
+    created exclusively, so of two runs, or two restarts, begun together only one goes on.
+    ``dead`` is the entry of the run without a result that ``--restart`` replaces."""
     path = entry_path(args.set, args.lang)
-    new = {"state": "started", "run_id": run_id, "freeze_sha256": freeze_sha256, "earlier": []}
-    if args.restart and path.exists():
-        old = load(path)
-        attempt = {"run_id": old["run_id"], "restarted_because": args.restart}
-        dump(path, {**new, "earlier": [*old["earlier"], attempt]})
-        return
     path.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        with path.open("x", encoding="utf-8", newline="\n") as f:
-            f.write(json.dumps(new, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
-    except FileExistsError as e:
-        raise Refused(f"{path.stem} was started by another run") from e
+
+    def create(target: Path, data: dict) -> None:
+        try:
+            with target.open("x", encoding="utf-8", newline="\n") as f:
+                f.write(json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
+        except FileExistsError as e:
+            raise Refused(f"{path.stem} was started by another run") from e
+
+    new = {"state": "started", "run_id": run_id, "freeze_sha256": freeze_sha256, "earlier": []}
+    if dead is None:
+        create(path, new)
+        return
+    attempt = {"run_id": dead["run_id"], "restarted_because": args.restart}
+    create(
+        path.with_name(f"{path.stem}.{dead['run_id']}.json"), {**attempt, "restarted_as": run_id}
+    )
+    dump(path, {**new, "earlier": [*dead["earlier"], attempt]})
 
 
 def complete(which: str, lang: str) -> None:
@@ -155,7 +162,8 @@ def score_systems(
     run.add_model("nli", det["nli"]["model_id"], revision=det["nli"]["revision"])
     if "entity" in det["typed"]["verifiers"]:
         ner = ner or rve.load_ner(det)
-        run.add_model("ner", det["ner"]["model_id"], revision=det["ner"]["revision"])
+        if "ner" not in run.meta["models"]:  # recorded already if it built the entity set
+            run.add_model("ner", det["ner"]["model_id"], revision=det["ner"]["revision"])
     c2 = rve.Detector.from_config(det, lang, nli=nli, refusals=refusals, ner=ner, overlap_idf=idf)
     scored = [c2.detect(r) for r in records]
     bare = [r if r.refusal else rve.strip_typed(r, Thresholds(**det["thresholds"])) for r in scored]
@@ -319,20 +327,19 @@ def rehearsal_check(frozen: dict, lang: str, decided: dict[str, list[Record]]) -
     if final.sha256_file(path) != entry["val_sha256"]:
         raise Refused(f"{path.name} changed since the freeze")
     stored = load(path)["detection_val"]
+    text = (final.CONFIG_PATH.parent / "final.yaml").read_text(encoding="utf-8")
+    limits = yaml.safe_load(text)["rehearsal"]
     out = {}
     for name, records in decided.items():
         block = stored[name].get("in_sample") or stored[name]["zero_shot"]
         now = system_metrics(name, answered(records))
         old = {k: block[k] for k in now}
-        parts = {}
-        for part in now:
-            gap, where = final.largest_difference(final.rates(now[part]), final.rates(old[part]))
-            limit = TYPE_TOLERANCE if part == "spans_by_type" else TOLERANCE
-            parts[part] = {
-                "passed": gap <= limit,
-                "largest_rate_difference": gap if gap != float("inf") else None,
-                "where": where,
-            }
+        parts = {
+            part: final.rate_check(
+                now[part], old[part], limits["rate_tolerance"], limits["borderline"]
+            )
+            for part in now
+        }
         same_n = now["response"]["pooled"]["n"] == old["response"]["pooled"]["n"]
         out[name] = {
             "passed": same_n and all(p["passed"] for p in parts.values()),
@@ -366,6 +373,7 @@ def cmd_run(args) -> None:
         if load(waiting)["state"] == "started":  # died between the result and the ledger
             return complete(args.set, args.lang)
     frozen = check_start(args, freeze, git, trees, now)
+    dead = load(waiting) if args.final and waiting.exists() else None
     if args.set == "gold" and args.final:  # the drawn sample, before anything is scored
         want, records = frozen["sample"][args.lang], gold_records(args.gold, args.lang)
         if final.gold_fingerprint(records) != want["items_sha256"]:
@@ -377,12 +385,13 @@ def cmd_run(args) -> None:
         "split": which.value,
         "freeze_sha256": final.sha256_file(FREEZE),
         "gold_sha256": final.sha256_file(args.gold) if args.gold else None,
+        "restart": args.restart,  # also keeps the run id apart from the run that died
     }
     kind = "rehearsal" if args.rehearse else "final"
     with rve.start_run(config, name=f"t71-{kind}", require_clean=not args.rehearse) as run:
         run.meta["protocol"], run.meta["trees"] = protocol.record(), trees
         if args.final:
-            reserve(args, run.id, config["freeze_sha256"])
+            reserve(args, run.id, config["freeze_sha256"], dead)
         ds = rve.load_indicqa(rve.verified_local_path(dataset, args.lang), args.lang)
         split = rve.split_dataset(ds)
         emb = rve.load_embedder_config(setup["embedder"])
@@ -456,6 +465,8 @@ def cmd_run(args) -> None:
             "left_out": freeze["without"],
         }
         dump(run.path("summary.json"), summary)
+        if load(waiting)["run_id"] != run.id:  # taken for dead, but it was still going
+            raise Refused(f"{waiting.stem} was restarted by another run: this result is not used")
         dump(OUT / f"{args.set}_{args.lang}.json", summary)
         complete(args.set, args.lang)
 

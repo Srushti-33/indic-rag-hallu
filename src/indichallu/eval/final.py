@@ -46,15 +46,20 @@ DECIDING_PATHS = (
     "configs/detection",
     "configs/eval",
     "configs/generation",
+    "configs/languages.yaml",
     "configs/numbers",
     "configs/refusals.yaml",
     "configs/retrieval",
+    "envs/indictrans2.txt",
+    "scripts/it2_translate.py",
     "scripts/run_test_eval.py",
     "scripts/run_val_eval.py",
+    "scripts/setup_translate_env.sh",
     "src/indichallu/data",
     "src/indichallu/detection",
     "src/indichallu/eval",
     "src/indichallu/generation",
+    "src/indichallu/languages.py",
     "src/indichallu/retrieval",
     "src/indichallu/text",
     "src/indichallu/translation.py",
@@ -244,11 +249,31 @@ _METRIC_FNS = {
 }
 
 
-def rates(block: Any) -> Any:
-    """A metric block without its counts: one borderline answer changes counts by whole numbers."""
-    if isinstance(block, Mapping):
-        return {k: rates(v) for k, v in block.items() if not isinstance(v, int)}
-    return block
+def rate_check(now: Any, old: Any, tolerance: float, borderline: float) -> dict[str, Any]:
+    """Whether every rate of ``now`` is that of ``old``, up to rounding on another GPU: within
+    ``tolerance``, or ``borderline / size`` if that is more, where size is the block's answers or
+    gold spans. In a small group one borderline answer moves a rate far. Counts are not compared;
+    a rate that is defined on one side only is a difference."""
+    worst = {"passed": True, "difference": 0.0, "where": ""}
+
+    def walk(a: Any, b: Any, size: int, path: str) -> None:
+        nonlocal worst
+        if isinstance(a, Mapping) and isinstance(b, Mapping):
+            size = a.get("n") or a.get("gold_spans") or size
+            for k in sorted({*a, *b}):
+                walk(a.get(k), b.get(k), size, f"{path}/{k}")
+            return
+        if a == b or (isinstance(a, int) and isinstance(b, int)):
+            return
+        both = isinstance(a, float) and isinstance(b, float)
+        gap = abs(a - b) if both else None
+        ok = both and gap <= max(tolerance, borderline / size)
+        if (ok, -(gap or 0)) < (worst["passed"], -(worst["difference"] or 0)):
+            worst = {"passed": ok, "difference": gap, "where": path}
+
+    pooled = now.get("pooled", {}) if isinstance(now, Mapping) else {}
+    walk(now, old, pooled.get("n") or pooled.get("gold_spans") or 1, "")
+    return worst
 
 
 def gold_fingerprint(records: Sequence[Record]) -> str:
