@@ -150,6 +150,9 @@ def test_every_role_has_its_own_pseudonym(folder, capsys, second, adjudicator):
 
 def test_agreement_uses_the_labels_before_adjudication(folder):
     annotate(folder, a={1: "faithful", 5: "flag"}, b={2: "faithful", 3: "flag"})
+    with pytest.raises(ValueError, match="run adjudicate first"):
+        bg.agreement_report(folder, ["hi"], n_boot=50)
+    bg.main(["adjudicate", "--lang", "hi"])
     report = bg.agreement_report(folder, ["hi"], n_boot=50)
     assert report["double_without_both_labels"] == {"hi": 1}
     assert report["pooled"]["items_both"] == 3  # 0, 1 and 2; never the single answers
@@ -209,6 +212,7 @@ def test_a_failed_write_leaves_no_file(folder, monkeypatch):
 
 def test_a_language_without_comparable_answers_is_shown(folder):
     annotate(folder, a=dict.fromkeys(range(4), "flag"))
+    bg.main(["adjudicate", "--lang", "hi"])
     report = bg.agreement_report(folder, ["hi"], n_boot=5)
     assert report["per_language"]["hi"]["items_both"] == 0
     assert report["headline"]["per_language"]["hi"]["response_kappa"] is None
@@ -220,8 +224,6 @@ def test_after_a_late_change_the_old_decision_is_not_used_again(folder, capsys):
     bg.main(["adjudicate", "--lang", "hi"])
     save(folder, "gold-hi-adjudication", "adj", {1: "faithful"})
     save(folder, "gold-hi-set2", "a2", {1: "refusal"})
-    with pytest.raises(ValueError, match="changed since adjudicate ran"):
-        bg.agreement_report(folder, ["hi"], n_boot=5)
     capsys.readouterr()
     for name in ("gold-hi-adjudication.json", "gold-hi-adjudication.md"):
         assert bg.main(["adjudicate", "--lang", "hi"]) == 2
@@ -235,3 +237,16 @@ def test_after_a_late_change_the_old_decision_is_not_used_again(folder, capsys):
     assert bg.main(["build", "--lang", "hi"]) == 0
     assert bg.main(["adjudicate", "--lang", "hi"]) == 0  # nothing changed: allowed
     assert len(bg.agreement_report(folder, ["hi"], n_boot=5)["saves_sha256"]) == 2
+
+
+def test_labels_changed_after_talking_never_count_as_agreement(folder):
+    annotate(folder, a={1: "faithful"})
+    bg.main(["adjudicate", "--lang", "hi"])
+    before = bg.agreement_report(folder, ["hi"], n_boot=5)
+    save(folder, "gold-hi-set1", "a1", {1: "hallucinated"})  # now the same as a2
+    for path in folder.glob("gold-hi-adjudication*"):
+        path.unlink()
+    assert bg.main(["adjudicate", "--lang", "hi"]) == 0  # the whole step again
+    after = bg.agreement_report(folder, ["hi"], n_boot=5)
+    assert after == before and after["pooled"]["response"]["observed"] == 0.75
+    assert bg.main(["build", "--lang", "hi"]) == 0  # the gold label does follow the change

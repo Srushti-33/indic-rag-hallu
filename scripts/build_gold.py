@@ -20,7 +20,9 @@ release). The names are those of ``sample_gold.py`` and the annotation tool: the
   adjudicated answer has the adjudicator's label, any other the annotators'. It stops while a
   label is missing, because the test run takes only the complete sample (D-078).
 * ``agreement`` compares the two annotators on the answers both labelled, **before**
-  adjudication (D-052), with 95% intervals that resample questions.
+  adjudication (D-052), with 95% intervals that resample questions. It reads the copies of the
+  saves that the first ``adjudicate`` put in ``gold-first-pass/``, so a label changed after the
+  annotators talked never counts as agreement.
 
 No step replaces a file with different content or writes to a save file. Close the annotation tool
 first.
@@ -52,6 +54,7 @@ FOLDER = REPO_ROOT / "data" / "annotations"
 LANGS = ("hi", "mr")
 SEED = 70
 N_BOOT = 2000
+FIRST_PASS = "gold-first-pass"  # the saves as they were when adjudicate first ran
 
 
 @dataclass(frozen=True)
@@ -82,10 +85,10 @@ def read_saves(path: Path) -> tuple[dict[str, core.Annotation], str]:
     return latest, hashlib.sha256(data).hexdigest()
 
 
-def load_side(items_path: Path) -> Side:
+def load_side(items_path: Path, saves_in: Path | None = None) -> Side:
     """The one save file of an item file; the saves must be one annotator's and complete."""
     _, items = core.load_items(items_path)
-    found = sorted(items_path.parent.glob(f"{items_path.stem}.*.jsonl"))
+    found = sorted((saves_in or items_path.parent).glob(f"{items_path.stem}.*.jsonl"))
     if len(found) != 1:
         names = [p.name for p in found]
         raise ValueError(f"{items_path.name}: needs exactly one save file, found {names}")
@@ -100,8 +103,8 @@ def load_side(items_path: Path) -> Side:
     return Side(names[0], items, saves, found[0], digest)
 
 
-def load_sides(folder: Path, lang: str) -> tuple[Side, Side]:
-    a, b = (load_side(folder / f"gold-{lang}-set{n}.jsonl") for n in (1, 2))
+def load_sides(folder: Path, lang: str, saves_in: Path | None = None) -> tuple[Side, Side]:
+    a, b = (load_side(folder / f"gold-{lang}-set{n}.jsonl", saves_in) for n in (1, 2))
     if a.name == b.name:
         raise ValueError(f"{lang}: both sets were labelled by {a.name!r}")
     return a, b
@@ -188,6 +191,10 @@ def cmd_adjudicate(folder: Path, lang: str) -> None:
                 f"{lang}: {old} holds decisions on earlier labels; move it away with the other "
                 f"gold-{lang}-adjudication files, and decide again"
             )
+    first = folder / FIRST_PASS
+    first.mkdir(exist_ok=True)
+    if not list(first.glob(f"gold-{lang}-set*.jsonl")):  # kept from the first time on
+        write_new({first / x.path.name: x.path.read_text(encoding="utf-8") for x in (a, b)})
     write_new(adjudication_files(folder, lang, a, b))
     n, total = len(to_adjudicate(a, b)), len({*a.items, *b.items})
     print(f"{lang}: {n} of {total} answers need a final decision")
@@ -285,9 +292,9 @@ def with_intervals(pairs, n_boot: int) -> dict:
 def agreement_report(folder: Path, langs: list[str], n_boot: int = N_BOOT) -> dict:
     left, right, unlabelled, hashes = [], [], {}, {}
     for lang in langs:
-        a, b = load_sides(folder, lang)
-        if unchanged(folder, lang, a, b) is False:  # not "before adjudication" any more
-            raise ValueError(f"{lang}: the annotators' saves changed since adjudicate ran")
+        if not list((folder / FIRST_PASS).glob(f"gold-{lang}-set*.jsonl")):
+            raise ValueError(f"{lang}: run adjudicate first; it keeps the first labels")
+        a, b = load_sides(folder, lang, folder / FIRST_PASS)
         hashes |= {x.path.name: x.sha256 for x in (a, b)}
         double = sorted(set(a.items) & set(b.items))
         la, lb = a.labelled(), b.labelled()
