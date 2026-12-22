@@ -820,10 +820,13 @@ LEAVE_EDIT_JS = """() => {
 
 # a check that is rejected (no question, or no answer and no Generate) keeps edit mode, so the
 # draft in the editor stays in view
-LEAVE_EDIT_IF_VALID_JS = """(q, a, g) => {
-  if (!(q || '').trim() || !((a || '').trim() || g)) return;
+LEAVE_EDIT_IF_VALID_JS = """() => {
+  const q = document.querySelector('.mid .card textarea');
   const c = document.querySelector('.answer-card');
-  if (c) c.classList.remove('editing');
+  const a = c && c.querySelector('textarea');
+  const g = c && c.querySelector('input[type=checkbox]');
+  if (!q || !q.value.trim() || !((a && a.value.trim()) || (g && g.checked))) return;
+  c.classList.remove('editing');
 }"""
 
 
@@ -987,7 +990,7 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
     leave_edit(
         btn.click(check, [q, a, g], [*outputs, a]).success(clear_example, None, [pick, note])
     )
-    btn.click(None, [q, a, g], None, js=LEAVE_EDIT_IF_VALID_JS)
+    btn.click(None, None, None, js=LEAVE_EDIT_IF_VALID_JS)
     leave_edit(pick.input(open_example, [pick], [q, a, note, *outputs]))
     for i, chip in enumerate(chips):
         leave_edit(chip.click(partial(choose, i), None, [pick, q, a, note, *outputs]))
