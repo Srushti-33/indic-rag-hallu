@@ -109,6 +109,8 @@ def reserve(args, run_id: str, freeze_sha256: str, dead: dict | None) -> None:
     if dead is None:
         create(path, new)
         return
+    if load(path) != dead:  # it finished, or was restarted, since the check
+        raise Refused(f"{path.stem} changed since the check: look at it before a restart")
     attempt = {"run_id": dead["run_id"], "restarted_because": args.restart}
     create(
         path.with_name(f"{path.stem}.{dead['run_id']}.json"), {**attempt, "restarted_as": run_id}
@@ -373,7 +375,7 @@ def cmd_run(args) -> None:
         if load(waiting)["state"] == "started":  # died between the result and the ledger
             return complete(args.set, args.lang)
     frozen = check_start(args, freeze, git, trees, now)
-    dead = load(waiting) if args.final and waiting.exists() else None
+    dead = load(waiting) if args.final and args.restart and waiting.exists() else None
     if args.set == "gold" and args.final:  # the drawn sample, before anything is scored
         want, records = frozen["sample"][args.lang], gold_records(args.gold, args.lang)
         if final.gold_fingerprint(records) != want["items_sha256"]:

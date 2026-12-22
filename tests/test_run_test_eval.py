@@ -125,6 +125,7 @@ def world(monkeypatch, tmp_path):
         "GOLD_LANGS": ("hi",),
     }.items():
         monkeypatch.setattr(rte, name, value)
+    monkeypatch.setattr(final, "intervals", partial(final.intervals, n_boot=20))  # fast
     monkeypatch.setattr(final, "tree_hashes", lambda *_: dict(TREES))
     monkeypatch.setattr(rte, "git_info", lambda *_: dict(CLEAN))
     original = rve.start_run
@@ -288,10 +289,37 @@ def test_a_reserved_run_blocks_a_second_one_until_restarted(world, monkeypatch, 
     assert entry["earlier"] == [{"run_id": first, "restarted_because": "the session ended"}]
     assert run("--final", "--restart", "again") == 2  # never after a result
     args = SimpleNamespace(set="typed", lang="hi", restart="x")
-    for dead in (None, {"run_id": first, "earlier": []}):  # two that passed the check together
-        with pytest.raises(rte.Refused, match="another run"):
-            rte.reserve(args, "r2", "f", dead)
+    dead = {"state": "started", "run_id": first, "freeze_sha256": "f", "earlier": []}
+    with pytest.raises(rte.Refused, match="started by another run"):  # two first runs together
+        rte.reserve(args, "r2", "f", None)
+    with pytest.raises(rte.Refused, match="changed since the check"):
+        rte.reserve(args, "r2", "f", dead)
     assert ledger_of(world) == entry
+    rte.dump(world.m1 / "test_ledger" / "typed-hi.json", dead)  # two restarts together: the
+    with pytest.raises(rte.Refused, match="started by another run"):  # first one claimed it
+        rte.reserve(args, "r2", "f", dead)
+
+
+@pytest.mark.parametrize("restart", [False, True])
+def test_a_run_reserved_or_finished_after_the_check_is_left_alone(
+    world, monkeypatch, capsys, restart
+):
+    rte.main(world.freeze)
+    path = world.m1 / "test_ledger" / "typed-hi.json"
+    live = {"state": "started", "run_id": "live", "freeze_sha256": "f", "earlier": []}
+    if restart:
+        rte.dump(path, live)
+    original = rve.start_run
+
+    def other_run_first(*args, **kwargs):  # after check_start, before reserve
+        rte.dump(path, {**live, "state": "finished"} if restart else live)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(rve, "start_run", other_run_first)
+    assert run("--final", *(["--restart", "x"] if restart else [])) == 2
+    message = "changed since the check" if restart else "started by another run"
+    assert message in capsys.readouterr().err
+    assert ledger_of(world)["run_id"] == "live" and world.asked == []
 
 
 def test_a_run_that_was_replaced_does_not_save_its_result(world, monkeypatch, capsys):
