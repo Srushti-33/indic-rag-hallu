@@ -435,6 +435,18 @@ button.newcheck { background: transparent !important; border: 1px solid #5b8def 
   opacity: 1 !important; }
 .api-docs-wrap input:disabled { color: var(--s-muted,#9a9ea8) !important;
   -webkit-text-fill-color: var(--s-muted,#9a9ea8) !important; opacity: 1 !important; }
+.api-docs-wrap .options { background: var(--s-card,#16181c) !important;
+  border: 1px solid var(--s-line,#24272c) !important; border-radius: 10px !important;
+  box-shadow: var(--s-shadow,0 8px 22px rgba(0,0,0,0.45)) !important; }
+.api-docs-wrap .options li, .api-docs-wrap .options li span {
+  color: var(--s-ink,#e4e6ea) !important; background: transparent !important; }
+.api-docs-wrap .options li:hover, .api-docs-wrap .options li.active,
+.api-docs-wrap .options li.selected { background: var(--s-sel,rgba(91,141,239,0.25)) !important; }
+.api-docs-wrap .secondary-wrap input, .api-docs-wrap input.border-none {
+  color: var(--s-ink,#e4e6ea) !important; -webkit-text-fill-color: var(--s-ink,#e4e6ea) !important; }
+.api-docs-wrap .banner-wrap:first-child .url { display: none !important; }
+.api-docs-wrap, .api-docs-wrap .options { scrollbar-width: thin;
+  scrollbar-color: var(--s-scroll,#2b2e34) transparent; }
 .api-docs-wrap input[type=checkbox] { accent-color: var(--s-accent,#5b8def); }
 .api-docs-wrap .record-button, .api-docs-wrap .run-history-button, .api-docs-wrap .storage-trigger {
   background: var(--s-card,#16181c) !important; border: 1px solid var(--s-line,#24272c) !important; color: var(--s-btnink,#c3cde8) !important; }
@@ -669,6 +681,7 @@ LIGHT_CSS = (
 .shell.light .howit div span { color: #4f58c9 !important; border-color: #cfcee0 !important; }
 .shell.light .side div[style*="color:#b8bfd0"], .shell.light .side div[style*="#c3cde8"] {
   color: #3a3f50 !important; }
+.shell.light .side, .shell.light .res, .shell.light .mid { scrollbar-color: #cfcee0 transparent; }
 .shell.light .run .chipline span { background: #efeff5; color: #5d6272; }
 .shell.light .logo svg g { stroke: #2a2d3a !important; }
 .shell.light button.logobtn { background-image: url('"""
@@ -695,6 +708,7 @@ LIGHT_VARS = json.dumps(
         "--s-accent": "#5b57d6",
         "--s-selink": "#4a44c4",
         "--s-shadow": "0 2px 12px rgba(50,50,100,0.07)",
+        "--s-scroll": "#cfcee0",
         "--body-text-color": "#1f2330",
         "--body-text-color-subdued": "#6b7080",
         "--border-color-primary": "#e6e5ef",
@@ -709,7 +723,7 @@ APPLY_THEME = (
     " const light = mode === 'light' || (mode === 'system' &&"
     "   window.matchMedia('(prefers-color-scheme: light)').matches);"
     " document.querySelector('.shell').classList.toggle('light', light);"
-    " const r = document.documentElement.style;"
+    " const r = document.documentElement.style; r.colorScheme = light ? 'light' : 'dark';"
     " for (const [k, v] of Object.entries(LV)) {"
     "   if (light) { r.setProperty(k, v); } else { r.removeProperty(k); } }"
     " try { localStorage.setItem('theme', mode); } catch (e) {} };"
@@ -803,9 +817,9 @@ def footer() -> str:
     t = thresholds()
     th = f"entail {t.entail:.2f} · contradict {t.contradict:.2f}" if t else "default thresholds"
     return (
-        '<div style="border-top:1px solid #1d2024;padding-top:12px;margin-top:24px;'
-        'color:#9a9ea8;font-size:12px;line-height:1.7">'
-        '<b style="color:#e4e6ea">Language</b> Hindi · IndicQA<br>'
+        '<div style="border-top:1px solid var(--line,#1d2024);padding-top:12px;margin-top:24px;'
+        'color:var(--muted,#9a9ea8);font-size:12px;line-height:1.7">'
+        '<b style="color:var(--ink,#e4e6ea)">Language</b> Hindi · IndicQA<br>'
         f"Thresholds {th}<br>We check the evidence, not the world.</div>"
     )
 
@@ -869,7 +883,6 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
             gr.HTML('<div class="legendbox">' + label("Legend") + render_legend() + "</div>")
             gr.HTML(footer())
             settings = gr.Button("⚙  Settings", elem_classes="settingsbtn")
-            gr.Markdown(source_note())
         with gr.Column(scale=3, elem_classes="mid"):
             gr.Markdown("## IndicRAG-Hallu")
             gr.Markdown(
