@@ -305,6 +305,38 @@ def intervals(records: Sequence[Record], seed: int, n_boot: int | None = None) -
     return out
 
 
+def paired_differences(
+    a: Sequence[Record], b: Sequence[Record], seed: int, n_boot: int | None = None
+) -> dict[str, Any]:
+    """``a`` minus ``b`` for every ``CI_METRICS`` value, on the answers both systems judged.
+    Each draw takes the same questions for both, so what makes a question hard for both does
+    not widen the interval. ``left_out`` counts answers that only one of them judged."""
+    n_boot = n_boot or yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8"))["n_boot"]
+    in_a, in_b = ({r.id: r for r in rs} for rs in (a, b))
+    if len(in_a) != len(a) or len(in_b) != len(b):
+        raise ValueError("an answer is in one system's records twice")
+    both = [i for i in in_a if i in in_b]
+    for i in both:
+        if (in_a[i].answer, in_a[i].labels) != (in_b[i].answer, in_b[i].labels):
+            raise ValueError(f"{i}: the two systems judged different answers or labels")
+    out: dict[str, Any] = {"n": len(both), "left_out": len({*in_a, *in_b}) - len(both)}
+    rows = [(_counts(in_a[i]), _counts(in_b[i])) for i in both]
+    groups = [(in_a[i].lang, in_a[i].question) for i in both]
+    for m in CI_METRICS:
+        fn = _METRIC_FNS[m]
+
+        def difference(pairs: Sequence[tuple], fn: Callable = fn) -> float | None:
+            x, y = fn([p[0] for p in pairs]), fn([p[1] for p in pairs])
+            return None if x is None or y is None else x - y
+
+        if not rows or difference(rows) is None:
+            out[m] = None
+            continue
+        res = group_bootstrap(rows, groups, difference, n_boot=n_boot, seed=seed)
+        out[m] = {k: res[k] for k in ("value", "ci", "level", "groups", "n_boot")}
+    return out
+
+
 def largest_difference(a: Any, b: Any, path: str = "") -> tuple[float, str]:
     """The largest absolute difference between two metric blocks of the same shape, and where."""
     if isinstance(a, Mapping) and isinstance(b, Mapping):

@@ -1237,3 +1237,13 @@ answers, "gold text is in the shown passages" is a stand-in for
 - **Pooling** (`pool`) recomputes every metric from the stored records, accepts only results that match the ledger and one freeze, and writes the detector and retrieval inputs of the objective 05 figures (D-075).
 - **`run_val_eval.py`** stores the setup that the freeze needs, so val runs made before today cannot be frozen; T64 makes them all again anyway (D-065). Its baseline code moved into functions that both scripts call; what it computes is unchanged.
 - **Limits.** Ours + C3 has no runner yet: it comes with the trained aligner (T63) and its val run (T64), and the script refuses to start without it. The model card's test table needs the aligner's checkpoint hash, which that step adds. The off-topic set of D-038 is not repeated on test. B4 scores the answers of all three generators with one generator's logits (D-031), so on the gold set it is a stand-in for two of them.
+
+## D-080 · Systems are compared on the same answers, with paired intervals (2026-12-23, T74/C6, before any test result)
+
+- **Question.** C6 asks whether an Indic-native detector is needed, or whether translating to English and using an English detector (B5) does as well. The paper also needs our margin over every other baseline.
+- **Measure.** For each metric with an interval in D-078, our system minus the other one, on the answers both judged, with a 95% bootstrap interval that draws the same questions for both. Two separate intervals that overlap do not show that two systems are equal; an interval of the difference answers the question directly.
+- **Reported** per language and pooled, for every set. The pooled response F1 and span F1 against B5 are the C6 answer; the per-language differences are described, not tested one by one, because with nine languages some would leave zero out by chance.
+- **Answers only one system judged** are left out and counted. On the synthetic sets this can happen, because only our detector and the baselines that use its records set refusals aside (D-029); on the gold set every system has the same answers (D-078).
+- **"Translation errors" in T74 means projection failures:** flagged sentences where no flagged English word could be aligned to the original answer, so B5 marks the whole sentence, and flagged words that did not align, both from B5's own statistics (D-036). The quality of the translations themselves is not measured, and the paper must not claim it.
+- **Which of our systems is "ours" in the paper** is fixed in T64 with the freeze, not after seeing this comparison.
+- **Code.** `scripts/compare_systems.py`, `eval/final.py` (`paired_differences`). It reads only finished runs that match the ledger, and prints no number.
