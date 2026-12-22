@@ -44,16 +44,16 @@ MARKS = {
     Verdict.UNSUPPORTED: "?",
     Verdict.CONTRADICTED: "✗",
 }
-INK = "#e6e9f0"  # text on the dark card and on the highlight colours
-MUTED = "#8d95a8"
+INK = "#e4e6ea"  # text on the dark card and on the highlight colours
+MUTED = "#9a9ea8"
 TYPED_INK = "#f58a8a"
-LINE = "#1f2633"
+LINE = "#24272c"
 FAINT = "rgba(255,255,255,0.05)"
 GOLD = "#e8c547"
 ACCENT = "#8fb0ff"
 RING = "#7fd1a5"
 CARD = (
-    f"background:#151b27;color:{INK};border:1px solid #273044;border-radius:12px;"
+    f"background:#16181c;color:{INK};border:1px solid #24272c;border-radius:12px;"
     "padding:12px 14px;box-shadow:0 8px 22px rgba(0,0,0,0.45),inset 0 1px 0 rgba(255,255,255,0.04)"
 )
 
@@ -66,7 +66,7 @@ def _gauge(frac: float, colour: str, label: str) -> str:
         '<div style="text-align:center;min-width:170px">'
         '<svg viewBox="0 0 128 76" width="170" height="101" role="img" '
         f'aria-label="{pct:.0f}% {escape(label)}">'
-        f'<path {arc} stroke="#2a3345" stroke-linecap="round"/>'
+        f'<path {arc} stroke="#2b2e34" stroke-linecap="round"/>'
         f'<path {arc} stroke="{colour}" stroke-linecap="round" '
         f'style="filter:drop-shadow(0 0 4px {colour})" '
         f'stroke-dasharray="{pct:.1f} 100"/>'
@@ -83,7 +83,7 @@ def _ring(frac: float | None, colour: str = RING) -> str:
     return (
         '<svg viewBox="0 0 48 48" width="52" height="52" role="img" '
         f'aria-label="retrieval score {text}" style="flex:0 0 52px">'
-        f'<circle cx="24" cy="24" r="20" fill="none" stroke="#2a3345" stroke-width="3"/>'
+        f'<circle cx="24" cy="24" r="20" fill="none" stroke="#2b2e34" stroke-width="3"/>'
         f'<circle cx="24" cy="24" r="20" fill="none" stroke="{colour}" stroke-width="3" '
         f'stroke-linecap="round" pathLength="100" stroke-dasharray="{pct:.1f} 100" '
         f'transform="rotate(-90 24 24)" style="filter:drop-shadow(0 0 3px {colour})"/>'
@@ -201,7 +201,7 @@ def render_summary(record: Record) -> str:
         else ""
     )
     return (
-        f'<div style="{CARD};background:color-mix(in srgb,{colour} 9%,#151b27);'
+        f'<div style="{CARD};background:color-mix(in srgb,{colour} 9%,#16181c);'
         f"border-color:color-mix(in srgb,{colour} 45%,transparent);display:flex;"
         f'align-items:center;gap:18px;flex-wrap:wrap;padding:16px 18px">{gauge}'
         f'<div style="flex:1;min-width:180px">'
@@ -359,7 +359,7 @@ def render_claim_cards(record: Record) -> str:
         border = BORDERS[c.verdict] if bad else LINE
         cards.append(
             f'<div class="claim-card" style="{CARD};margin-bottom:10px;border-color:{border};'
-            f'background:{COLOURS[c.verdict] if bad else "#151b27"}">'
+            f'background:{COLOURS[c.verdict] if bad else "#16181c"}">'
             '<div style="display:flex;gap:10px;align-items:flex-start">'
             f"<span style='color:{MUTED};padding-top:3px'>{i}</span>"
             f'<span style="color:{INK};line-height:1.7;flex:1">{_claim_body(record, c)}</span>'

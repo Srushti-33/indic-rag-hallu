@@ -279,7 +279,7 @@ def source_note() -> str:
 
 FONTS = (
     '<link rel="preconnect" href="https://fonts.googleapis.com">'
-    '<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,500'
+    '<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&family=Cormorant+Garamond:ital,wght@0,600;1,500'
     "&family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;500"
     '&family=Noto+Sans+Devanagari:wght@400;500;700&display=swap" rel="stylesheet">'
 )
@@ -290,38 +290,38 @@ THEME = gr.themes.Base(
     font_mono=[gr.themes.GoogleFont("JetBrains Mono"), "monospace"],
 )
 _DARK = {
-    "body_background_fill": "#0a0d14",
-    "body_text_color": "#e6e9f0",
-    "body_text_color_subdued": "#8d95a8",
+    "body_background_fill": "#0e0f12",
+    "body_text_color": "#e4e6ea",
+    "body_text_color_subdued": "#9a9ea8",
     "block_background_fill": "transparent",
     "block_border_width": "0px",
     "block_label_background_fill": "transparent",
-    "block_label_text_color": "#8d95a8",
-    "block_title_text_color": "#8d95a8",
-    "input_background_fill": "#0b0e14",
-    "input_background_fill_focus": "#0b0e14",
-    "input_border_color": "#1f2633",
+    "block_label_text_color": "#9a9ea8",
+    "block_title_text_color": "#9a9ea8",
+    "input_background_fill": "#0f1013",
+    "input_background_fill_focus": "#0f1013",
+    "input_border_color": "#24272c",
     "input_border_color_focus": "#8fb0ff",
     "input_shadow": "none",
     "button_primary_background_fill": "#8ab4ff",
     "button_primary_background_fill_hover": "#a3c5ff",
     "button_primary_text_color": "#0b1220",
-    "border_color_primary": "#1f2633",
-    "background_fill_secondary": "#11151d",
-    "checkbox_background_color": "#0b0e14",
+    "border_color_primary": "#24272c",
+    "background_fill_secondary": "#16181c",
+    "checkbox_background_color": "#0f1013",
     "checkbox_label_background_fill": "transparent",
     "checkbox_label_background_fill_selected": "rgba(143,176,255,0.12)",
-    "checkbox_label_border_color": "#1f2633",
+    "checkbox_label_border_color": "#24272c",
     "checkbox_label_border_color_selected": "#8fb0ff",
     "checkbox_label_text_color": "#b8bfd0",
 }
 THEME = THEME.set(**_DARK, **{f"{k}_dark": v for k, v in _DARK.items()})
 CSS = """
 body, gradio-app, .gradio-container {
-  background-color: #0a0d14 !important;
+  background-color: #0e0f12 !important;
   background-image:
-    linear-gradient(rgba(120,140,200,0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(120,140,200,0.045) 1px, transparent 1px) !important;
+    linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px) !important;
   background-size: 44px 44px !important; }
 .gradio-container { max-width: none !important; padding: 0 !important; font-size: 14px; }
 .card { gap: 8px !important; }
@@ -333,35 +333,37 @@ body, gradio-app, .gradio-container {
   padding: 0 !important; }
 footer { display: none !important; }
 .shell { gap: 0 !important; min-height: 100vh; flex-wrap: nowrap !important; }
-.side { background: #090c12 !important; border-right: 1px solid #1a212d !important;
+.side { background: #0b0c0f !important; border-right: 1px solid #1d2024 !important;
   box-shadow: 8px 0 28px rgba(0,0,0,0.5) !important; z-index: 2;
   padding: 18px 14px !important; min-width: 250px !important; max-width: 270px !important; }
 .mid { padding: 28px 34px !important; min-width: 0 !important; background: transparent !important; }
 .res { background: radial-gradient(520px 170px at 12% 0, rgba(90,150,210,0.17), transparent 70%),
-  #090c12 !important; border-left: 1px solid #1a212d !important;
+  #0b0c0f !important; border-left: 1px solid #1d2024 !important;
   box-shadow: -8px 0 28px rgba(0,0,0,0.5) !important; padding: 20px 22px !important;
   min-width: 470px !important; max-width: 560px !important; flex: 0 0 520px !important; }
-h1, h2, h3 { font-family: 'Cormorant Garamond', serif !important; font-weight: 600 !important;
-  color: #eef0f6 !important; }
-h2 { font-size: 36px !important; line-height: 1.1 !important; }
-h3 { font-size: 28px !important; }
-.prose, .prose * { color: #aab1c2; } .prose strong { color: #eef0f6; }
+h1, h2, h3 { font-family: 'Libre Baskerville', 'Cormorant Garamond', serif !important;
+  font-weight: 400 !important;
+  color: #e4e6ea !important; }
+h2 { font-size: 30px !important; line-height: 1.25 !important; }
+h3 { font-size: 24px !important; }
+.prose, .prose * { color: #aab1c2; } .prose strong { color: #e4e6ea; }
 .side .prose, .res .prose { overflow-wrap: anywhere; }
-.lab { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #8d95a8;
+.lab { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #9a9ea8;
   margin: 6px 0 2px; }
-.brand { display: flex; align-items: center; gap: 10px; font-family: 'Cormorant Garamond', serif;
-  font-size: 23px; font-weight: 600; color: #eef0f6; white-space: nowrap; }
+.brand { display: flex; align-items: center; gap: 10px; font-family: 'Libre Baskerville', serif;
+  font-size: 17px; font-weight: 400; color: #e4e6ea; white-space: nowrap; }
 .logo { width: 28px; height: 28px; border-radius: 8px; background: #5b8def; color: #fff;
   display: grid; place-items: center; font-size: 15px; font-family: 'DM Sans', sans-serif; }
-.card { background: #151b27 !important; border: 1px solid #273044 !important;
+.card { background: #16181c !important; border: 1px solid #24272c !important;
   box-shadow: 0 8px 22px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.04) !important;
   border-radius: 14px !important; padding: 16px !important; }
 .form, .card .block, .card fieldset, .card .wrap, .styler {
   background: transparent !important; border-color: transparent !important;
   box-shadow: none !important; }
-.card label > span, .card .block-title { color: #8d95a8 !important; letter-spacing: .06em; }
-textarea, input[type=text] { color: #e6e9f0 !important; font-size: 15px !important;
-  background: #0b0e14 !important; border: 1px solid #1f2633 !important;
+.card label > span, .card .block-title { color: #9a9ea8 !important; letter-spacing: .06em;
+  text-transform: uppercase; }
+textarea, input[type=text] { color: #e4e6ea !important; font-size: 15px !important;
+  background: #0f1013 !important; border: 1px solid #24272c !important;
   border-radius: 10px !important; }
 button.primary { white-space: nowrap !important; border-radius: 10px !important;
   font-weight: 600 !important; width: 100% !important; padding: 11px !important; }
@@ -375,13 +377,13 @@ button.newcheck { background: transparent !important; border: 1px solid #5b8def 
   max-width: none !important; transform: none !important; margin: 0 !important; overflow-y: auto !important;
   padding: 26px 44px 40px !important; border: 0 !important; box-shadow: none !important;
   background: radial-gradient(520px 170px at 14% 0, rgba(90,150,210,0.17), transparent 70%),
-    #0a0d14 !important; }
+    #0e0f12 !important; }
 .api-docs-wrap > .banner-wrap { max-width: 1060px; }
 .api-docs-wrap .banner-wrap:first-child button svg { width: 14px !important; height: 14px !important; }
 .api-docs-wrap h1, .api-docs-wrap h2, .api-docs-wrap h3 {
   font-family: 'DM Sans', sans-serif !important; font-size: 18px !important;
-  font-weight: 600 !important; line-height: 1.3 !important; color: #eef0f6 !important; }
-.api-docs-wrap .banner-wrap { background: #151b27 !important; border: 1px solid #273044 !important;
+  font-weight: 600 !important; line-height: 1.3 !important; color: #e4e6ea !important; }
+.api-docs-wrap .banner-wrap { background: #16181c !important; border: 1px solid #24272c !important;
   border-radius: 14px !important; margin: 0 0 14px !important; padding: 18px 20px !important;
   box-shadow: 0 8px 22px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.04) !important; }
 .api-docs-wrap .banner-wrap:first-child { background: transparent !important; border: 0 !important;
@@ -391,41 +393,36 @@ button.newcheck { background: transparent !important; border: 1px solid #5b8def 
 .api-docs-wrap .banner-wrap:first-child .url { color: #e8c547 !important; font-family: 'DM Sans' !important;
   font-size: 15px !important; font-weight: 400 !important; }
 .api-docs-wrap .banner-wrap:first-child::after { content: "Configure theme, language, recording and run history";
-  display: block; color: #8d95a8; font-size: 14px; margin-top: 6px; }
+  display: block; color: #9a9ea8; font-size: 14px; margin-top: 6px; }
 .api-docs-wrap .banner-wrap:first-child button { position: absolute !important; top: 4px !important;
   right: 0 !important; width: auto !important; height: auto !important; padding: 7px 16px !important;
-  border: 1px solid #263044 !important; border-radius: 8px !important; background: #11151d !important;
+  border: 1px solid #24272c !important; border-radius: 8px !important; background: #16181c !important;
   color: #c3cde8 !important; display: flex; align-items: center; gap: 8px; }
 .api-docs-wrap .banner-wrap:first-child button::after { content: "Close"; font-size: 14px; }
-.api-docs-wrap p, .api-docs-wrap .padded, .api-docs-wrap i { color: #8d95a8 !important; }
-.api-docs-wrap code { background: #0b0e14 !important; color: #c3cde8 !important; border-radius: 6px; }
+.api-docs-wrap p, .api-docs-wrap .padded, .api-docs-wrap i { color: #9a9ea8 !important; }
+.api-docs-wrap code { background: #0f1013 !important; color: #c3cde8 !important; border-radius: 6px; }
 .api-docs-wrap button { border-radius: 8px !important; }
 .api-docs-wrap .title { display: flex; align-items: baseline; gap: 14px; }
 .api-docs-wrap .theme-buttons { display: flex; gap: 8px; padding: 0 !important; margin-top: 10px !important; }
 .api-docs-wrap .theme-button { border: 0 !important; background: transparent !important;
   padding: 0 !important; margin: 0 !important; }
-.api-docs-wrap .theme-button button { background: #0b0e14 !important; border: 1px solid #263044 !important;
+.api-docs-wrap .theme-button button { background: #0f1013 !important; border: 1px solid #24272c !important;
   color: #b8bfd0 !important; padding: 6px 14px !important; }
 .api-docs-wrap .theme-button.current-theme button { background: rgba(91,141,239,0.25) !important;
   border-color: #5b8def !important; color: #fff !important; }
 .api-docs-wrap .container .wrap, .api-docs-wrap .secondary-wrap, .api-docs-wrap input[type=text] {
-  background: #0b0e14 !important; border: 1px solid #263044 !important; border-radius: 8px !important;
-  color: #e6e9f0 !important; position: static !important; width: auto !important; padding: 0 !important;
+  background: #0f1013 !important; border: 1px solid #24272c !important; border-radius: 8px !important;
+  color: #e4e6ea !important; position: static !important; width: auto !important; padding: 0 !important;
   left: auto !important; right: auto !important; top: auto !important; bottom: auto !important; }
 .api-docs-wrap input[type=checkbox] { accent-color: #5b8def; }
 .api-docs-wrap .record-button, .api-docs-wrap .run-history-button, .api-docs-wrap .storage-trigger {
-  background: #11151d !important; border: 1px solid #263044 !important; color: #c3cde8 !important; }
+  background: #16181c !important; border: 1px solid #24272c !important; color: #c3cde8 !important; }
 .api-docs-wrap .run-history-button { border-color: #5b8def !important; color: #b6caff !important; }
-button.sidetoggle { background: transparent !important; border: 1px solid #263044 !important;
+button.sidetoggle { background: transparent !important; border: 1px solid #24272c !important;
   color: #b8bfd0 !important; border-radius: 8px !important; min-width: 0 !important;
   flex: 0 0 auto !important; padding: 4px 10px !important; box-shadow: none !important; }
-button.sidetoggle:hover, button.opensidebtn:hover { border-color: #5b8def !important; color: #fff !important; }
+button.sidetoggle:hover { border-color: #5b8def !important; color: #fff !important; }
 .sidehead { align-items: center !important; flex-wrap: nowrap !important; gap: 6px !important; }
-button.opensidebtn { display: none !important; width: 44px !important; min-width: 44px !important;
-  flex: 0 0 auto !important; background: #151b27 !important; border: 1px solid #273044 !important;
-  color: #c3cde8 !important; border-radius: 10px !important; padding: 8px 0 !important;
-  box-shadow: 0 6px 18px rgba(0,0,0,0.5) !important; }
-.shell.side-collapsed button.opensidebtn { display: block !important; }
 .shell.side-collapsed .side { display: none !important; }
 .mid .hide-container { overflow: visible !important; }
 button.settingsbtn { background: transparent !important; border: 0 !important;
@@ -434,17 +431,17 @@ button.settingsbtn { background: transparent !important; border: 0 !important;
 button.settingsbtn:hover { background: rgba(91,141,239,0.12) !important; color: #fff !important; }
 button.settingsbtn.on { background: rgba(91,141,239,0.16) !important; color: #fff !important;
   box-shadow: inset 3px 0 0 #5b8def !important; }
-button.chip { background: #151b27 !important; border: 1px solid #1f2633 !important;
+button.chip { background: #16181c !important; border: 1px solid #24272c !important;
   color: #c3cde8 !important; border-radius: 999px !important; min-width: 0 !important;
   padding: 6px 14px !important; flex: 0 0 auto !important; }
 button.chip:hover { border-color: #5b8def !important; }
 .chips { flex-wrap: wrap !important; gap: 8px !important; }
-button.tabbtn { background: transparent !important; border: 1px solid #263044 !important;
+button.tabbtn { background: transparent !important; border: 1px solid #24272c !important;
   color: #aab1c2 !important; border-radius: 999px !important; min-width: 0 !important;
   padding: 5px 14px !important; flex: 0 0 auto !important; }
 button.tabbtn.on { background: rgba(91,141,239,0.2) !important; border-color: #5b8def !important;
   color: #fff !important; }
-button.export { background: #11151d !important; border: 1px solid #263044 !important;
+button.export { background: #16181c !important; border: 1px solid #24272c !important;
   color: #c3cde8 !important; border-radius: 8px !important; min-width: 0 !important;
   flex: 0 0 auto !important; }
 .reshead { align-items: center !important; flex-wrap: nowrap !important; }
@@ -463,8 +460,39 @@ button.export { background: #11151d !important; border: 1px solid #263044 !impor
 .examples .wrap { gap: 2px !important; }
 #res-panel[data-tab=evidence] .sec-claims, #res-panel[data-tab=scores] .sec-claims,
 #res-panel[data-tab=scores] .sec-evidence { display: none !important; }
-.run .chipline span { background: #181e29; border-radius: 6px; padding: 3px 9px;
+.run .chipline span { background: #1d2024; border-radius: 6px; padding: 3px 9px;
   margin: 0 6px 6px 0; display: inline-block; font-size: 12px; color: #aab1c2; }
+.rail { display: none !important; background: #0b0c0f !important; border-right: 1px solid #1d2024 !important;
+  min-width: 56px !important; max-width: 56px !important; padding: 14px 0 !important;
+  align-items: center !important; gap: 10px !important; min-height: 100vh; }
+.shell.side-collapsed .rail { display: flex !important; }
+.railtop { flex-direction: column !important; align-items: center !important; gap: 8px !important;
+  flex-wrap: nowrap !important; }
+.rail .logo { margin: 0 auto; }
+button.railbtn { background: transparent !important; border: 0 !important; color: #9a9ea8 !important;
+  width: 38px !important; min-width: 38px !important; height: 38px !important; padding: 0 !important;
+  border-radius: 10px !important; font-size: 17px !important; box-shadow: none !important;
+  flex: 0 0 auto !important; }
+button.railbtn:hover { background: rgba(255,255,255,0.07) !important; color: #fff !important; }
+button.railbtn.round { border: 1px solid #2b2e34 !important; border-radius: 50% !important; }
+button.railbtn.dot { font-size: 20px !important; }
+button.railbtn.dot0 { color: #e8c547 !important; } button.railbtn.dot1 { color: #ef6b6b !important; }
+button.railbtn.dot2 { color: #4cc38a !important; } button.railbtn.dot3 { color: #8f96a3 !important; }
+button.railbottom { margin-top: auto !important; }
+.shell.side-collapsed .mid { padding: 30px 70px !important; }
+.card label:has(input[type=checkbox]) > span { text-transform: none !important; letter-spacing: 0 !important;
+  color: #b0b4bd !important; }
+.answer-card .editbtn { display: none !important; }
+.answer-card:has(.rep-answer p) .editbtn { display: inline-flex !important; align-self: flex-start;
+  background: transparent !important; border: 0 !important; color: #9a9ea8 !important;
+  padding: 2px 4px !important; box-shadow: none !important; min-width: 0 !important; }
+.answer-card:has(.rep-answer p):not(.editing) .ans-text { display: none !important; }
+.answer-card:has(.rep-answer p):not(.editing)::before { content: "उत्तर (ANSWER TO CHECK)";
+  color: #9a9ea8; font-size: 12px; letter-spacing: .06em; padding: 0 2px; }
+.answer-card.editing .rep-answer { display: none !important; }
+.rep-answer > div { background: #0f1013 !important; border: 1px solid #26292f !important;
+  border-radius: 10px !important; box-shadow: none !important; }
+.rep-answer p { font-size: 1.05em !important; }
 """  # noqa: E501
 
 _SHOW = {"claims": "all", "evidence": "evidence", "scores": "scores"}
@@ -482,7 +510,7 @@ def tab_js(name: str) -> str:
 EXPORT_JS = """() => {
   const take = s => Array.from(document.querySelectorAll(s)).map(e => e.innerHTML).join('');
   const html = '<!doctype html><meta charset="utf-8"><title>IndicRAG-Hallu report</title>' +
-    '<body style="background:#0a0d14;color:#e6e9f0;font-family:sans-serif;max-width:780px;' +
+    '<body style="background:#0e0f12;color:#e4e6ea;font-family:sans-serif;max-width:780px;' +
     'margin:24px auto;padding:0 16px"><h2 style="font-weight:600">IndicRAG-Hallu report</h2>' +
     take('.rep-answer') + take('.rep-part') + '</body>';
   const a = document.createElement('a');
@@ -507,17 +535,36 @@ SETTINGS_JS = """() => {
 SIDEBAR_JS = """() => {
   const shell = document.querySelector('.shell');
   const on = shell.classList.toggle('side-collapsed');
-  document.documentElement.style.setProperty('--side-w', on ? '0px' : '250px');
+  document.documentElement.style.setProperty('--side-w', on ? '56px' : '250px');
   try { localStorage.setItem('sideCollapsed', on ? '1' : '0'); } catch (e) {}
   setTimeout(() => window.dispatchEvent(new Event('resize')), 60);  // let text boxes re-fit
 }"""
 SIDEBAR_RESTORE_JS = """() => {
   try { if (localStorage.getItem('sideCollapsed') === '1') {
     document.querySelector('.shell').classList.add('side-collapsed');
-    document.documentElement.style.setProperty('--side-w', '0px'); } } catch (e) {}
+    document.documentElement.style.setProperty('--side-w', '56px'); } } catch (e) {}
   const mark = () => { const b = document.querySelector('button.settingsbtn');
     if (b) b.classList.toggle('on', !!document.querySelector('.api-docs-wrap')); };
   new MutationObserver(mark).observe(document.body, {childList: true, subtree: true});
+}"""
+
+
+def go_js(selector: str) -> str:
+    """Opens the sidebar if it is closed, then scrolls to ``selector`` inside it."""
+    return (
+        "() => { const sh = document.querySelector('.shell');"
+        " if (sh.classList.contains('side-collapsed')) {"
+        " sh.classList.remove('side-collapsed');"
+        " document.documentElement.style.setProperty('--side-w', '250px');"
+        " try { localStorage.setItem('sideCollapsed', '0'); } catch (e) {} }"
+        f" setTimeout(() => {{ const t = document.querySelector('{selector}');"
+        " if (t) t.scrollIntoView({behavior: 'smooth', block: 'center'}); }, 120); }"
+    )
+
+
+EDIT_JS = """() => {
+  document.querySelector('.answer-card').classList.toggle('editing');
+  setTimeout(() => window.dispatchEvent(new Event('resize')), 60);
 }"""
 
 
@@ -547,7 +594,7 @@ def pipeline_steps() -> str:
     return "".join(
         '<div style="display:flex;gap:10px;align-items:center;color:#aab1c2;font-size:13px;'
         'padding:5px 0"><span style="width:20px;height:20px;border-radius:50%;'
-        "border:1px solid #2a3344;display:grid;place-items:center;font-size:11px;"
+        "border:1px solid #2b2e34;display:grid;place-items:center;font-size:11px;"
         f'color:#8fb0ff">{i}</span>{s}</div>'
         for i, s in enumerate(steps, 1)
     )
@@ -561,9 +608,9 @@ def footer() -> str:
     t = thresholds()
     th = f"entail {t.entail:.2f} · contradict {t.contradict:.2f}" if t else "default thresholds"
     return (
-        '<div style="border-top:1px solid #1a212d;padding-top:12px;margin-top:24px;'
-        'color:#8d95a8;font-size:12px;line-height:1.7">'
-        '<b style="color:#e6e9f0">Language</b> Hindi · IndicQA<br>'
+        '<div style="border-top:1px solid #1d2024;padding-top:12px;margin-top:24px;'
+        'color:#9a9ea8;font-size:12px;line-height:1.7">'
+        '<b style="color:#e4e6ea">Language</b> Hindi · IndicQA<br>'
         f"Thresholds {th}<br>We check the evidence, not the world.</div>"
     )
 
@@ -583,7 +630,7 @@ def last_run(seconds: dict[str, float] | None = None, commit: str | None = None)
     return (
         '<div class="run"><div class="lab" style="margin-top:0">Last run</div>'
         f'<div class="chipline">{body}</div>'
-        '<div style="color:#8d95a8;font-size:13px;margin-top:6px">Highlights in the answer follow '
+        '<div style="color:#9a9ea8;font-size:13px;margin-top:6px">Highlights in the answer follow '
         'the verdict: <span style="color:#7fd9ab">green</span> supported, '
         '<span style="color:#f58a8a">red</span> not supported.</div></div>'
     )
@@ -598,6 +645,18 @@ START = initial()
 
 with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
     with gr.Row(elem_classes="shell", equal_height=False):
+        with gr.Column(scale=0, min_width=56, elem_classes="rail"):
+            with gr.Row(elem_classes="railtop"):
+                gr.HTML('<div class="logo">✓</div>')
+                open_side = gr.Button("⇥", elem_classes="railbtn", size="sm")
+            new_r = gr.Button("＋", elem_classes="railbtn round", size="sm")
+            dots = [
+                gr.Button("●", elem_classes=f"railbtn dot dot{i}", size="sm")
+                for i in range(len(LABELS))
+            ]
+            info_r = gr.Button("ⓘ", elem_classes="railbtn", size="sm")
+            legend_r = gr.Button("⚑", elem_classes="railbtn", size="sm")
+            settings_r = gr.Button("⚙", elem_classes="railbtn railbottom", size="sm")
         with gr.Column(scale=0, min_width=250, elem_classes="side"):
             with gr.Row(elem_classes="sidehead"):
                 gr.HTML('<div class="brand"><div class="logo">✓</div>IndicRAG-Hallu</div>')
@@ -611,13 +670,12 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
                 elem_classes="examples",
             )
             note = gr.Markdown(START[3])
-            gr.HTML(label("How it works") + pipeline_steps())
-            gr.HTML(label("Legend") + render_legend())
+            gr.HTML('<div class="howit">' + label("How it works") + pipeline_steps() + "</div>")
+            gr.HTML('<div class="legendbox">' + label("Legend") + render_legend() + "</div>")
             gr.HTML(footer())
             settings = gr.Button("⚙  Settings", elem_classes="settingsbtn")
             gr.Markdown(source_note())
         with gr.Column(scale=3, elem_classes="mid"):
-            open_side = gr.Button("☰", elem_classes="opensidebtn", size="sm")
             gr.Markdown("## Does the evidence actually say that?")
             gr.Markdown(
                 "Ask a question, paste or generate an answer, and see which parts of the answer "
@@ -625,9 +683,12 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
             )
             with gr.Column(elem_classes="card"):
                 q = gr.Textbox(label="प्रश्न (question)", lines=2, value=START[1])
-            with gr.Column(elem_classes="card"):
-                a = gr.Textbox(label="उत्तर (answer to check)", lines=3, value=START[2])
+            with gr.Column(elem_classes="card answer-card"):
+                a = gr.Textbox(
+                    label="उत्तर (answer to check)", lines=3, value=START[2], elem_classes="ans-text"
+                )
                 out_answer = gr.HTML(START[5], elem_classes="rep-answer")
+                edit = gr.Button("✎ Edit answer", elem_classes="editbtn", size="sm")
                 g = gr.Checkbox(
                     label="Generate the answer with the local LLM (1–4 min more on CPU)"
                 )
@@ -671,6 +732,13 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
     settings.click(None, None, None, js=SETTINGS_JS)
     close_side.click(None, None, None, js=SIDEBAR_JS)
     open_side.click(None, None, None, js=SIDEBAR_JS)
+    edit.click(None, None, None, js=EDIT_JS)
+    new_r.click(new_check, None, [pick, q, a, note, *outputs])
+    for i, dot in enumerate(dots):
+        dot.click(partial(choose, i), None, [pick, q, a, note, *outputs])
+    info_r.click(None, None, None, js=go_js(".howit"))
+    legend_r.click(None, None, None, js=go_js(".legendbox"))
+    settings_r.click(None, None, None, js=SETTINGS_JS)
     demo.load(None, None, None, js=SIDEBAR_RESTORE_JS)
 
 
