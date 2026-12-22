@@ -1179,14 +1179,17 @@ answers, "gold text is in the shown passages" is a stand-in for
 
 ## D-075 · Objective 05 figures: what is plotted, and what is not claimed (2026-12-23, T75, before any test result)
 
-- **Decision.** `analysis/retrieval_vs_halluc.py`, a script and not the notebook the plan named, so that it can be tested. One point per language: hallucination rate, and the detector's AUROC and balanced accuracy, each against Recall@3, nDCG@3, MRR and the Joshi resource class (D-055).
+- **Decision.** `analysis/retrieval_vs_halluc.py`, a script and not the notebook the plan named, so that it can be tested. One point per language: hallucination rate, refusal rate, and the detector's AUROC and balanced accuracy, each against Recall@3, nDCG@3, MRR and the Joshi resource class (D-055).
 - **@3** because the generators see three passages (D-054).
-- **The rate comes from natural answers only.** In an injected set the share of hallucinated answers is fixed by construction. Refusals are not counted, as elsewhere (D-029).
+- **The rate comes from natural answers only.** In an injected set the share of hallucinated answers is fixed by construction. Per generator it is hallucinated / (faithful + hallucinated), so refusals are not counted, as elsewhere (D-029); refusals / generated is plotted next to it, because a generator that refuses more can look more faithful. A language's rate is the mean over generators with equal weight.
+- **One labeller and one generator set for every language**, or the script refuses: otherwise a difference between languages could be a difference between labellers. The counts must add up, and dropped answers are reported.
+- **95% intervals are required** in the input: a bootstrap that resamples questions, since several answers share one. Counts alone cannot give them.
+- **At least 30 labelled answers** per language and generator, and 30 for the detector. This is a chosen floor: at 30, one answer moves a rate by about 3 points.
 - **AUROC and balanced accuracy, not F1:** F1 moves with the share of hallucinated answers, which may differ between languages.
 - **Kendall's tau-b, descriptive, with no p-value** (as D-056): nine languages with many ties in the resource class support no significance claim. It is left undefined below three languages or when one side is constant.
-- **Refused:** inputs on different splits or retrievers, runs with uncommitted changes, and any missing language unless a subset is named. `--out` has no default, because test results are private (D-068).
+- **Refused:** inputs on different splits or retrievers, runs with uncommitted changes, and any missing language unless a subset is named; the languages left out are then named in the title and the output. `--out` has no default, because test results are private (D-068).
 - **Open before it can run on test data.** (1) `run_retrieval_eval.py` supports val only. (2) T71 and T72 must write the two input files, in the format of the script's docstring. (3) **Who labels nine languages?** Human gold labels exist for Hindi and Marathi only. A nine-language rate needs one labeller for all of them, and the B3 judge is the only candidate so far; T62's probe (D-072) says whether it can be trusted. If not, the hallucination-rate figure covers the two gold languages, and only the detector figure covers all nine.
-- **Limits.** No error bars: several answers share a question, which counts alone cannot account for. Retrieval metrics cover answerable questions only, while the rate may include unanswerable ones.
+- **Limits.** Retrieval metrics cover all answerable questions of the split, while the rates may come from a sample of questions, unanswerable ones included. Languages of one resource class are drawn side by side, so that their intervals can be told apart; tau-b uses the class itself.
 
 ## D-076 · The aligner's model card is generated, and only under `models/` (2026-12-23, T79, before any training)
 
