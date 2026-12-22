@@ -676,7 +676,7 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
             settings = gr.Button("⚙  Settings", elem_classes="settingsbtn")
             gr.Markdown(source_note())
         with gr.Column(scale=3, elem_classes="mid"):
-            gr.Markdown("## Does the evidence actually say that?")
+            gr.Markdown("## IndicRAG-Hallu")
             gr.Markdown(
                 "Ask a question, paste or generate an answer, and see which parts of the answer "
                 "the **retrieved evidence** supports."
