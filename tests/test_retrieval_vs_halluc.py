@@ -18,9 +18,20 @@ spec.loader.exec_module(rvh)
 LANGS = list(load_languages())
 
 
+def counts(hallucinated, labelled=40, refusals=8, dropped=2):
+    return {
+        "generated": labelled + refusals + dropped,
+        "refusals": refusals,
+        "dropped": dropped,
+        "faithful": labelled - hallucinated,
+        "hallucinated": hallucinated,
+    }
+
+
 def make_inputs():
     """Recall rises and the hallucination rate falls from language to language."""
     run = {"split": "test", "run_id": "made-up", "git_commit": "0" * 40, "dirty": False}
+    ci = {"ci": {"level": 0.95, "groups": "question"}}
     steps = dict(zip(LANGS, range(len(LANGS)), strict=True))
     return {
         "retrieval": {
@@ -41,17 +52,31 @@ def make_inputs():
             "embedder": "emb",
             "source": "natural",
             "condition": "natural",
-            "labelled_by": "nobody",
-            "generators": ["made-up"],
-            "per_language": {lang: {"n": 20, "positives": 10 - i} for lang, i in steps.items()},
+            **ci,
+            "per_language": {
+                lang: {
+                    "labelled_by": "nobody",
+                    # 80 labelled answers of gen-b do not outweigh the 40 of gen-a
+                    "generators": {"gen-a": counts(20 - i), "gen-b": counts(20 - 2 * i, 80, 20, 0)},
+                    "ci": {"hallucination_rate": [0.1, 0.6], "refusal_rate": [0.1, 0.3]},
+                }
+                for lang, i in steps.items()
+            },
         },
         "detector": {
             **run,
             "embedder": "emb",
             "system": "made-up",
             "source": "injected",
+            **ci,
             "per_language": {
-                lang: {"auroc": 0.6 + i / 40, "balanced_accuracy": 0.6} for lang, i in steps.items()
+                lang: {
+                    "n": 100 + i,
+                    "auroc": 0.6 + i / 40,
+                    "balanced_accuracy": 0.6,
+                    "ci": {"auroc": [0.5, 0.9], "balanced_accuracy": [0.5, 0.7]},
+                }
+                for lang, i in steps.items()
             },
         },
     }
@@ -80,7 +105,16 @@ def test_writes_figures_and_the_values_behind_them(tmp_path, inputs):
     result = json.loads((out / "objective05.json").read_text(encoding="utf-8"))
     assert [r["lang"] for r in result["languages"]] == LANGS
     hi = result["languages"][0]
-    assert (hi["recall@3"], hi["hallucination_rate"], hi["resource_level"]) == (0.5, 0.5, 4)
+    assert (hi["recall@3"], hi["resource_level"]) == (0.5, 4)
+    # equal weight: (20/40 + 20/80) / 2 and (8/50 + 20/100) / 2, not the pooled 40/120, 28/150
+    assert hi["hallucination_rate"] == 0.375 and hi["refusal_rate"] == pytest.approx(0.18)
+    assert (hi["n_generated"], hi["n_labelled"], hi["n_dropped"]) == (150, 120, 2)
+    assert hi["generators"]["gen-b"]["hallucination_rate"] == 0.25
+    assert hi["generators"]["gen-a"]["dropped"] == 2
+    assert hi["ci"]["refusal_rate"] == [0.1, 0.3]
+    assert result["generators"] == ["gen-a", "gen-b"] and result["labelled_by"] == "nobody"
+    assert "all answerable questions" in result["scope"]
+    assert result["omitted_languages"] == []
     tau = result["kendall_tau_b"]
     assert tau["n"] == 9 and tau["descriptive"] is True
     assert tau["values"]["hallucination_rate"]["recall@3"] == pytest.approx(-1)
@@ -117,6 +151,9 @@ def test_missing_file_or_language_is_refused(tmp_path, inputs, capsys, what):
     assert not (tmp_path / "out").exists()
     # leaving a language out is possible, but only by naming the others
     assert cli(tmp_path, inputs, "--languages", "hi", "mr", "bn") == 0
+    result = json.loads((tmp_path / "out" / "objective05.json").read_text(encoding="utf-8"))
+    assert result["omitted_languages"] == ["ta", "te", "kn", "ml", "gu", "pa"]
+    assert "omitted: ta, te, kn, ml, gu, pa" in rvh.describe_languages(result["languages"])
 
 
 @pytest.mark.parametrize(
@@ -124,7 +161,8 @@ def test_missing_file_or_language_is_refused(tmp_path, inputs, capsys, what):
     [
         ("rates", "source", "injected", "must be 'natural'"),
         ("rates", "condition", "gold_only", "must be 'natural'"),
-        ("rates", "labelled_by", None, "missing 'labelled_by'"),
+        ("rates", "ci", None, "missing 'ci'"),
+        ("detector", "ci", {"level": 0.9, "groups": "question"}, "ci is"),
         ("rates", "embedder", "unknown", "detector used 'emb'"),
         ("retrieval", "split", "val", "retrieval is on split 'val'"),
         ("detector", "split", "val", "detector is on split 'val'"),
@@ -143,19 +181,37 @@ def test_inputs_that_do_not_belong_together_are_refused(
 
 
 @pytest.mark.parametrize(
-    ("what", "key", "value"),
+    ("what", "path", "value", "message"),
     [
-        ("rates", "n", 0),
-        ("rates", "positives", 21),
-        ("rates", "positives", None),
-        ("detector", "auroc", None),
-        ("detector", "balanced_accuracy", 1.5),
+        ("rates", [], 0.3, "the entry of 'ta' is not a JSON object"),
+        ("retrieval", [], [], "the entry of 'ta' is not a JSON object"),
+        ("rates", ["labelled_by"], "someone else", "labelled_by differs"),
+        ("rates", ["labelled_by"], None, "missing 'labelled_by'"),
+        ("rates", ["generators"], {"gen-a": counts(5)}, "generators differs"),
+        ("rates", ["generators"], ["gen-a"], "counts for each generator"),
+        ("rates", ["generators", "gen-a"], 3, "is not a JSON object"),
+        ("rates", ["generators", "gen-a", "dropped"], 3, "is not generated"),
+        ("rates", ["generators", "gen-a", "refusals"], None, "whole numbers"),
+        ("rates", ["generators", "gen-a"], counts(5, labelled=29), "need at least 30"),
+        ("rates", ["ci"], None, "missing 'ci'"),
+        ("rates", ["ci", "refusal_rate"], None, "no interval"),
+        ("rates", ["ci", "hallucination_rate"], [0.5, 0.6], "outside its interval"),
+        ("detector", ["n"], 29, "need at least 30"),
+        ("detector", ["auroc"], None, "ta has auroc"),
+        ("detector", ["balanced_accuracy"], 1.5, "ta has balanced_accuracy"),
+        ("detector", ["ci", "auroc"], [0.5, None], "ta has auroc"),
     ],
 )
-def test_undefined_values_are_refused(tmp_path, inputs, capsys, what, key, value):
-    inputs[what]["per_language"]["ta"][key] = value
+def test_bad_language_entries_are_refused(tmp_path, inputs, capsys, what, path, value, message):
+    data = inputs[what]
+    node = (data["embedders"]["emb"] if what == "retrieval" else data)["per_language"]
+    *parents, last = ["ta", *path]
+    for key in parents:
+        node = node[key]
+    node[last] = value
     assert cli(tmp_path, inputs) == 2
-    assert "ta has" in capsys.readouterr().err
+    assert message in capsys.readouterr().err
+    assert not (tmp_path / "out").exists()
 
 
 def test_reads_the_committed_retrieval_summary():
@@ -170,13 +226,20 @@ def test_reads_the_committed_retrieval_summary():
     assert [r["recall@3"] for r in rows] == [per_language[lang]["recall@3"] for lang in LANGS]
 
 
+def test_languages_of_one_class_are_drawn_side_by_side():
+    rows = [{"resource_level": level, "mrr": 0.5} for level in (1, 4, 1)]
+    assert rvh.x_positions(rows, "resource_level") == pytest.approx([0.91, 4, 1.09])
+    assert rvh.x_positions(rows, "mrr") == [0.5, 0.5, 0.5]
+
+
 def test_labels_of_close_points_do_not_overlap():
     fig, ax = rvh.plt.subplots(figsize=(3, 3))
     xs, ys = [1, 1, 1, 1, 2], [0.50, 0.50, 0.505, 0.51, 0.9]
     ax.scatter(xs, ys)
     ax.margins(0.18)
     fig.canvas.draw()
-    rvh.label_points(ax, xs, ys, ["te", "kn", "ml", "gu", "hi"])
+    intervals = [[y - 0.01, y + 0.01] for y in ys]
+    rvh.label_points(ax, xs, ys, ["te", "kn", "ml", "gu", "hi"], intervals)
     boxes = [t.get_window_extent() for t in ax.texts]
     rvh.plt.close(fig)
     assert len(boxes) == 5
