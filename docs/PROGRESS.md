@@ -8,7 +8,7 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 **Done**
 
-- `@claude` reviews are set to `claude-sonnet-5-6` at medium effort (`claude.yml`, D-045). The workflow runs from `main`, so it takes effect after the merge; check the model in the log of the first review after that.
+- `@claude` reviews are set to `claude-sonnet-5-6` at medium effort (`claude.yml`, D-045); the action pin moves to `42fe31c`, whose CLI (2.1.355) knows that model. The workflow runs from `main`, so it takes effect after the merge; check the model in the log of the first review after that.
 
 ---
 
