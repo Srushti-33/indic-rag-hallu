@@ -247,7 +247,8 @@ def test_score_matrix_lists_every_passage_for_every_claim_and_marks_the_used_one
     html = render_score_matrix(Record.model_validate(r))
     # a header row per claim, and one row per passage for claim 1 (claim 2 has no scores)
     assert html.count("<tr>") == 2 + 2
-    assert "0.79" in html and "0.10" in html and "★" in html and "scorematrix" in html
+    assert "0.79" in html and "0.10" in html and "scorematrix" in html
+    assert "[1] ★</td>" in html and "[2] ★" not in html  # the used passage, not the legend
     assert "0.80" in html  # the retrieval score of p1 is shown next to its NLI scores
 
 
@@ -255,3 +256,10 @@ def test_score_matrix_is_empty_without_claims():
     r = rec().model_dump()
     r["claims"] = []
     assert render_score_matrix(Record.model_validate(r)) == ""
+
+
+def test_score_matrix_shows_a_dash_for_a_passage_without_a_retrieval_score():
+    r = rec().model_dump()
+    r["retrieved"][0]["score"] = None
+    html = render_score_matrix(Record.model_validate(r))
+    assert "[1] ★</td>" in html and ">—</td>" in html

@@ -406,7 +406,7 @@ def render_score_matrix(record: Record) -> str:
             passage = by_id.get(pid)
             used = pid == c.best_passage_id
             name = f"[{passage.rank}]" if passage else escape(pid)
-            retr = f"{passage.score:.2f}" if passage else "—"
+            retr = f"{passage.score:.2f}" if passage and passage.score is not None else "—"
             body.append(
                 f'<tr><td style="padding:4px 8px;color:{INK};white-space:nowrap">'
                 f"{name}{' ★' if used else ''}</td>"

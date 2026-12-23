@@ -1,10 +1,14 @@
 """The demo builds the detector exactly as the M1 evaluation does (no model download)."""
 
 import importlib.util
+import json
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -328,20 +332,64 @@ def test_the_page_makes_no_request_to_an_outside_font_service():
     assert "themes.GoogleFont" not in source
 
 
-def test_the_report_has_the_checked_question_and_the_label_only_for_examples():
+def test_the_report_has_the_checked_question():
     app = load_app()
     js = app.EXPORT_JS
     assert ".rep-answer .rep-q" in js  # the question the shown result belongs to
     assert ".mid .card textarea" not in js  # not whatever the question box holds now
-    assert "isExample" in js and "datanote" in js  # the label only for a checked example
-    record = app.CHECKED[0]["record"] if app.CHECKED else None
-    if record:
-        shown = app.show(record)
-        assert 'class="rep-q" hidden' in shown[1]
-        assert "scorematrix" in shown[2]
+    assert app.CHECKED
+    shown = app.show(app.CHECKED[0]["record"])
+    assert 'class="rep-q" hidden' in shown[1]
+    assert "scorematrix" in shown[2]
+
+
+FAKE_PAGE = """
+let report = null;
+const state = JSON.parse(process.argv[1]);
+const node = html => ({cloneNode: () => ({innerHTML: html, querySelectorAll: () => []})});
+const button = {textContent: 'Export report', dataset: {}};
+globalThis.Blob = class { constructor(parts) { report = parts.join(''); } };
+globalThis.URL = {createObjectURL: () => 'blob:x'};
+globalThis.setTimeout = () => 0;
+globalThis.document = {
+  createElement: () => ({click() {}}),
+  querySelectorAll: s => [node(s)],
+  querySelector: s => ({
+    '.rep-answer .rep-q': state.question ? {textContent: state.question} : null,
+    '.examples label.selected': state.example ? {} : null,
+    '.datanote': {innerText: 'EXAMPLE-PROVENANCE'},
+    'button.export': button,
+  })[s],
+};
+"""
+
+
+def export_report(app, **state):
+    """Run the page's export script against a fake page: (report or None, button text)."""
+    script = f"{FAKE_PAGE}({app.EXPORT_JS})();"
+    script += "console.log(JSON.stringify([report, button.textContent]));"
+    done = subprocess.run(
+        ["node", "-e", script, json.dumps(state)],
+        capture_output=True,
+        check=True,
+        encoding="utf-8",
+    )
+    return json.loads(done.stdout)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node to run the page script")
+def test_the_report_labels_only_examples_and_needs_a_finished_check():
+    app = load_app()
+    example, _ = export_report(app, question="Q <1>", example=True)
+    assert "EXAMPLE-PROVENANCE" in example and "Q &lt;1&gt;" in example
+    live, _ = export_report(app, question="Q", example=False)
+    assert "EXAMPLE-PROVENANCE" not in live and "not one of the checked examples" in live
+    # no finished result on the page (before a check, during one, or after it failed)
+    assert export_report(app, question="", example=False) == [None, "Finish a check first"]
 
 
 def test_edit_answer_can_be_cancelled_back_to_the_checked_answer():
     app = load_app()
-    assert "dataset.orig" in app.EDIT_JS and "Cancel edit" in app.EDIT_JS
+    assert "ta.dataset.orig = ta.value" in app.EDIT_JS and "Cancel edit" in app.EDIT_JS
+    assert ".set.call(ta, ta.dataset.orig)" in app.EDIT_JS  # cancel puts the answer back
     assert "Edit answer" in app.LEAVE_EDIT_JS  # leaving edit mode resets the button text

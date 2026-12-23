@@ -602,7 +602,18 @@ EXPORT_JS = """() => {
   const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   // the question the shown result was made for (not whatever the question box holds now)
   const rq = document.querySelector('.rep-answer .rep-q');
-  const question = rq ? rq.textContent : '';
+  // only a finished check carries it: nothing is exported before a check, while one runs or
+  // after one fails, so a downloaded report is always a complete result
+  if (!rq) {
+    const btn = document.querySelector('button.export');
+    if (btn && !btn.dataset.label) {
+      btn.dataset.label = btn.textContent;
+      btn.textContent = 'Finish a check first';
+      setTimeout(() => { btn.textContent = btn.dataset.label; delete btn.dataset.label; }, 2000);
+    }
+    return;
+  }
+  const question = rq.textContent;
   // the provenance note describes the checked examples, so only an example's report gets it
   const isExample = !!document.querySelector('.examples label.selected');
   const note = isExample ? document.querySelector('.datanote') : null;
