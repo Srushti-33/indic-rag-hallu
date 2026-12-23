@@ -569,10 +569,12 @@ def test_paired_differences_use_the_same_questions_for_both():
     m, k = response_level_metrics(good), response_level_metrics(bad)
     assert got["f1"]["value"] == pytest.approx(m["f1"] - k["f1"])
     assert got["f1"]["ci"][0] <= got["f1"]["value"] <= got["f1"]["ci"][1]
+    assert (got["f1"]["a"], got["f1"]["b"]) == pytest.approx((m["f1"], k["f1"]))
     same = final.paired_differences(good, good, seed=13, n_boot=50)
-    assert same["f1"]["ci"] == [0.0, 0.0] and same["left_out"] == 0
+    assert same["f1"]["ci"] == [0.0, 0.0] and not any(same["left_out"].values())
     fewer = final.paired_differences(good[2:], good, seed=13, n_boot=20)
-    assert (fewer["n"], fewer["left_out"], fewer["f1"]["value"]) == (58, 2, 0.0)
+    assert (fewer["n"], fewer["f1"]["value"]) == (58, 0.0)
+    assert fewer["left_out"] == {"only_a": 0, "only_b": 2}
     other = good[0].model_copy(update={"answer": good[0].answer + "।"})
     with pytest.raises(ValueError, match="different answers"):
         final.paired_differences([other], good, seed=13)
@@ -591,6 +593,7 @@ def test_compare_systems_reads_only_finished_runs(world, monkeypatch, capsys):
     assert "0." not in capsys.readouterr().out  # no test number on the screen
     out = json.loads((world.test / "compare_typed_ours_c2.json").read_text(encoding="utf-8"))
     assert set(out["against"]) == {"ours", "b1_sentence_nli"}
+    assert out["git_commit"] and "dirty" in out
     stored = json.loads((world.test / "typed_hi.json").read_text(encoding="utf-8"))["systems"]
     f1 = {k: v["response"]["pooled"]["f1"] for k, v in stored.items()}
     got = out["against"]["b1_sentence_nli"]["pooled"]["f1"]["value"]

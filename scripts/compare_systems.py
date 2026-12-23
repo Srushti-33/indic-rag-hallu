@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import run_test_eval as rte  # noqa: E402
 
 from indichallu.eval import final  # noqa: E402
+from indichallu.runs import git_info  # noqa: E402
 
 B5 = "b5_translate_test"
 
@@ -45,8 +46,13 @@ def compare(which: str, system: str, runs: Path) -> dict:
             "per_language": {x: final.paired_differences(ours[x], theirs[x], seed) for x in found},
             "pooled": final.paired_differences(*pooled, seed),
         }
+    git = git_info(rte.ROOT)  # this script is not one of the frozen, deciding files
     out = {
-        "label": f"test — {system} minus each other system, {which} set, D-080",
+        "label": f"test — {system} (a) minus each other system (b), {which} set, D-080",
+        "git_commit": git["commit"],
+        "dirty": git["dirty"],
+        "split": "test",
+        "source": first["source"],
         "set": which,
         "system": system,
         "languages": list(found),
@@ -55,7 +61,10 @@ def compare(which: str, system: str, runs: Path) -> dict:
         "against": against,
     }
     if B5 in first["systems"]:
-        out["b5_projection"] = {x: s["systems"][B5]["projection"] for x, s in found.items()}
+        out["b5_projection"] = {
+            "answers": "all that B5 ran on, also those left out of the comparison",
+            "per_language": {x: s["systems"][B5]["projection"] for x, s in found.items()},
+        }
     return out
 
 

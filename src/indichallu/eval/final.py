@@ -310,7 +310,8 @@ def paired_differences(
 ) -> dict[str, Any]:
     """``a`` minus ``b`` for every ``CI_METRICS`` value, on the answers both systems judged.
     Each draw takes the same questions for both, so what makes a question hard for both does
-    not widen the interval. ``left_out`` counts answers that only one of them judged."""
+    not widen the interval. ``a`` and ``b`` next to a difference are the two values on these
+    shared answers; ``left_out`` counts the answers that only one of them judged."""
     n_boot = n_boot or yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8"))["n_boot"]
     in_a, in_b = ({r.id: r for r in rs} for rs in (a, b))
     if len(in_a) != len(a) or len(in_b) != len(b):
@@ -319,7 +320,8 @@ def paired_differences(
     for i in both:
         if (in_a[i].answer, in_a[i].labels) != (in_b[i].answer, in_b[i].labels):
             raise ValueError(f"{i}: the two systems judged different answers or labels")
-    out: dict[str, Any] = {"n": len(both), "left_out": len({*in_a, *in_b}) - len(both)}
+    left_out = {"only_a": len(in_a) - len(both), "only_b": len(in_b) - len(both)}
+    out: dict[str, Any] = {"n": len(both), "left_out": left_out}
     rows = [(_counts(in_a[i]), _counts(in_b[i])) for i in both]
     groups = [(in_a[i].lang, in_a[i].question) for i in both]
     for m in CI_METRICS:
@@ -334,6 +336,7 @@ def paired_differences(
             continue
         res = group_bootstrap(rows, groups, difference, n_boot=n_boot, seed=seed)
         out[m] = {k: res[k] for k in ("value", "ci", "level", "groups", "n_boot")}
+        out[m] |= {"a": fn([p[0] for p in rows]), "b": fn([p[1] for p in rows])}
     return out
 
 
