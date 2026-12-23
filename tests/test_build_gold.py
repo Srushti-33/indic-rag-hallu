@@ -86,6 +86,8 @@ def test_disagreements_and_flags_are_adjudicated_and_the_gold_set_is_complete(fo
     assert [r.id for r in items] == ["hi-g001", "hi-g003", "hi-g005"]
     assert {r.generator.model for r in items} == {"blind"} and not any(r.labels for r in items)
     sheet = (folder / "gold-hi-adjudication.md").read_text(encoding="utf-8")
+    assert "third person who gives the final label" in sheet  # nobody agrees on one (D-079)
+    assert "together" not in sheet and "Agreed label" not in sheet
     assert "## hi-g001" in sheet and "## hi-g005\n\n- **a1**: no label" in sheet and "क्यों" in sheet
 
     assert bg.main(["build", "--lang", "hi"]) == 2  # no decisions yet
