@@ -554,3 +554,20 @@ def test_app_does_not_restore_incompatible_saves(tmp_path, change):
     assert fresh.done() == set()
     assert fresh.saved_state(0)["response"] is None
     assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize(("extra", "host"), [([], "127.0.0.1"), (["--host", "0.0.0.0"], "0.0.0.0")])
+def test_the_tool_is_only_reachable_from_outside_when_asked(tmp_path, monkeypatch, extra, host):
+    """Docker needs 0.0.0.0; everywhere else the page stays on the annotator's computer."""
+    from indichallu.annotate import app as tool
+
+    started = {}
+    monkeypatch.setattr(tool.core, "load_items", lambda _: ([], {}))
+    monkeypatch.setattr(tool, "App", lambda *_: None)
+    monkeypatch.setattr(tool, "startup_line", lambda _: "")
+    monkeypatch.setattr(
+        tool, "build", lambda _: type("Page", (), {"launch": lambda _, **kw: started.update(kw)})()
+    )
+    items = tmp_path / "x.jsonl"
+    tool.main(["--items", str(items), "--annotator", "a1", "--out", str(tmp_path), *extra])
+    assert started["server_name"] == host and "share" not in started

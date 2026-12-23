@@ -5,7 +5,12 @@
 Items are schema records (natural generations, T68). The tool shows the question, the
 passages [1]-[k] and the answer, never the detector's output (guidelines §2). Select a
 span in the answer (or find it by text), choose its type and relation, add it; choose the
-response label and save. Saves go to ``<out>/<items stem>.<annotator>.jsonl``, append-only;
+response label and save. In Docker (the page is then http://127.0.0.1:7861):
+
+    docker compose run --rm -p 127.0.0.1:7861:7861 dev python -m indichallu.annotate.app \\
+        --host 0.0.0.0 --items data/annotations/pilot_hi.jsonl --annotator a1
+
+Saves go to ``<out>/<items stem>.<annotator>.jsonl``, append-only;
 restarting resumes at the first unsaved item. All logic is in ``annotate/core.py``.
 
 Use one browser tab at a time: tabs share the saves, but each keeps its own view. Items
@@ -343,6 +348,11 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--annotator", required=True, help="a pseudonym such as a1, never a name")
     p.add_argument("--out", type=Path, default=core.REPO_ROOT / "data" / "annotations")
     p.add_argument("--port", type=int, default=7861)
+    p.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="0.0.0.0 inside Docker only, as in the annotation guidelines (§11)",
+    )
     args = p.parse_args(argv)
     core.check_annotator(args.annotator)
     items, _ = core.load_items(args.items)
@@ -350,7 +360,7 @@ def main(argv: list[str] | None = None) -> None:
     app = App(items, store, args.annotator)
     print(startup_line(app))
     build(app).launch(
-        server_name="127.0.0.1",
+        server_name=args.host,
         server_port=args.port,
         js=ANSWER_READ_ONLY_JS,
     )
