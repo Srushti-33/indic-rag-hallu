@@ -351,7 +351,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument(
         "--host",
         default="127.0.0.1",
-        help="0.0.0.0 inside Docker only, with the port published on 127.0.0.1",
+        help="0.0.0.0 inside Docker only, as in the annotation guidelines (§11)",
     )
     args = p.parse_args(argv)
     core.check_annotator(args.annotator)

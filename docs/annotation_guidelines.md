@@ -214,7 +214,14 @@ In Docker (no Python needed), as one line:
 docker compose run --rm -p 127.0.0.1:7861:7861 dev python -m indichallu.annotate.app --host 0.0.0.0 --items data/annotations/<file>.jsonl --annotator a1
 ```
 
-`127.0.0.1` in front of the port keeps the page on your own computer; do not leave it out. Open http://127.0.0.1:7861 in both cases. For each item:
+The page has no password, so with Docker:
+
+- Do not leave out `127.0.0.1` in front of the port: it keeps the page on your own computer.
+- Use Docker 28 or newer (`docker version`, "Server: … Engine"). Older versions can let others on the same network, such as a college Wi-Fi, reach the page.
+- Run nothing else in this project's Docker network while you label: other containers there could open the page and save labels as yours.
+- On Linux, Docker saves the file as root. Before you go on without Docker, take it back with `sudo chown "$USER" data/annotations/<file>.<pseudonym>.jsonl`.
+
+Open http://127.0.0.1:7861 in both cases. For each item:
 
 1. Read the question and the passages [1]–[k], then the answer.
 2. For each span (§4), select it in the answer with the mouse; the tool widens a partial word to the whole word and drops edge punctuation, and shows what it selected. Or type the text under "find the span by text" (with the occurrence number if it appears more than once).
