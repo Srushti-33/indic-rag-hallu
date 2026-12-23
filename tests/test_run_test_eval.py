@@ -426,12 +426,17 @@ def test_a_changed_error_type_fails_the_rehearsal(world, capsys):
     assert "spans_by_type" in capsys.readouterr().out
 
 
-def test_gold_answers_are_scored_with_the_synthetic_thresholds(world):
+def test_gold_answers_are_scored_with_the_synthetic_thresholds(world, monkeypatch, capsys):
     rte.main(world.freeze)
     gold = [answer(i, source="natural") for i in range(40)]
     gold[4] = answer(4, source="natural", response="refusal")
     path = world.tmp / "gold.jsonl"
     write_jsonl(gold, path)
+    # a file that the annotators' saves do not give is refused before the run is reserved
+    assert run("--final", "--gold", str(path), which="gold") == 2
+    assert "not up to date" in capsys.readouterr().err
+    assert not (world.m1 / "test_ledger").exists() and world.asked == []
+    monkeypatch.setattr(rte.build_gold, "check_current", lambda *_: None)
     assert run("--final", "--gold", str(path), which="gold") == 0
     result = json.loads((world.test / "gold_hi.json").read_text(encoding="utf-8"))
     assert {s["response"]["pooled"]["n"] for s in result["systems"].values()} == {39}

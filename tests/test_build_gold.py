@@ -250,3 +250,49 @@ def test_labels_changed_after_talking_never_count_as_agreement(folder):
     after = bg.agreement_report(folder, ["hi"], n_boot=5)
     assert after == before and after["pooled"]["response"]["observed"] == 0.75
     assert bg.main(["build", "--lang", "hi"]) == 0  # the gold label does follow the change
+
+
+def test_a_half_written_first_pass_is_made_again(folder, monkeypatch):
+    """Dying between the two copies must not leave one annotator's labels (CodeRabbit, #173)."""
+    annotate(folder, a={1: "faithful"})
+    write = Path.write_bytes
+
+    def die_on_the_second(self, data):
+        if "set2" in self.name:
+            raise RuntimeError("killed")
+        return write(self, data)
+
+    with monkeypatch.context() as m:
+        m.setattr(Path, "write_bytes", die_on_the_second)
+        with pytest.raises(RuntimeError, match="killed"):
+            bg.main(["adjudicate", "--lang", "hi"])
+    assert not list(folder.glob("gold-hi-adjudication*"))  # nobody saw a disagreement yet
+    assert bg.main(["adjudicate", "--lang", "hi"]) == 0
+    assert [p.name for p in (folder / bg.FIRST_PASS).iterdir()] == ["hi"]
+    assert bg.agreement_report(folder, ["hi"], n_boot=5)["pooled"]["items_both"] == 4
+
+
+def test_the_first_pass_holds_the_saves_that_were_checked(folder):
+    annotate(folder)
+    a, b = bg.load_sides(folder, "hi")
+    save(folder, "gold-hi-set1", "a1", {1: "faithful"})  # saved while adjudicate runs
+    bg.keep_first_pass(folder, "hi", a, b)
+    kept = bg.load_sides(folder, "hi", folder / bg.FIRST_PASS / "hi")
+    assert [x.sha256 for x in kept] == [a.sha256, b.sha256]
+
+
+def test_a_superseded_gold_file_is_not_current(folder):
+    """A refused rebuild leaves the old file; the test run must not take it (CodeRabbit, #173)."""
+    annotate(folder, a={1: "faithful"})
+    bg.main(["adjudicate", "--lang", "hi"])
+    save(folder, "gold-hi-adjudication", "adj", {1: "faithful"})
+    assert bg.main(["build", "--lang", "hi"]) == 0
+    gold = folder / "gold-hi-labelled.jsonl"
+    bg.check_current(gold, "hi")
+    save(folder, "gold-hi-adjudication", "adj", {1: "refusal"})  # another final decision
+    assert bg.main(["build", "--lang", "hi"]) == 2 and gold.exists()
+    with pytest.raises(ValueError, match="does not have the labels"):
+        bg.check_current(gold, "hi")
+    save(folder, "gold-hi-set2", "a2", {2: "refusal"})  # an annotator's label
+    with pytest.raises(ValueError, match="changed since adjudicate ran"):
+        bg.check_current(gold, "hi")

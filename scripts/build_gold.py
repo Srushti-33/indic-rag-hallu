@@ -21,8 +21,8 @@ release). The names are those of ``sample_gold.py`` and the annotation tool: the
   label is missing, because the test run takes only the complete sample (D-078).
 * ``agreement`` compares the two annotators on the answers both labelled, **before**
   adjudication (D-052), with 95% intervals that resample questions. It reads the copies of the
-  saves that the first ``adjudicate`` put in ``gold-first-pass/``, so a label changed after the
-  annotators talked never counts as agreement.
+  saves that the first ``adjudicate`` put in ``gold-first-pass/<lang>/``, so a label changed
+  after the annotators talked never counts as agreement.
 
 No step replaces a file with different content or writes to a save file. Close the annotation tool
 first.
@@ -33,6 +33,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import shutil
 import sys
 from collections import Counter
 from dataclasses import dataclass
@@ -65,14 +66,18 @@ class Side:
     items: dict[str, Record]
     saves: dict[str, core.Annotation]
     path: Path
-    sha256: str  # of the bytes the saves were read from
+    data: bytes  # the save file, as it was read and checked
+
+    @property
+    def sha256(self) -> str:
+        return hashlib.sha256(self.data).hexdigest()
 
     def labelled(self) -> dict[str, Record]:
         return {r.id: r for r in core.labelled_records(self.items, self.saves)}
 
 
-def read_saves(path: Path) -> tuple[dict[str, core.Annotation], str]:
-    """The latest save per item, and the hash of exactly what was read. Unlike ``core.Store``
+def read_saves(path: Path) -> tuple[dict[str, core.Annotation], bytes]:
+    """The latest save per item, and exactly the bytes that were read. Unlike ``core.Store``
     this never repairs the file: the annotation tool may still be writing to it."""
     data = path.read_bytes()
     if data and not data.endswith(b"\n"):
@@ -82,7 +87,7 @@ def read_saves(path: Path) -> tuple[dict[str, core.Annotation], str]:
         if line.strip():
             ann = core.Annotation.model_validate_json(line)
             latest[ann.item_id] = ann
-    return latest, hashlib.sha256(data).hexdigest()
+    return latest, data
 
 
 def load_side(items_path: Path, saves_in: Path | None = None) -> Side:
@@ -92,7 +97,7 @@ def load_side(items_path: Path, saves_in: Path | None = None) -> Side:
     if len(found) != 1:
         names = [p.name for p in found]
         raise ValueError(f"{items_path.name}: needs exactly one save file, found {names}")
-    saves, digest = read_saves(found[0])
+    saves, data = read_saves(found[0])
     names = sorted({a.annotator for a in saves.values()})
     if len(names) != 1:
         raise ValueError(f"{found[0].name}: expected one annotator's saves, found {names}")
@@ -100,7 +105,7 @@ def load_side(items_path: Path, saves_in: Path | None = None) -> Side:
         raise ValueError(f"{found[0].name}: not in the item file: {unknown[:5]}")
     if missing := sorted(set(items) - set(saves)):
         raise ValueError(f"{found[0].name}: {len(missing)} answers not saved yet: {missing[:5]}")
-    return Side(names[0], items, saves, found[0], digest)
+    return Side(names[0], items, saves, found[0], data)
 
 
 def load_sides(folder: Path, lang: str, saves_in: Path | None = None) -> tuple[Side, Side]:
@@ -160,6 +165,20 @@ def unchanged(folder: Path, lang: str, a: Side, b: Side) -> bool | None:
     return path.read_text(encoding="utf-8") == snapshot(to_adjudicate(a, b), a, b)
 
 
+def keep_first_pass(folder: Path, lang: str, a: Side, b: Side) -> None:
+    """Copy the checked saves once, both or none: the folder gets its name when it is complete."""
+    kept = folder / FIRST_PASS / lang
+    if kept.exists():
+        return
+    staged = kept.with_name(f".{lang}.tmp")
+    if staged.exists():  # an earlier try died here, before anybody was shown a disagreement
+        shutil.rmtree(staged)
+    staged.mkdir(parents=True)
+    for side in (a, b):
+        (staged / side.path.name).write_bytes(side.data)
+    staged.rename(kept)
+
+
 def adjudication_files(folder: Path, lang: str, a: Side, b: Side) -> dict[Path, str]:
     """The item file comes last: once the tool can open it, the sheet is there as well."""
     needed = to_adjudicate(a, b)
@@ -191,10 +210,7 @@ def cmd_adjudicate(folder: Path, lang: str) -> None:
                 f"{lang}: {old} holds decisions on earlier labels; move it away with the other "
                 f"gold-{lang}-adjudication files, and decide again"
             )
-    first = folder / FIRST_PASS
-    first.mkdir(exist_ok=True)
-    if not list(first.glob(f"gold-{lang}-set*.jsonl")):  # kept from the first time on
-        write_new({first / x.path.name: x.path.read_text(encoding="utf-8") for x in (a, b)})
+    keep_first_pass(folder, lang, a, b)
     write_new(adjudication_files(folder, lang, a, b))
     n, total = len(to_adjudicate(a, b)), len({*a.items, *b.items})
     print(f"{lang}: {n} of {total} answers need a final decision")
@@ -233,7 +249,8 @@ def final_labels(folder: Path, lang: str) -> tuple[dict[str, core.Annotation], d
     }
 
 
-def cmd_build(folder: Path, lang: str) -> None:
+def labelled_gold(folder: Path, lang: str) -> tuple[str, dict]:
+    """The labelled gold file that the saves give now, and its report."""
     chosen, info = final_labels(folder, lang)
     _, full = core.load_items(folder / f"gold-{lang}.jsonl")
     if set(full) != set(chosen):
@@ -256,15 +273,31 @@ def cmd_build(folder: Path, lang: str) -> None:
         **info,
         "labelled_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
     }
+    return text, report
+
+
+def check_current(path: Path, lang: str) -> None:
+    """Refuse a labelled gold file that the saves next to it do not give (any more). The one test
+    run calls this: a rebuild that stops leaves the earlier labelled file where it is."""
+    text, _ = labelled_gold(path.parent, lang)
+    if path.read_bytes() != text.encode("utf-8"):
+        raise ValueError(
+            f"{path.name} does not have the labels that the annotators' files give now; "
+            "move it and its report away and run build_gold.py build again"
+        )
+
+
+def cmd_build(folder: Path, lang: str) -> None:
+    text, report = labelled_gold(folder, lang)
     write_new(
         {
             folder / f"gold-{lang}-labelled.report.json": json.dumps(report, indent=2) + "\n",
             folder / f"gold-{lang}-labelled.jsonl": text,  # last: it never exists without a report
         }
     )
-    print(f"{lang}: {len(records)} labelled answers, {info['adjudicated']} adjudicated")
-    if len(info["guidelines"]) > 1:
-        print(f"warning: labelled under different guidelines versions: {info['guidelines']}")
+    print(f"{lang}: {report['answers']} labelled answers, {report['adjudicated']} adjudicated")
+    if len(report["guidelines"]) > 1:
+        print(f"warning: labelled under different guidelines versions: {report['guidelines']}")
 
 
 # --- agreement ---------------------------------------------------------------------------
@@ -292,9 +325,9 @@ def with_intervals(pairs, n_boot: int) -> dict:
 def agreement_report(folder: Path, langs: list[str], n_boot: int = N_BOOT) -> dict:
     left, right, unlabelled, hashes = [], [], {}, {}
     for lang in langs:
-        if not list((folder / FIRST_PASS).glob(f"gold-{lang}-set*.jsonl")):
+        if not (folder / FIRST_PASS / lang).is_dir():
             raise ValueError(f"{lang}: run adjudicate first; it keeps the first labels")
-        a, b = load_sides(folder, lang, folder / FIRST_PASS)
+        a, b = load_sides(folder, lang, folder / FIRST_PASS / lang)
         hashes |= {x.path.name: x.sha256 for x in (a, b)}
         double = sorted(set(a.items) & set(b.items))
         la, lb = a.labelled(), b.labelled()
