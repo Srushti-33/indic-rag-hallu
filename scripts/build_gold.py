@@ -22,7 +22,7 @@ release). The names are those of ``sample_gold.py`` and the annotation tool: the
 * ``agreement`` compares the two annotators on the answers both labelled, **before**
   adjudication (D-052), with 95% intervals that resample questions. It reads the copies of the
   saves that the first ``adjudicate`` put in ``gold-first-pass/<lang>/``, so a label changed
-  after the annotators talked never counts as agreement.
+  after that never counts as agreement.
 
 No step replaces a file with different content or writes to a save file. Close the annotation tool
 first.
@@ -190,7 +190,7 @@ def adjudication_files(folder: Path, lang: str, a: Side, b: Side) -> dict[Path, 
     both = {i: a.items[i] for i in needed if i in a.items and i in b.items}
     saves = tuple({i: s.saves[i] for i in both} for s in (a, b))
     labelled = tuple({i: r for i, r in s.labelled().items() if i in both} for s in (a, b))
-    text, _ = comparison_markdown(both, labelled, saves, (a.name, b.name))
+    text, _ = comparison_markdown(both, labelled, saves, (a.name, b.name), adjudication=True)
     lines = [text, "# Flagged by the only annotator", ""]
     for side in (a, b):
         given = side.labelled()

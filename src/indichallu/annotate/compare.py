@@ -79,8 +79,10 @@ def comparison_markdown(
     labelled: tuple[dict[str, Record], dict[str, Record]],
     saves: tuple[dict[str, Annotation], dict[str, Annotation]],
     names: tuple[str, str],
+    adjudication: bool = False,
 ) -> tuple[str, dict]:
-    """The sheet, and the counts it opens with."""
+    """The sheet, and the counts it opens with. The pilot's is for the two annotators to talk
+    about; with ``adjudication`` it is for the third person who decides alone (D-079)."""
     sections, kinds = [], Counter()
     counts = {"items": len(items), "labelled_by_both": 0, "same_labels": 0, "to_discuss": 0}
     unfinished = [i for i in items if any(i not in s for s in saves)]
@@ -106,21 +108,33 @@ def comparison_markdown(
             sections += _labels(f"{letter} ({name})", rec, an)
         sections += ["", "**Differences:**", ""]
         sections += [f"- {k}: {text}" for k, text in diff] or ["- none (see the notes)"]
-        sections += ["", f"**Cause** ({CAUSES}):", "", "**Agreed label and rule to change:**", ""]
+        sections += [""]
+        if not adjudication:
+            sections += [f"**Cause** ({CAUSES}):", "", "**Agreed label and rule to change:**", ""]
         sections += ["<details><summary>Passages</summary>", ""]
         for n, p in enumerate(item.retrieved, start=1):
             sections += [f"[{n}]", "", *_literal_block(p.text), ""]
         sections += ["</details>", ""]
     counts["items_with"] = dict(sorted(kinds.items()))
     counts["not_saved_by_both"] = unfinished
+    purpose = (
+        "Go through the items together; write the cause and the agreed label under each one. "
+        "Agreement on a pilot is never a reported result (guidelines §10)."
+    )
+    if adjudication:
+        purpose = (
+            "For the third person who gives the final label (D-079), not for the two annotators. "
+            "Decide from the passages and the guidelines; neither labeling has to be right. Save "
+            "the label with the annotation tool, not here."
+        )
     head = [
         f"# Comparison of {names[0]} (A) and {names[1]} (B)",
         "",
-        "_Private: annotator data. Go through the items together; write the cause and the agreed "
-        "label under each one. Agreement on a pilot is never a reported result (guidelines §10)._",
+        f"_Private: annotator data. {purpose}_",
         "",
         f"- Items: {counts['items']}; labelled by both: {counts['labelled_by_both']}; "
-        f"same labels and spans: {counts['same_labels']}; to discuss: {counts['to_discuss']}",
+        f"same labels and spans: {counts['same_labels']}; "
+        f"to {'decide' if adjudication else 'discuss'}: {counts['to_discuss']}",
         "- Why (an item can have several reasons): "
         + (", ".join(f"{k} {n}" for k, n in counts["items_with"].items()) or "none"),
     ]
