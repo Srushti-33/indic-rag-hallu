@@ -249,6 +249,37 @@ def test_stopping_a_check_does_not_wait_for_its_worker():
     assert not waited
 
 
+def test_the_next_check_waits_for_a_stopped_one(monkeypatch):
+    """Two checks never run the models, or build the pipeline, at once (CodeRabbit on #161)."""
+    import threading
+
+    app = load_app()
+    monkeypatch.setattr(app, "TICK_SECONDS", 0.05)
+    release, running, most = threading.Event(), [], []
+
+    def stage():
+        running.append(1)
+        most.append(len(running))
+        release.wait(10)
+        running.pop()
+        return "done"
+
+    first = app.run_with_ticker(stage, lambda message: message, "Loading")
+    next(first)
+    dropped = app.run_with_ticker(lambda: most.append(99), lambda message: message, "Loading")
+    next(dropped)
+    first.close()
+    dropped.close()
+    second = app.run_with_ticker(stage, lambda message: message, "Loading")
+    assert [next(second) for _ in range(3)]  # the page keeps ticking meanwhile
+    assert most == [1]
+    release.set()
+    with pytest.raises(StopIteration, match="done"):
+        for _ in range(200):
+            next(second)
+    assert most == [1, 1]  # one at a time, and the stage that never started was dropped
+
+
 def test_last_run_box_shows_timings_or_the_example_commit():
     app = load_app()
     live = app.last_run({"load": 0.0, "retrieve": 0.1, "check": 9.8})

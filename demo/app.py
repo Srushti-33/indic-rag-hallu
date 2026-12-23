@@ -138,14 +138,18 @@ def timing_line(seconds: dict[str, float], notes: dict[str, str] | None = None) 
     )
 
 
+# One worker for every check. A stopped check's stage cannot be interrupted, so the next check
+# waits for it here, still ticking, instead of loading or running the models a second time.
+WORKER = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+
+
 def run_with_ticker(fn, show, label: str):
-    """Runs ``fn`` in a worker thread and yields ``show(f"{label}… N s")`` about once a second
+    """Runs ``fn`` in the worker thread and yields ``show(f"{label}… N s")`` about once a second
     until it finishes, so the page's clock keeps moving through a slow stage. Returns ``fn``'s
     result (use ``result = yield from run_with_ticker(...)``); an exception in ``fn`` is
     raised here."""
-    pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+    future = WORKER.submit(fn)
     try:
-        future = pool.submit(fn)
         start = time.perf_counter()
         yield show(f"{label}… 0 s")
         # Wait first, fetch the result after: ``future.result(timeout=...)`` raises
@@ -159,9 +163,9 @@ def run_with_ticker(fn, show, label: str):
             yield show(f"{label}… {time.perf_counter() - start:.0f} s")
     finally:
         # Never wait here. When another example is chosen, Gradio closes this generator on its
-        # event loop, so waiting for the worker would freeze the page for everybody. The
-        # worker finishes on its own and its result is dropped.
-        pool.shutdown(wait=False)
+        # event loop, so waiting for the worker would freeze the page for everybody. A stage
+        # that has not started is dropped; a running one finishes and its result is dropped.
+        future.cancel()
 
 
 def check(question: str, answer: str, generate: bool):
