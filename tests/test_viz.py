@@ -8,11 +8,13 @@ from indichallu.data.schema import Record, Verdict
 from indichallu.viz import (
     closest_sentence,
     render_answer,
+    render_claim_cards,
     render_claims,
     render_claims_table,
     render_legend,
     render_passages,
     render_pipeline,
+    render_score_matrix,
     render_summary,
 )
 
@@ -138,8 +140,8 @@ def test_a_typed_mismatch_is_marked_inside_its_claim():
 
 def test_summary_card_counts_verdicts_and_names_error_types():
     html = render_summary(typed_rec())
-    assert "Hallucination found: 1 of 2 claims not supported" in html
-    assert "SUPPORTED: 1" in html and "UNSUPPORTED: 1" in html and "CONTRADICTED: 0" in html
+    assert "Hallucination found" in html and "1 of 2 claims not supported" in html
+    assert "SUPPORTED 1" in html and "UNSUPPORTED 1" in html and "CONTRADICTED 0" in html
     assert "NUMERICAL" in html
     ok = Record.model_validate({**rec().model_dump(), "claims": [rec().claims[0].model_dump()]})
     assert "All 1 claims are supported by the evidence" in render_summary(ok)
@@ -215,3 +217,50 @@ def test_a_passage_without_a_retrieval_score_says_so():
     r.retrieved[0] = r.retrieved[0].model_copy(update={"score": None})
     html = render_passages(r)
     assert "no retrieval score" in html and "retrieval score 0.800" not in html
+
+
+def test_summary_has_a_gauge_and_passages_have_score_rings():
+    r = rec()
+    assert 'aria-label="50% of claims supported"' in render_summary(r)
+    assert render_passages(r).count("<svg") == len(r.retrieved)
+
+
+def test_claim_cards_show_verdict_evidence_and_the_typed_mismatch():
+    html = render_claim_cards(typed_rec())
+    assert html.count("claim-card") == len(typed_rec().claims)
+    assert "UNSUPPORTED" in html and "mismatch" in html and "evidence [" in html
+
+
+def test_a_date_mismatch_is_marked_like_a_number_mismatch():
+    r = rec().model_dump()
+    r["claims"][1]["typed_checks"] = {"temporal": "mismatch"}
+    html = render_claim_cards(Record.model_validate(r))
+    assert "dates <b" in html and "mismatch</b>" in html
+
+
+def test_score_matrix_lists_every_passage_for_every_claim_and_marks_the_used_one():
+    r = rec().model_dump()
+    r["claims"][0]["passage_scores"] = [
+        {"passage_id": "p1", "entail": 0.79, "neutral": 0.2, "contradict": 0.01},
+        {"passage_id": "p2", "entail": 0.1, "neutral": 0.8, "contradict": 0.1},
+    ]
+    html = render_score_matrix(Record.model_validate(r))
+    # a header row per claim, and one row per passage for claim 1 (claim 2 has no scores)
+    assert html.count("<tr>") == 2 + 2
+    assert "0.79" in html and "0.10" in html and "scorematrix" in html
+    assert "[1] ★</td>" in html and "[2] ★" not in html  # the used passage, not the legend
+    assert "0.80" in html  # the retrieval score of p1 is shown next to its NLI scores
+
+
+def test_score_matrix_says_so_when_there_are_no_claims():
+    r = rec().model_dump()
+    r["claims"] = []
+    html = render_score_matrix(Record.model_validate(r))
+    assert "No claims to score" in html and "<table" not in html
+
+
+def test_score_matrix_shows_a_dash_for_a_passage_without_a_retrieval_score():
+    r = rec().model_dump()
+    r["retrieved"][0]["score"] = None
+    html = render_score_matrix(Record.model_validate(r))
+    assert "[1] ★</td>" in html and ">—</td>" in html
