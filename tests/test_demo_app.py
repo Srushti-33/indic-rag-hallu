@@ -337,6 +337,11 @@ def test_the_report_has_the_checked_question():
     js = app.EXPORT_JS
     assert ".rep-answer .rep-q" in js  # the question the shown result belongs to
     assert ".mid .card textarea" not in js  # not whatever the question box holds now
+    # the label only for a checked example, and nothing without a finished result (run as
+    # behaviour below where Node is installed)
+    assert "const isExample = !!document.querySelector('.examples label.selected');" in js
+    assert "const note = isExample ? document.querySelector('.datanote') : null;" in js
+    assert "if (!rq) {" in js
     assert app.CHECKED
     shown = app.show(app.CHECKED[0]["record"])
     assert 'class="rep-q" hidden' in shown[1]
@@ -393,3 +398,62 @@ def test_edit_answer_can_be_cancelled_back_to_the_checked_answer():
     assert "ta.dataset.orig = ta.value" in app.EDIT_JS and "Cancel edit" in app.EDIT_JS
     assert ".set.call(ta, ta.dataset.orig)" in app.EDIT_JS  # cancel puts the answer back
     assert "Edit answer" in app.LEAVE_EDIT_JS  # leaving edit mode resets the button text
+
+
+FAKE_CARD = """
+const set = new Set();
+const button = {textContent: ''};
+class HTMLTextAreaElement {
+  set value(v) { this.v = v; }
+  get value() { return this.v; }
+}
+const box = new HTMLTextAreaElement();
+Object.assign(box, {v: 'checked answer', dataset: {}, dispatchEvent: () => {}});
+const card = {
+  classList: {contains: c => set.has(c), add: c => set.add(c), remove: c => set.delete(c)},
+  querySelector: s => ({textarea: box, '.editbtn': button})[s],
+};
+globalThis.HTMLTextAreaElement = HTMLTextAreaElement;
+globalThis.Event = class {};
+globalThis.setTimeout = () => 0;
+globalThis.document = {querySelector: () => card};
+const state = () => [set.has('editing'), box.value, button.textContent];
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node to run the page script")
+def test_edit_then_cancel_restores_the_answer_and_a_new_result_leaves_edit_mode():
+    app = load_app()
+    script = (
+        f"{FAKE_CARD} const edit = ({app.EDIT_JS}); const leave = ({app.LEAVE_EDIT_JS});"
+        "const seen = []; edit(); box.value = 'draft'; seen.push(state());"
+        "edit(); seen.push(state()); edit(); leave(); seen.push(state());"
+        "console.log(JSON.stringify(seen));"
+    )
+    done = subprocess.run(["node", "-e", script], capture_output=True, check=True, encoding="utf-8")
+    editing, cancelled, left = json.loads(done.stdout)
+    assert editing == [True, "draft", "↩ Cancel edit"]
+    assert cancelled == [False, "checked answer", "✎ Edit answer"]
+    assert left == [False, "checked answer", "✎ Edit answer"]
+
+
+def test_an_empty_answer_is_rejected_before_anything_is_shown(monkeypatch):
+    app = load_app()
+    calls = stub_pipeline(app, monkeypatch)
+    with pytest.raises(app.gr.Error):
+        next(app.check(QUESTION, "  ", False))
+    assert calls == []  # no model load, so nothing on the page was reset
+
+
+def test_choosing_something_else_stops_a_running_check():
+    app = load_app()
+    config = app.demo.get_config_file()
+    cancelling = [d for d in config["dependencies"] if d.get("cancels")]
+    # the radio, each chip, each rail dot and both New buttons
+    assert len(cancelling) >= 1 + 2 * len(app.LABELS) + 2
+
+
+def test_the_scroll_lock_is_outside_gradios_scoped_css():
+    app = load_app()
+    assert "max-width: 900px" in app.PAGE_SCROLL_CSS and "overflow: auto" in app.PAGE_SCROLL_CSS
+    assert "html, body" not in app.CSS

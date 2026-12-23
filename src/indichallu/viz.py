@@ -5,16 +5,18 @@
   passage; inside a claim, a value the typed verifiers found unsupported (T48) is
   underlined and tagged with its error type. Text outside claims is shown unhighlighted.
 * :func:`render_summary`: one card with the response-level outcome and the claim counts.
+* :func:`render_claim_cards`: one card per claim (the demo's Claims view).
+* :func:`render_score_matrix`: each claim's NLI scores against every passage (Scores view).
 * :func:`render_claims` / :func:`render_claims_table`: the claims table (rows / HTML).
 * :func:`render_passages`: the retrieved passages with retrieval score, gold flag, the
   claims each one is the evidence for, and the sentence closest to each such claim.
 * :func:`render_pipeline` and :func:`render_legend`: static explanations.
 
-Everything user-supplied is HTML-escaped. Styles are inline (no CSS classes), with explicit
-text and background colours: a dark palette (navy cards, light text) that matches the demo's
-theme. The text colour is set on every text element (``p``, ``th``, ``td``, ``b`` and the
-passage ``div``s), not only on the card: Gradio colours those elements directly, so a colour
-inherited from the card would be overridden.
+Everything user-supplied is HTML-escaped. Styles are inline, with explicit text and background
+colours taken from CSS variables (dark fallbacks) that the demo's themes set; the few class
+names are hooks for the demo's page. The text colour is set on every text element (``p``,
+``th``, ``td``, ``b`` and the passage ``div``s), not only on the card: Gradio colours those
+elements directly, so a colour inherited from the card would be overridden.
 """
 
 from __future__ import annotations
@@ -432,11 +434,14 @@ def render_score_matrix(record: Record) -> str:
             "verdict used</div></div>"
         )
     if not blocks:
-        return ""
+        return (
+            f'<div class="scorematrix" style="color:{MUTED}">No claims to score in this '
+            "answer.</div>"
+        )
     return (
         '<div class="scorematrix">'
         f'<div style="color:{MUTED};font-size:0.85em;margin-bottom:8px">Each claim scored '
-        "against every retrieved passage: NLI probabilities (they sum to 1) and the "
+        "against the retrieved passages: NLI probabilities (they sum to 1) and the "
         f"passage's retrieval score.</div>{''.join(blocks)}</div>"
     )
 

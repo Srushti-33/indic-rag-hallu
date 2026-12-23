@@ -167,6 +167,8 @@ def check(question: str, answer: str, generate: bool):
     question = (question or "").strip()
     if not question:
         raise gr.Error("प्रश्न लिखें / enter a question")
+    if not generate and not (answer or "").strip():
+        raise gr.Error("उत्तर लिखें या 'Generate' चुनें / enter an answer or choose Generate")
     seconds: dict[str, float] = {}
     notes: dict[str, str] = {}
     t_all = time.perf_counter()
@@ -313,7 +315,6 @@ def source_note() -> str:
 # looks the same offline. Devanagari falls back to Nirmala UI (Windows) or Noto (Linux, Android).
 SANS = "system-ui, 'Segoe UI', 'Nirmala UI', 'Noto Sans Devanagari', sans-serif"
 SERIF = "Georgia, 'Times New Roman', 'Nirmala UI', 'Noto Serif Devanagari', serif"
-MONO = "ui-monospace, Consolas, 'Courier New', monospace"
 THEME = gr.themes.Base(
     primary_hue="indigo",
     neutral_hue="slate",
@@ -364,7 +365,6 @@ body, gradio-app, .gradio-container {
   padding: 0 !important; }
 footer { display: none !important; }
 .shell { gap: 0 !important; height: 100vh; flex-wrap: nowrap !important; overflow: hidden; }
-html, body, .gradio-container { overflow: hidden !important; }
 .side, .res, .mid, .rail { height: 100vh !important; max-height: 100vh !important;
   scrollbar-width: thin; scrollbar-color: #2b2e34 transparent; }
 .side, .res, .mid { flex-wrap: nowrap !important; }
@@ -378,7 +378,6 @@ html, body, .gradio-container { overflow: hidden !important; }
 .run .lab { margin: 0 !important; flex: 0 0 auto; }
 .run .chipline { display: flex; flex-wrap: wrap; }
 .run .chipline span { margin: 2px 6px 2px 0 !important; }
-.run .runhint { display: none; }
 .datanote { border-left: 3px solid var(--gold,#e8c547); padding: 2px 0 2px 10px !important;
   margin: 2px 0 4px !important; }
 .datanote p { font-size: 12px !important; line-height: 1.5 !important;
@@ -504,6 +503,8 @@ button.chip { background: #16181c !important; border: 1px solid #24272c !importa
   color: #c3cde8 !important; border-radius: 999px !important; min-width: 0 !important;
   padding: 6px 14px !important; flex: 0 0 auto !important; }
 button.chip:hover { border-color: #5b8def !important; }
+button.chip.on { background: #5b8def !important; border-color: #5b8def !important;
+  color: #0b0c0f !important; }
 .chips { flex-wrap: wrap !important; gap: 8px !important; }
 button.tabbtn { background: transparent !important; border: 1px solid #24272c !important;
   color: #aab1c2 !important; border-radius: 999px !important; min-width: 0 !important;
@@ -519,7 +520,10 @@ button.export { background: #16181c !important; border: 1px solid #24272c !impor
   gap: 10px !important;
   display: flex !important; align-items: center !important; }
 .examples label.selected { background: rgba(91,141,239,0.14) !important; color: #fff !important; }
-.examples input { display: none !important; }
+.examples input { position: absolute !important; opacity: 0 !important; width: 1px !important;
+  height: 1px !important; margin: 0 !important; }
+.examples label { position: relative; }
+.examples label:focus-within { outline: 2px solid var(--accent,#5b8def) !important; }
 .examples label::before { content: ""; width: 9px; height: 9px; border-radius: 50%;
   background: var(--dot); flex: 0 0 9px; }
 .examples label:nth-of-type(1) { --dot: #e8c547; }
@@ -543,7 +547,6 @@ button.export { background: #16181c !important; border: 1px solid #24272c !impor
 .shell.side-collapsed .rail { display: flex !important; }
 .railtop { flex-direction: column !important; align-items: center !important; gap: 8px !important;
   flex-wrap: nowrap !important; }
-.rail .logo { margin: 0 auto; }
 button.railbtn { background: transparent !important; border: 0 !important; color: #9a9ea8 !important;
   width: 38px !important; min-width: 38px !important; height: 38px !important; padding: 0 !important;
   border-radius: 10px !important; font-size: 17px !important; box-shadow: none !important;
@@ -569,7 +572,6 @@ button.railbottom { margin-top: auto !important; }
   border-radius: 10px !important; box-shadow: none !important; }
 .rep-answer p { font-size: 1.05em !important; }
 @media (max-width: 900px) {
-  html, body, .gradio-container { overflow: auto !important; height: auto !important; }
   .shell, .shell.side-collapsed { flex-direction: column !important; height: auto !important;
     overflow: visible !important; }
   .side, .res, .mid, .rail { height: auto !important; max-height: none !important;
@@ -584,12 +586,25 @@ button.railbottom { margin-top: auto !important; }
 """  # noqa: E501
 
 
+# The page-level scroll lock cannot live in ``css``: Gradio prefixes every rule inside an
+# ``@media`` block with its container, so an ``html``/``body`` selector there never matches and a
+# phone could not scroll. A plain <style> in the head is left as written.
+PAGE_SCROLL_CSS = (
+    "@media (min-width: 901px) { html, body, .gradio-container "
+    "{ overflow: hidden !important; } }"
+    "@media (max-width: 900px) { html, body, .gradio-container "
+    "{ overflow: auto !important; height: auto !important; } }"
+)
+
+
 def tab_js(name: str) -> str:
     return (
         "() => { const p = document.getElementById('res-panel'); "
         f"p.dataset.tab = '{name}'; "
         "document.querySelectorAll('.tabbtn').forEach(b => b.classList.remove('on')); "
-        f"document.getElementById('tab-{name}').classList.add('on'); }}"
+        f"document.getElementById('tab-{name}').classList.add('on'); "
+        "document.querySelectorAll('.tabbtn').forEach("
+        "b => b.setAttribute('aria-pressed', b.classList.contains('on'))); }"
     )
 
 
@@ -671,6 +686,19 @@ SIDEBAR_RESTORE_JS = """() => {
   const mark = () => { const b = document.querySelector('button.settingsbtn');
     if (b) b.classList.toggle('on', !!document.querySelector('.api-docs-wrap')); };
   new MutationObserver(mark).observe(document.body, {childList: true, subtree: true});
+  // the rail's buttons show only an icon, so they are named for screen readers and on hover
+  const name = (s, text) => { const b = document.querySelector(s);
+    if (b) { b.setAttribute('aria-label', text); b.title = text; } };
+  name('button.logobtn', 'Open the sidebar'); name('button.sidetoggle', 'Close the sidebar');
+  name('.rail button.round', 'New check');
+  const names = [...document.querySelectorAll('.examples label')].map(l => l.textContent.trim());
+  names.forEach((n, i) => name('button.dot' + i, 'Example: ' + n));
+  const icons = [...document.querySelectorAll('.rail button.railbtn')].filter(
+    b => !b.matches('.logobtn, .round, .dot'));
+  ['How it works', 'Legend', 'Settings'].forEach((t, i) => { if (icons[i]) {
+    icons[i].setAttribute('aria-label', t); icons[i].title = t; } });
+  document.querySelectorAll('.tabbtn').forEach(
+    b => b.setAttribute('aria-pressed', b.classList.contains('on')));
 }"""
 
 
@@ -711,7 +739,7 @@ LIGHT_CSS = (
   --card-shadow: 0 2px 12px rgba(50,50,100,0.07);
   --body-text-color: #1f2330; --body-text-color-subdued: #6b7080;
   --input-background-fill: #f6f6fa; --input-border-color: #e6e5ef;
-  --block-label-text-color: #7a7e90; --block-title-text-color: #7a7e90;
+  --block-label-text-color: #6b7080; --block-title-text-color: #6b7080;
   --checkbox-background-color: #fff; --checkbox-border-color: #c9c8d8;
   --border-color-primary: #e6e5ef; --background-fill-secondary: #fff;
   --button-primary-background-fill: #5b57d6; --button-primary-background-fill-hover: #6c68e0;
@@ -727,18 +755,18 @@ LIGHT_CSS = (
 .shell.light .brand { color: #1f2330 !important; }
 .shell.light .prose, .shell.light .prose * { color: #5d6272; }
 .shell.light .prose strong { color: #1f2330; }
-.shell.light .lab { color: #8a8ea0; }
+.shell.light .lab { color: #6b7080; }
 .shell.light .card { background: #fff !important; border: 1px solid #e6e5ef !important;
   box-shadow: 0 2px 12px rgba(50,50,100,0.07) !important; }
-.shell.light .card label > span, .shell.light .card .block-title { color: #7a7e90 !important; }
+.shell.light .card label > span, .shell.light .card .block-title { color: #6b7080 !important; }
 .shell.light .card label:has(input[type=checkbox]) > span { color: #3a3f50 !important; }
 .shell.light textarea, .shell.light input[type=text] { color: #1f2330 !important;
   background: #f6f6fa !important; border: 1px solid #e6e5ef !important; }
 .shell.light .rep-answer > div { background: #f6f6fa !important;
   border: 1px solid #e6e5ef !important; }
-.shell.light .answer-card:has(.rep-answer p):not(.editing)::before { color: #7a7e90; }
+.shell.light .answer-card:has(.rep-answer p):not(.editing)::before { color: #6b7080; }
 .shell.light .answer-card .editbtn, .shell.light .answer-card:has(.rep-answer p) .editbtn {
-  color: #7a7e90 !important; }
+  color: #6b7080 !important; }
 .shell.light button.primary { background: #5b57d6 !important; color: #fff !important; }
 .shell.light button.primary:hover { background: #6c68e0 !important; }
 .shell.light button.newcheck { border-color: #5b57d6 !important; color: #5b57d6 !important; }
@@ -767,8 +795,6 @@ LIGHT_CSS = (
 .shell.light button.railbtn.dot3 { color: #9aa0b4 !important; }
 .shell.light .howit div { color: #3a3f50 !important; }
 .shell.light .howit div span { color: #4f58c9 !important; border-color: #cfcee0 !important; }
-.shell.light .side div[style*="color:#b8bfd0"], .shell.light .side div[style*="#c3cde8"] {
-  color: #3a3f50 !important; }
 .shell.light .side, .shell.light .res, .shell.light .mid { scrollbar-color: #cfcee0 transparent; }
 .shell.light .run .chipline span { background: #efeff5; color: #5d6272; }
 .shell.light .logo svg g { stroke: #2a2d3a !important; }
@@ -823,6 +849,8 @@ THEME_RESTORE_JS = (
   let mode = 'light';
   try { mode = localStorage.getItem('theme') || 'light'; } catch (e) {}
   applyTheme(mode);
+  window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
+    try { if (localStorage.getItem('theme') === 'system') applyTheme('system'); } catch (e) {} });
   window.markTheme = (m) => document.querySelectorAll('.api-docs-wrap .theme-button').forEach(
     x => { const on = x.textContent.toLowerCase().includes(m);
       x.classList.toggle('current-theme', on); x.classList.toggle('inactive-theme', !on); });
@@ -973,11 +1001,7 @@ def last_run(seconds: dict[str, float] | None = None, commit: str | None = None)
     )
     return (
         '<div class="run"><div class="lab" style="margin-top:0">Last run</div>'
-        f'<div class="chipline">{body}</div>'
-        '<div class="runhint" style="color:#9a9ea8;font-size:13px;margin-top:6px">'
-        "Highlights in the answer follow "
-        'the verdict: <span style="color:#7fd9ab">green</span> supported, '
-        '<span style="color:#f58a8a">red</span> not supported.</div></div>'
+        f'<div class="chipline">{body}</div></div>'
     )
 
 
@@ -1070,12 +1094,16 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
         """A new result is shown, so the answer card leaves edit mode."""
         return event.then(None, None, None, js=LEAVE_EDIT_JS)
 
-    leave_edit(btn.click(check, [q, a, g], [*outputs, a, pick, note]))
+    checking = btn.click(check, [q, a, g], [*outputs, a, pick, note])
+    leave_edit(checking)
+    # choosing an example or New check stops a running check, so its later stages cannot land
+    # on top of what was chosen
+    stop = [checking]
     btn.click(None, None, None, js=LEAVE_EDIT_IF_VALID_JS)
-    leave_edit(pick.input(open_example, [pick], [q, a, note, *outputs]))
+    leave_edit(pick.input(open_example, [pick], [q, a, note, *outputs], cancels=stop))
     for i, chip in enumerate(chips):
-        leave_edit(chip.click(partial(choose, i), None, [pick, q, a, note, *outputs]))
-    leave_edit(new.click(new_check, None, [pick, q, a, note, *outputs]))
+        leave_edit(chip.click(partial(choose, i), None, [pick, q, a, note, *outputs], cancels=stop))
+    leave_edit(new.click(new_check, None, [pick, q, a, note, *outputs], cancels=stop))
     for name, tab in tabs.items():
         tab.click(None, None, None, js=tab_js(name))
     export.click(None, None, None, js=EXPORT_JS)
@@ -1083,9 +1111,9 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
     close_side.click(None, None, None, js=SIDEBAR_JS)
     open_side.click(None, None, None, js=SIDEBAR_JS)
     edit.click(None, None, None, js=EDIT_JS)
-    leave_edit(new_r.click(new_check, None, [pick, q, a, note, *outputs]))
+    leave_edit(new_r.click(new_check, None, [pick, q, a, note, *outputs], cancels=stop))
     for i, dot in enumerate(dots):
-        leave_edit(dot.click(partial(choose, i), None, [pick, q, a, note, *outputs]))
+        leave_edit(dot.click(partial(choose, i), None, [pick, q, a, note, *outputs], cancels=stop))
     info_r.click(None, None, None, js=go_js(".howit"))
     legend_r.click(None, None, None, js=go_js(".legendbox"))
     settings_r.click(None, None, None, js=SETTINGS_JS)
@@ -1113,10 +1141,8 @@ if __name__ == "__main__":
         server_name="0.0.0.0",
         server_port=7860,
         theme=THEME,
-        css=(CSS + LOGO_CSS + LIGHT_CSS)
-        .replace("SERIF_STACK", SERIF)
-        .replace("SANS_STACK", SANS)
-        .replace("MONO_STACK", MONO),
-        head=f'<link rel="icon" type="image/svg+xml" href="{ICON_URI}">',
+        css=(CSS + LOGO_CSS + LIGHT_CSS).replace("SERIF_STACK", SERIF).replace("SANS_STACK", SANS),
+        head=f'<link rel="icon" type="image/svg+xml" href="{ICON_URI}">'
+        f"<style>{PAGE_SCROLL_CSS}</style>",
         favicon_path=str(Path(__file__).with_name("logo.svg")),
     )

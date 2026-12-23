@@ -252,10 +252,11 @@ def test_score_matrix_lists_every_passage_for_every_claim_and_marks_the_used_one
     assert "0.80" in html  # the retrieval score of p1 is shown next to its NLI scores
 
 
-def test_score_matrix_is_empty_without_claims():
+def test_score_matrix_says_so_when_there_are_no_claims():
     r = rec().model_dump()
     r["claims"] = []
-    assert render_score_matrix(Record.model_validate(r)) == ""
+    html = render_score_matrix(Record.model_validate(r))
+    assert "No claims to score" in html and "<table" not in html
 
 
 def test_score_matrix_shows_a_dash_for_a_passage_without_a_retrieval_score():
