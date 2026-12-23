@@ -1,6 +1,75 @@
 {
   "label": "translated RAGTruth (T61, D-047): RAGTruth QA responses translated with IndicTrans2, spans carried by markers; responses with broken markers are dropped. With a cap, hallucinated responses are over-sampled: see each language's prevalence, not RAGTruth's",
   "per_language": {
+    "bn": {
+      "by_spans": {
+        "0": {
+          "kept": 590,
+          "selected": 590
+        },
+        "1": {
+          "kept": 250,
+          "selected": 267
+        },
+        "2": {
+          "kept": 78,
+          "selected": 88
+        },
+        "3+": {
+          "kept": 39,
+          "selected": 55
+        }
+      },
+      "dirty": false,
+      "dropped: ambiguous relation": 3,
+      "dropped: markers broken": 40,
+      "git_commit": "03fe8f772d89563265c1b7a66a9fa2f8ada1517c",
+      "kept (train, faithful)": 239,
+      "kept (train, hallucinated)": 224,
+      "kept (train, refusal)": 11,
+      "kept (val, faithful)": 335,
+      "kept (val, hallucinated)": 143,
+      "kept (val, refusal)": 5,
+      "max_responses": 500,
+      "prevalence": {
+        "test": {
+          "available": {
+            "hallucinated": 160,
+            "responses": 875,
+            "share": 0.1829
+          },
+          "selected": {
+            "hallucinated": 160,
+            "responses": 500,
+            "share": 0.32
+          }
+        },
+        "train": {
+          "available": {
+            "hallucinated": 1540,
+            "responses": 4872,
+            "share": 0.3161
+          },
+          "selected": {
+            "hallucinated": 250,
+            "responses": 500,
+            "share": 0.5
+          }
+        }
+      },
+      "run_id": "20261222-222609-t61-translate-885e371b",
+      "seconds": 7053.0,
+      "selected": 1000,
+      "skipped: response contains the markers": 20,
+      "spans kept": 849,
+      "spans selected": 647,
+      "style": "square",
+      "texts": 14336,
+      "translator": {
+        "model_id": "ai4bharat/indictrans2-en-indic-1B",
+        "revision": "89cd0007fd7b9e0693a2fd4404d187e07dac79fd"
+      }
+    },
     "gu": {
       "by_spans": {
         "0": {
@@ -140,6 +209,76 @@
         "revision": "89cd0007fd7b9e0693a2fd4404d187e07dac79fd"
       }
     },
+    "ml": {
+      "by_spans": {
+        "0": {
+          "kept": 590,
+          "selected": 590
+        },
+        "1": {
+          "kept": 237,
+          "selected": 267
+        },
+        "2": {
+          "kept": 68,
+          "selected": 88
+        },
+        "3+": {
+          "kept": 30,
+          "selected": 55
+        }
+      },
+      "dirty": false,
+      "dropped: ambiguous relation": 3,
+      "dropped: markers broken": 70,
+      "dropped: translation hit the length limit": 2,
+      "git_commit": "03fe8f772d89563265c1b7a66a9fa2f8ada1517c",
+      "kept (train, faithful)": 239,
+      "kept (train, hallucinated)": 204,
+      "kept (train, refusal)": 11,
+      "kept (val, faithful)": 335,
+      "kept (val, hallucinated)": 131,
+      "kept (val, refusal)": 5,
+      "max_responses": 500,
+      "prevalence": {
+        "test": {
+          "available": {
+            "hallucinated": 160,
+            "responses": 875,
+            "share": 0.1829
+          },
+          "selected": {
+            "hallucinated": 160,
+            "responses": 500,
+            "share": 0.32
+          }
+        },
+        "train": {
+          "available": {
+            "hallucinated": 1540,
+            "responses": 4872,
+            "share": 0.3161
+          },
+          "selected": {
+            "hallucinated": 250,
+            "responses": 500,
+            "share": 0.5
+          }
+        }
+      },
+      "run_id": "20261222-222609-t61-translate-885e371b",
+      "seconds": 9348.1,
+      "selected": 1000,
+      "skipped: response contains the markers": 20,
+      "spans kept": 788,
+      "spans selected": 647,
+      "style": "square",
+      "texts": 14336,
+      "translator": {
+        "model_id": "ai4bharat/indictrans2-en-indic-1B",
+        "revision": "89cd0007fd7b9e0693a2fd4404d187e07dac79fd"
+      }
+    },
     "mr": {
       "by_spans": {
         "0": {
@@ -271,6 +410,75 @@
       "selected": 1000,
       "skipped: response contains the markers": 20,
       "spans kept": 771,
+      "spans selected": 647,
+      "style": "square",
+      "texts": 14336,
+      "translator": {
+        "model_id": "ai4bharat/indictrans2-en-indic-1B",
+        "revision": "89cd0007fd7b9e0693a2fd4404d187e07dac79fd"
+      }
+    },
+    "ta": {
+      "by_spans": {
+        "0": {
+          "kept": 590,
+          "selected": 590
+        },
+        "1": {
+          "kept": 239,
+          "selected": 267
+        },
+        "2": {
+          "kept": 65,
+          "selected": 88
+        },
+        "3+": {
+          "kept": 29,
+          "selected": 55
+        }
+      },
+      "dirty": false,
+      "dropped: ambiguous relation": 3,
+      "dropped: markers broken": 74,
+      "git_commit": "03fe8f772d89563265c1b7a66a9fa2f8ada1517c",
+      "kept (train, faithful)": 239,
+      "kept (train, hallucinated)": 205,
+      "kept (train, refusal)": 11,
+      "kept (val, faithful)": 335,
+      "kept (val, hallucinated)": 128,
+      "kept (val, refusal)": 5,
+      "max_responses": 500,
+      "prevalence": {
+        "test": {
+          "available": {
+            "hallucinated": 160,
+            "responses": 875,
+            "share": 0.1829
+          },
+          "selected": {
+            "hallucinated": 160,
+            "responses": 500,
+            "share": 0.32
+          }
+        },
+        "train": {
+          "available": {
+            "hallucinated": 1540,
+            "responses": 4872,
+            "share": 0.3161
+          },
+          "selected": {
+            "hallucinated": 250,
+            "responses": 500,
+            "share": 0.5
+          }
+        }
+      },
+      "run_id": "20261222-222609-t61-translate-885e371b",
+      "seconds": 7418.5,
+      "selected": 1000,
+      "skipped: response contains the markers": 20,
+      "spans kept": 750,
       "spans selected": 647,
       "style": "square",
       "texts": 14336,
