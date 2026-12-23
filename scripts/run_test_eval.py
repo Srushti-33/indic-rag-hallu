@@ -25,7 +25,8 @@ the ledger by the next ``run --final``; nothing is scored again.
 not printed, until the release.
 
 Sets: ``typed`` and ``entity`` are the synthetic sets of ``run_val_eval.py`` built from test
-questions; ``gold`` is the human-labelled natural answers (Hindi, Marathi).
+questions; ``gold`` is the human-labelled natural answers (Hindi, Marathi). Its file is checked
+against the annotators' files, which must be in the same folder (D-079).
 """
 
 from __future__ import annotations
@@ -41,6 +42,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import build_gold  # noqa: E402
 import run_val_eval as rve  # noqa: E402
 
 from indichallu.data.schema import Record, Source, Split, read_jsonl, write_jsonl  # noqa: E402
@@ -380,6 +382,10 @@ def cmd_run(args) -> None:
         want, records = frozen["sample"][args.lang], gold_records(args.gold, args.lang)
         if final.gold_fingerprint(records) != want["items_sha256"]:
             raise Refused(f"{args.gold.name} is not the drawn sample of {want['items']} answers")
+        try:  # labels corrected after the file was built must not miss the only run
+            build_gold.check_current(args.gold, args.lang)
+        except (OSError, ValueError) as err:
+            raise Refused(f"the gold labels are not up to date: {err}") from err
     config = {
         "seed": setup["seed"],
         "set": args.set,
