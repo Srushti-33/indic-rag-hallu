@@ -219,7 +219,7 @@ The page has no password, so with Docker:
 - Do not leave out `127.0.0.1` in front of the port: it keeps the page on your own computer.
 - Use Docker 28 or newer (`docker version`, "Server: … Engine"). Older versions can let others on the same network, such as a college Wi-Fi, reach the page.
 - Run nothing else in this project's Docker network while you label: other containers there could open the page and save labels as yours.
-- On Linux, Docker saves the file as root. Before you go on without Docker, take it back with `sudo chown "$USER" data/annotations/<file>.<pseudonym>.jsonl`.
+- On Linux, Docker saves the file as root. Before you go on without Docker, take it back with `sudo chown "$USER" data/annotations/<file>.<pseudonym>.jsonl*`.
 
 Open http://127.0.0.1:7861 in both cases. For each item:
 

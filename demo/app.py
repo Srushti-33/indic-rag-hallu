@@ -168,6 +168,10 @@ def run_with_ticker(fn, show, label: str):
         future.cancel()
 
 
+def nothing() -> None:
+    """Handed to ``WORKER`` to see when it is free."""
+
+
 def check(question: str, answer: str, generate: bool):
     """Runs the check in stages and yields after each, so the page fills in as results
     arrive: the retrieved passages, then the answer (typed or generated), then the verdicts.
@@ -202,6 +206,11 @@ def check(question: str, answer: str, generate: bool):
             reset[0],
             reset[1],
         )
+
+    t0 = time.perf_counter()
+    if concurrent.futures.wait([WORKER.submit(nothing)], timeout=0.1).not_done:
+        yield from run_with_ticker(nothing, view, "Waiting for a stopped check to finish")
+        seconds["wait"] = time.perf_counter() - t0  # not this check's own work
 
     t0 = time.perf_counter()
     retriever, detector = yield from run_with_ticker(
@@ -1002,6 +1011,8 @@ def last_run(seconds: dict[str, float] | None = None, commit: str | None = None)
     came from; before anything was checked it says so."""
     chips = []
     if seconds:
+        if "wait" in seconds:  # only after a check was stopped
+            chips.append(f"wait {seconds['wait']:.1f} s")
         for k in ("load", "retrieve", "generate", "check"):
             chips.append(f"{k} {seconds[k]:.1f} s" if k in seconds else f"{k} —")
     if commit:

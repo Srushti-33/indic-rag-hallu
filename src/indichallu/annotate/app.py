@@ -1,6 +1,6 @@
 """T67 annotation tool (Gradio), run locally by one annotator at a time:
 
-    python -m indichallu.annotate.app --items data/annotations/pilot_hi.jsonl --annotator a1
+    python -m indichallu.annotate.app --items data/annotations/pilot-hi.jsonl --annotator a1
 
 Items are schema records (natural generations, T68). The tool shows the question, the
 passages [1]-[k] and the answer, never the detector's output (guidelines §2). Select a
@@ -8,7 +8,7 @@ span in the answer (or find it by text), choose its type and relation, add it; c
 response label and save. In Docker (the page is then http://127.0.0.1:7861):
 
     docker compose run --rm -p 127.0.0.1:7861:7861 dev python -m indichallu.annotate.app \\
-        --host 0.0.0.0 --items data/annotations/pilot_hi.jsonl --annotator a1
+        --host 0.0.0.0 --items data/annotations/pilot-hi.jsonl --annotator a1
 
 Saves go to ``<out>/<items stem>.<annotator>.jsonl``, append-only;
 restarting resumes at the first unsaved item. All logic is in ``annotate/core.py``.

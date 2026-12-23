@@ -280,6 +280,32 @@ def test_the_next_check_waits_for_a_stopped_one(monkeypatch):
     assert most == [1, 1]  # one at a time, and the stage that never started was dropped
 
 
+def test_waiting_for_a_stopped_check_is_named_and_not_counted_as_loading(monkeypatch):
+    """The page said "Loading models" for minutes and the report gave that as load time
+    (review of #161)."""
+    import threading
+
+    app = load_app()
+    stub_pipeline(app, monkeypatch)
+    monkeypatch.setattr(app, "TICK_SECONDS", 0.05)
+    timings = []
+    original = app.last_run
+    monkeypatch.setattr(app, "last_run", lambda s=None, c=None: timings.append(s) or original(s, c))
+
+    first = list(app.check(QUESTION, ANSWER, False))
+    assert "Loading models" in first[0][0] and "wait" not in timings[-1]
+
+    release = threading.Event()
+    app.WORKER.submit(release.wait, 10)  # the stopped check's stage
+    second = app.check(QUESTION, ANSWER, False)
+    assert "Waiting for a stopped check" in next(second)[0]
+    threading.Timer(0.5, release.set).start()
+    shown = [page[0] for page in second]
+    assert any("Loading models" in text for text in shown)
+    assert timings[-1]["wait"] > 0.3 > timings[-1]["load"]
+    assert "wait" in original(timings[-1])
+
+
 def test_last_run_box_shows_timings_or_the_example_commit():
     app = load_app()
     live = app.last_run({"load": 0.0, "retrieve": 0.1, "check": 9.8})
