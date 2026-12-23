@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import sys
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
@@ -294,6 +295,8 @@ def test_a_reserved_run_blocks_a_second_one_until_restarted(world, monkeypatch, 
         rte.reserve(args, "r2", "f", None)
     with pytest.raises(rte.Refused, match="changed since the check"):
         rte.reserve(args, "r2", "f", dead)
+    with pytest.raises(rte.Refused, match="changed since the check"):  # finished meanwhile
+        rte.reserve(args, "r2", "f", entry)
     assert ledger_of(world) == entry
     rte.dump(world.m1 / "test_ledger" / "typed-hi.json", dead)  # two restarts together: the
     with pytest.raises(rte.Refused, match="started by another run"):  # first one claimed it
@@ -561,6 +564,58 @@ def test_intervals_are_of_the_reported_metrics():
         assert got[name]["groups"] == 30  # two answers per question
     faithful = final.intervals([r for r in records if not r.labels.spans], 13, n_boot=20)
     assert faithful["auroc"] is None  # one class only
+
+
+def test_paired_differences_use_the_same_questions_for_both():
+    det = rve.Detector(EvenNumbersEntailed(), "hi", Thresholds(0.5, 0.5), typed=("numeric",))
+    good = [det.detect(answer(i)) for i in range(60)]
+    bad = [rve.strip_typed(r, Thresholds(0.0, 1.0)) for r in good]  # calls nothing wrong
+    got = final.paired_differences(good, bad, seed=13, n_boot=200)
+    m, k = response_level_metrics(good), response_level_metrics(bad)
+    assert got["f1"]["value"] == pytest.approx(m["f1"] - k["f1"])
+    assert got["f1"]["ci"][0] <= got["f1"]["value"] <= got["f1"]["ci"][1]
+    assert (got["f1"]["a"], got["f1"]["b"]) == pytest.approx((m["f1"], k["f1"]))
+    same = final.paired_differences(good, good, seed=13, n_boot=50)
+    assert same["f1"]["ci"] == [0.0, 0.0] and not any(same["left_out"].values())
+    fewer = final.paired_differences(good[2:], good, seed=13, n_boot=20)
+    assert (fewer["n"], fewer["f1"]["value"]) == (58, 0.0)
+    assert fewer["left_out"] == {"only_a": 0, "only_b": 2}
+    other = good[0].model_copy(update={"answer": good[0].answer + "।"})
+    with pytest.raises(ValueError, match="different answers"):
+        final.paired_differences([other], good, seed=13)
+
+
+def test_compare_systems_reads_only_finished_runs(world, monkeypatch, capsys):
+    monkeypatch.setitem(sys.modules, "run_test_eval", rte)  # with the world's folders
+    cs = script("compare_systems")
+    monkeypatch.setattr(final, "paired_differences", partial(final.paired_differences, n_boot=20))
+    args = ["--set", "typed", "--system", "ours_c2", "--runs", str(world.tmp / "runs")]
+    rte.main(world.freeze)
+    assert cs.main(args) == 2 and "no file" in capsys.readouterr().err
+    run("--final")
+    capsys.readouterr()
+    assert cs.main(args) == 0
+    assert "0." not in capsys.readouterr().out  # no test number on the screen
+    out = json.loads((world.test / "compare_typed_ours_c2.json").read_text(encoding="utf-8"))
+    assert set(out["against"]) == {"ours", "b1_sentence_nli"}
+    assert out["git_commit"] and "dirty" in out
+    stored = json.loads((world.test / "typed_hi.json").read_text(encoding="utf-8"))["systems"]
+    f1 = {k: v["response"]["pooled"]["f1"] for k, v in stored.items()}
+    got = out["against"]["b1_sentence_nli"]["pooled"]["f1"]["value"]
+    assert got == pytest.approx(f1["ours_c2"] - f1["b1_sentence_nli"])
+    assert out["run_git_commits"] == ["c1"] and "b5_projection" not in out
+
+    real = rte.finished
+
+    def with_projection(which):  # B5 needs a real model, so another system stands in for it
+        found = real(which)
+        found["hi"]["systems"]["b1_sentence_nli"]["projection"] = {"unaligned": 3}
+        return found
+
+    monkeypatch.setattr(rte, "finished", with_projection)
+    monkeypatch.setattr(cs, "B5", "b1_sentence_nli")
+    projection = cs.compare("typed", "ours_c2", world.tmp / "runs")["b5_projection"]
+    assert projection["per_language"] == {"hi": {"unaligned": 3}}
 
 
 def test_the_real_paths_exist_and_the_results_are_ignored():

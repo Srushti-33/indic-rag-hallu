@@ -111,7 +111,9 @@ def reserve(args, run_id: str, freeze_sha256: str, dead: dict | None) -> None:
     if dead is None:
         create(path, new)
         return
-    if load(path) != dead:  # it finished, or was restarted, since the check
+    if (
+        dead["state"] != "started" or load(path) != dead
+    ):  # it finished, or was restarted, since the check
         raise Refused(f"{path.stem} changed since the check: look at it before a restart")
     attempt = {"run_id": dead["run_id"], "restarted_because": args.restart}
     create(
@@ -479,30 +481,39 @@ def cmd_run(args) -> None:
         complete(args.set, args.lang)
 
 
-def cmd_pool(args) -> None:
-    freeze = load(FREEZE)
-    langs = list(freeze["sets"][args.set]["languages"])
-    found = {}
-    for lang in langs:
-        path = OUT / f"{args.set}_{lang}.json"
+def finished(which: str) -> dict[str, dict]:
+    """Every frozen language's result of a set, if each is the one in the ledger."""
+    freeze, found = load(FREEZE), {}
+    for lang in freeze["sets"][which]["languages"]:
+        path = OUT / f"{which}_{lang}.json"
         summary = load(path)
-        entry = load(entry_path(args.set, lang))
+        entry = load(entry_path(which, lang))
         if entry.get("result_sha256") != final.sha256_file(path):
             raise Refused(f"{path.name} is not the result in the ledger")
         if summary["freeze_sha256"] != final.sha256_file(FREEZE):
             raise Refused(f"{path.name} was made with another freeze")
         found[lang] = summary
-    seed = freeze["sets"][args.set]["setup"]["seed"]
+    return found
+
+
+def stored_records(runs: Path, which: str, name: str, summary: dict) -> list[Record]:
+    """A system's scored answers, if they still give its stored metrics."""
+    rs = scored_answers(which, list(read_jsonl(runs / summary["run_id"] / f"{name}.test.jsonl")))
+    again, stored = system_metrics(name, rs), summary["systems"][name]
+    if final.largest_difference(again, {k: stored[k] for k in again})[0] > 1e-9:
+        raise Refused(f"{name}, {summary['lang']}: the records do not give the stored metrics")
+    return rs
+
+
+def cmd_pool(args) -> None:
+    found = finished(args.set)
+    langs = list(found)
+    seed = load(FREEZE)["sets"][args.set]["setup"]["seed"]
     systems = {}
     for name in found[langs[0]]["systems"]:
         everything = []
-        for lang, summary in found.items():
-            rs = list(read_jsonl(args.runs / summary["run_id"] / f"{name}.test.jsonl"))
-            rs = scored_answers(args.set, rs)
-            again, stored = system_metrics(name, rs), summary["systems"][name]
-            if final.largest_difference(again, {k: stored[k] for k in again})[0] > 1e-9:
-                raise Refused(f"{name}, {lang}: the records do not give the stored metrics")
-            everything += rs
+        for summary in found.values():
+            everything += stored_records(args.runs, args.set, name, summary)
         systems[name] = {
             **system_metrics(name, everything),
             "intervals": {
