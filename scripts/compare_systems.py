@@ -57,6 +57,7 @@ def compare(which: str, system: str, runs: Path) -> dict:
         "system": system,
         "languages": list(found),
         "run_id": [s["run_id"] for s in found.values()],
+        "run_git_commits": sorted({s["git_commit"] for s in found.values()}),
         "freeze_sha256": first["freeze_sha256"],
         "against": against,
     }

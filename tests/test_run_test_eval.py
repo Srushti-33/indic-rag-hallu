@@ -429,12 +429,17 @@ def test_a_changed_error_type_fails_the_rehearsal(world, capsys):
     assert "spans_by_type" in capsys.readouterr().out
 
 
-def test_gold_answers_are_scored_with_the_synthetic_thresholds(world):
+def test_gold_answers_are_scored_with_the_synthetic_thresholds(world, monkeypatch, capsys):
     rte.main(world.freeze)
     gold = [answer(i, source="natural") for i in range(40)]
     gold[4] = answer(4, source="natural", response="refusal")
     path = world.tmp / "gold.jsonl"
     write_jsonl(gold, path)
+    # a file that the annotators' saves do not give is refused before the run is reserved
+    assert run("--final", "--gold", str(path), which="gold") == 2
+    assert "not up to date" in capsys.readouterr().err
+    assert not (world.m1 / "test_ledger").exists() and world.asked == []
+    monkeypatch.setattr(rte.build_gold, "check_current", lambda *_: None)
     assert run("--final", "--gold", str(path), which="gold") == 0
     result = json.loads((world.test / "gold_hi.json").read_text(encoding="utf-8"))
     assert {s["response"]["pooled"]["n"] for s in result["systems"].values()} == {39}
@@ -598,6 +603,19 @@ def test_compare_systems_reads_only_finished_runs(world, monkeypatch, capsys):
     f1 = {k: v["response"]["pooled"]["f1"] for k, v in stored.items()}
     got = out["against"]["b1_sentence_nli"]["pooled"]["f1"]["value"]
     assert got == pytest.approx(f1["ours_c2"] - f1["b1_sentence_nli"])
+    assert out["run_git_commits"] == ["c1"] and "b5_projection" not in out
+
+    real = rte.finished
+
+    def with_projection(which):  # B5 needs a real model, so another system stands in for it
+        found = real(which)
+        found["hi"]["systems"]["b1_sentence_nli"]["projection"] = {"unaligned": 3}
+        return found
+
+    monkeypatch.setattr(rte, "finished", with_projection)
+    monkeypatch.setattr(cs, "B5", "b1_sentence_nli")
+    projection = cs.compare("typed", "ours_c2", world.tmp / "runs")["b5_projection"]
+    assert projection["per_language"] == {"hi": {"unaligned": 3}}
 
 
 def test_the_real_paths_exist_and_the_results_are_ignored():
