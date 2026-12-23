@@ -143,7 +143,8 @@ def run_with_ticker(fn, show, label: str):
     until it finishes, so the page's clock keeps moving through a slow stage. Returns ``fn``'s
     result (use ``result = yield from run_with_ticker(...)``); an exception in ``fn`` is
     raised here."""
-    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+    try:
         future = pool.submit(fn)
         start = time.perf_counter()
         yield show(f"{label}… 0 s")
@@ -156,6 +157,11 @@ def run_with_ticker(fn, show, label: str):
             if done:
                 return future.result()
             yield show(f"{label}… {time.perf_counter() - start:.0f} s")
+    finally:
+        # Never wait here. When another example is chosen, Gradio closes this generator on its
+        # event loop, so waiting for the worker would freeze the page for everybody. The
+        # worker finishes on its own and its result is dropped.
+        pool.shutdown(wait=False)
 
 
 def check(question: str, answer: str, generate: bool):
@@ -1095,7 +1101,8 @@ with gr.Blocks(title="IndicRAG-Hallu demo") as demo:
         return event.then(None, None, None, js=LEAVE_EDIT_JS)
 
     checking = btn.click(check, [q, a, g], [*outputs, a, pick, note])
-    leave_edit(checking)
+    # only after a finished check: a rejected one keeps the draft and the answer to go back to
+    checking.success(None, None, None, js=LEAVE_EDIT_JS)
     # choosing an example or New check stops a running check, so its later stages cannot land
     # on top of what was chosen
     stop = [checking]

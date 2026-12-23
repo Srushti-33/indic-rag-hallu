@@ -232,6 +232,23 @@ def test_a_slow_worker_still_ticks_and_then_returns_its_result(monkeypatch):
     assert len(ticks) >= 3
 
 
+def test_stopping_a_check_does_not_wait_for_its_worker():
+    """Gradio closes a cancelled check on its event loop: waiting there for the worker froze
+    the page for everybody until a generation was over (review of #161)."""
+    import threading
+
+    app = load_app()
+    release = threading.Event()
+    ticker = app.run_with_ticker(lambda: release.wait(30), lambda message: message, "Generating")
+    next(ticker)
+    closing = threading.Thread(target=ticker.close, daemon=True)
+    closing.start()
+    closing.join(5)
+    waited = closing.is_alive()
+    release.set()
+    assert not waited
+
+
 def test_last_run_box_shows_timings_or_the_example_commit():
     app = load_app()
     live = app.last_run({"load": 0.0, "retrieve": 0.1, "check": 9.8})
@@ -451,6 +468,17 @@ def test_choosing_something_else_stops_a_running_check():
     cancelling = [d for d in config["dependencies"] if d.get("cancels")]
     # the radio, each chip, each rail dot and both New buttons
     assert len(cancelling) >= 1 + 2 * len(app.LABELS) + 2
+
+
+def test_a_rejected_check_keeps_edit_mode():
+    """After a rejected check the draft stays in view, and Cancel edit still knows the checked
+    answer; only a check that gave a result leaves edit mode (review of #161)."""
+    app = load_app()
+    dependencies = app.demo.get_config_file()["dependencies"]
+    check = next(d["id"] for d in dependencies if d["api_name"] == "check")
+    after = [d for d in dependencies if d["trigger_after"] == check]
+    assert [d["js"] for d in after] == [app.LEAVE_EDIT_JS]
+    assert after[0]["trigger_only_on_success"]
 
 
 def test_the_scroll_lock_is_outside_gradios_scoped_css():
