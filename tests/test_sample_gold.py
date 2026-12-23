@@ -10,7 +10,8 @@ import pytest
 import yaml
 
 from indichallu.annotate.core import load_items
-from indichallu.data.schema import GeneratorInfo, Record, RetrievedPassage, write_jsonl
+from indichallu.data.schema import GeneratorInfo, Labels, Record, RetrievedPassage, write_jsonl
+from indichallu.eval.final import gold_fingerprint
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("gold", ROOT / "scripts" / "sample_gold.py")
@@ -153,6 +154,19 @@ def test_same_runs_same_sample_and_no_silent_overwrite(runs, tmp_path):
     with pytest.raises(FileExistsError, match="earlier sample"):
         gold.write(other, out)
     assert not list(out.glob("gold-hi*.tmp")) and not (out / "gold-hi.jsonl").exists()
+
+
+def test_the_labelled_sample_has_the_fingerprint_in_the_key(runs):
+    """D-078: the test run accepts the drawn answers with labels added, and nothing else."""
+    files = gold.build("hi", runs, CFG)
+    want = json.loads(files["gold-hi-key.json"])["items_sha256"]
+    drawn = [Record.model_validate_json(x) for x in files["gold-hi.jsonl"].splitlines()]
+    labels = Labels(response="faithful", spans=[])
+    labelled = [r.model_copy(update={"labels": labels}) for r in reversed(drawn)]
+    assert gold_fingerprint(labelled) == want
+    assert gold_fingerprint(labelled[1:]) != want
+    changed = labelled[0].model_copy(update={"answer": labelled[0].answer + " "})
+    assert gold_fingerprint([changed, *labelled[1:]]) != want
 
 
 def test_empty_answers_are_left_out(tmp_path):

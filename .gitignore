@@ -37,6 +37,8 @@ data/interim/
 data/processed/
 data/annotations/
 results/runs/
+# test-split numbers stay private until the release (D-078)
+results/test/
 
 # ---- Paper draft: lives in the private repo indic-rag-hallu-paper (D-068); a local clone may sit here ----
 paper/
