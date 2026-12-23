@@ -1,1 +1,2 @@
 max_dropped_fraction: 0.01
+n_boot: 2000  # bootstrap draws of the final test intervals (D-078)
