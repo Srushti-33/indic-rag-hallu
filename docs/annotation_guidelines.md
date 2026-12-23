@@ -208,7 +208,13 @@ Start it with your pseudonym (never your name) and the item file you were given:
 python -m indichallu.annotate.app --items data/annotations/<file>.jsonl --annotator a1
 ```
 
-Open the address it prints (http://127.0.0.1:7861). For each item:
+In Docker (no Python needed), as one line:
+
+```
+docker compose run --rm -p 127.0.0.1:7861:7861 dev python -m indichallu.annotate.app --host 0.0.0.0 --items data/annotations/<file>.jsonl --annotator a1
+```
+
+`127.0.0.1` in front of the port keeps the page on your own computer; do not leave it out. Open http://127.0.0.1:7861 in both cases. For each item:
 
 1. Read the question and the passages [1]–[k], then the answer.
 2. For each span (§4), select it in the answer with the mouse; the tool widens a partial word to the whole word and drops edge punctuation, and shows what it selected. Or type the text under "find the span by text" (with the occurrence number if it appears more than once).
