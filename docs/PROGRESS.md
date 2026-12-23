@@ -4,10 +4,22 @@ Dated log of what was done, what broke, and what's next. Newest first.
 
 ---
 
+## 2026-12-23
+
+**Done**
+
+- **Hindi claims are cut at और / तथा / एवं only after a finite verb (D-077, T53).** It replaces the list guard, which still cut pairs without a comma. On the 312 stored val answers the rules now make 23 cuts instead of 56 (`results/m1/claim_cuts_hi.json`). Known miss: verbs that are not listed. The README's Hindi numbers are from the old rule until T64. Next: the maintainer checks `docs/claim_cuts_hi.md`.
+- **Code for three later tasks, one PR each, no new results.** Paper tables: `scripts/export_paper.py` (T77, D-074), tried on the committed val results. Objective 05 figures: `analysis/retrieval_vs_halluc.py` (T75, D-075), tested on made-up inputs only. Model card for the C3 aligner: `scripts/make_model_card.py` (T79, D-076), tested on made-up inputs only. Open question for T75: who labels the seven languages without a gold set.
+- **T61 session 1 of 3 done: Punjabi and Gujarati (D-047).** Run `20261222-125159-t61-translate-4b912590` kept 924 (pa) and 962 (gu) of 1,000 responses; every record was read back through the schema. Punjabi drops more responses with several hallucinated spans than the other languages. Translated so far: hi, mr, pa, gu. Next: the Hindi judge probe (T62), then T61 session 2 (bn, ta, ml).
+
+---
+
 ## 2026-12-22
 
 **Done**
 
+- **Marathi claims are cut at आणि / व / तसेच only after a finite verb (D-073, T53).** The Hindi list guard was measured first and leaves most of the wrong cuts, which are pairs without a comma. On the 358 stored val answers the rules now make 19 cuts instead of 113 (`scripts/measure_claim_cuts.py`, `results/m1/claim_cuts_mr.json`). Known miss: past-tense verbs that are not listed. Next: a Marathi speaker fills in `docs/claim_cuts_mr.md`; the same question is measured for Hindi; `guard_natural.json` is made again before T64.
+- **T62 judge probe set up (D-072), not yet run.** The B3 judge said NO to 169 of 172 answers on its first run, so before any scale-up it labels 150 Hindi train answers made under degraded retrieval, and a person checks 40 of them blind against a pass mark fixed first. `scripts/t62_probe.py` (`sample`, `score`); the GPU runner's active commands are now the probe's, with the T61 run lines commented.
 - **Evidence attribution measured (Hindi val pilot, no model rerun).** `scripts/analyze_attribution.py` writes `results/m1/attribution_val_hi.json` from run `20261220-152639`. Of 127 SUPPORTED claims in faithful answers (verbatim gold-passage sentences), 90 point at the gold passage and 37 at a passage that does not contain the claim; for 36 of the 37 the gold passage also passes its fold's entail threshold, so the verdict mostly holds and the citation is what misses. "Does not contain the claim" means word for word: whether a cited passage states it in other words is not measured. 22 of the 37 cited passages are longer than the gold one (not a test of why). The rule (`best_passage_id` = most entailing passage) is unchanged: a word-overlap rule would score perfectly on this set by construction, so it must be judged on natural answers. Next: decide the attribution rule.
 - `@claude` reviews are set to `claude-sonnet-5-6` at medium effort (`claude.yml`, D-045); the action pin moves to `42fe31c`, whose CLI (2.1.355) knows that model. The workflow runs from `main`, so it takes effect after the merge; check the model in the log of the first review after that.
 

@@ -1,0 +1,33 @@
+{
+  "lang": "mr",
+  "split": "val",
+  "runs": [
+    "20261216-221008-t56-qwen3-4b-mr-val-df10d64f",
+    "20261217-011013-t56-qwen25-7b-mr-val-fc246dbd",
+    "20261217-035113-t56-llama31-8b-mr-val-7c60e3ca"
+  ],
+  "distinct_answers": 358,
+  "rule_sets": {
+    "every_and_word": {
+      "cuts": 113,
+      "claims": 534,
+      "answers_changed": 0,
+      "cuts_removed": 0,
+      "cuts_added": 0
+    },
+    "list_guard": {
+      "cuts": 87,
+      "claims": 508,
+      "answers_changed": 25,
+      "cuts_removed": 27,
+      "cuts_added": 1
+    },
+    "verb_cut": {
+      "cuts": 19,
+      "claims": 440,
+      "answers_changed": 82,
+      "cuts_removed": 94,
+      "cuts_added": 0
+    }
+  }
+}
