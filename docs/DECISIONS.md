@@ -701,6 +701,10 @@ Short ADR-style records of every non-obvious choice. Newest last. Each entry: co
   - **Kept:** pa 924 of 1,000 responses (71 dropped for broken markers, 3 cut at the length limit, 2 for a sentence mixing both relations); gu 962 (34, 1 and 3). Hallucinated responses kept: pa 208 of 250 in train and 126 of 160 in val; gu 223 and 150.
   - **Punjabi loses the most multi-span responses so far.** Kept share by number of spans: pa 100% (0 spans), 89.5% (1), 73.9% (2), 54.5% (3+); gu 99.8%, 95.9%, 86.4%, 74.5%. So the Punjabi data under-represents responses with many hallucinated spans more than the others do, and its val split has fewer hallucinated responses (126 against 144 to 150). The rule is not changed for it: nothing is realigned by guessing.
   - **Time:** 2.97 h (pa) and 1.85 h (gu), 7.8 and 8.0 times the pilot's time for the same language, less than the 11.9 to 14.5 seen for hi and mr. By that whole range, session 2 (bn, ta, ml) takes about 5 to 10 GPU-hours and session 3 (te, kn) about 3 to 5. All five together could pass the 12-hour limit, so they stay two sessions.
+- **Session 2 of 3: bn, ta and ml (2026-12-23).** Run `20261222-222609-t61-translate-885e371b`, commit 03fe8f7 (clean), Kaggle T4; the entries of hi, mr, pa and gu are unchanged.
+  - **Kept:** bn 957 of 1,000 responses (40 dropped for broken markers, 3 for a sentence mixing both relations); ta 923 (74 and 3); ml 925 (70 and 3, and 2 cut at the length limit). Hallucinated responses kept: bn 224 of 250 in train and 143 of 160 in val; ta 205 and 128; ml 204 and 131.
+  - **Tamil and Malayalam lose multi-span responses as Punjabi does.** Kept share by number of spans: bn 100% (0 spans), 93.6% (1), 88.6% (2), 70.9% (3+); ta 100%, 89.5%, 73.9%, 52.7%; ml 100%, 88.8%, 77.3%, 54.5%. The same caution as for Punjabi applies, and the rule stays.
+  - **Time:** 1.96 h (bn), 2.06 h (ta) and 2.60 h (ml), 6.6 GPU-hours together.
 
 ## D-048 · Baseline B3: Gemma 3 12B as judge, prompt and decision rule (2026-12-15, T58, before any evaluation)
 
